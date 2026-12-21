@@ -59,6 +59,8 @@ export interface PlayerBridge {
 
 export interface DesktopBridge {
   desktop: true
+  /** onde o app roda: Windows (Electron) ou Android (Capacitor); pontes antigas não dizem */
+  platform?: 'windows' | 'android'
   helperUrl: string
   mpv: {
     status(): Promise<MpvStatus>

@@ -9,6 +9,7 @@ const listen = (channel, cb) => {
 
 contextBridge.exposeInMainWorld('aniradar', {
   desktop: true,
+  platform: 'windows',
   helperUrl: ipcRenderer.sendSync('helper-url'),
   mpv: {
     status: () => ipcRenderer.invoke('mpv:status'),

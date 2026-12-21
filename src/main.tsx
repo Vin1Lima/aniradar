@@ -2,11 +2,17 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/big-shoulders-display'
 import '@fontsource-variable/figtree'
-import App from './App'
+import { initAndroid } from './lib/android'
 import './styles.css'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// no Android a ponte nativa precisa estar pronta antes das telas (helper.ts lê o endereço ao carregar)
+void initAndroid()
+  .catch(() => {})
+  .then(() => import('./App'))
+  .then(({ default: App }) =>
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    ),
+  )

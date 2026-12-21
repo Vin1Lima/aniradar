@@ -71,6 +71,8 @@ export default function DesktopPlayer({
   onNext,
 }: Props) {
   const bridge = desktop()!
+  // no celular o player é o nativo do próprio app; no Windows, o mpv
+  const playerName = bridge.platform === 'android' ? 'player' : 'mpv'
   const [mpv, setMpv] = useState<MpvStatus | null>(null)
   const [info, setInfo] = useState<TorrentInfo | null>(null)
   const [failures, setFailures] = useState(0)
@@ -158,7 +160,7 @@ export default function DesktopPlayer({
     // o mesmo episódio em outra versão continua do mesmo ponto: a chave é o título
     const start = resumePosition(title)
     bridge.mpv.play({ ...target, title, infoHash, resumeKey: title, ...(start ? { start } : {}) }).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : 'Não consegui abrir o mpv.')
+      setError(err instanceof Error ? err.message : `Não consegui abrir o ${playerName}.`)
     })
   }, [bridge, infoHash, launched, mpv, picked, title, url])
 
@@ -166,7 +168,7 @@ export default function DesktopPlayer({
   const file = picked?.video ? info?.files.find((f) => f.index === picked.video!.index) : undefined
 
   let message: string | null = null
-  if (mpv === null) message = 'Procurando o mpv…'
+  if (mpv === null) message = `Procurando o ${playerName}…`
   else if (gone) message = 'Este torrent foi encerrado. Escolha a versão de novo.'
   else if (lost) message = 'O ajudante parou de responder.'
   else if (noVideo) message = 'Este torrent não tem arquivo de vídeo.'

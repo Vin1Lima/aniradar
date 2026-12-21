@@ -172,3 +172,15 @@ it('sair da tela fecha o mpv', async () => {
   unmount()
   expect(bridge.mpv.stop).toHaveBeenCalled()
 })
+
+describe('no celular (Android)', () => {
+  it('não fala do mpv: o player é o do próprio app', async () => {
+    bridge = { ...makeBridge(), platform: 'android' }
+    vi.mocked(bridge.mpv.play).mockRejectedValue('falhou')
+    window.aniradar = bridge
+    helper.torrentInfo.mockResolvedValue(info([file(0, 'ep.mkv', true)]))
+    render(<DesktopPlayer title="Sintel" infoHash={HASH} onStop={() => {}} />)
+    expect(await screen.findByText('Não consegui abrir o player.')).toBeInTheDocument()
+    expect(screen.queryByText(/mpv/)).toBeNull()
+  })
+})
