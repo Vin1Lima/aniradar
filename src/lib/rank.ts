@@ -6,6 +6,8 @@ import type { Version } from './versions'
 export interface RankContext {
   /** no app de desktop o mpv toca qualquer formato; no site, o navegador não toca HEVC nem AV1 */
   desktop: boolean
+  /** a pessoa ligou "Preferir dublado em português" */
+  preferDub?: boolean
 }
 
 export interface Traits {
@@ -30,6 +32,13 @@ export interface Ranked {
 }
 
 const GB = 1024 ** 3
+/** a mais para a dublada quando a pessoa prefere dublado: supera resolução e seeds parecidos, mas
+ * não "sem seeds", arquivo enorme ou formato que o aparelho não toca */
+const PREFER_DUB_BONUS = 25
+/** dois áudios ou dublagem, sem dizer o idioma */
+const DUBBISH = /\bdual\b|\bdub(bed)?\b|\bmulti[- ]?(audio|áudio)\b/i
+/** marca de português do Brasil (🇵🇹 fica de fora: em anime costuma ser só a legenda) */
+const PT_MARK = /\b(pt-?br|ptbr)\b|portugu[eê]s|🇧🇷/i
 
 export function analyze(v: Version): Traits {
   const text = [v.title, ...v.details].join(' ')
@@ -49,7 +58,7 @@ export function analyze(v: Version): Traits {
     resolution,
     codec,
     ptbr: /\b(pt-?br|por-?br|ptbr|pob)\b|portugu[eê]s|brazil|legendado|🇧🇷|🇵🇹/i.test(text),
-    ptDub: /\bdublado\b|\bnacional\b|\bdual[- ]?(audio|áudio)\b[^\n]*\b(pt-?br|portugu[eê]s)\b/i.test(text),
+    ptDub: /\bdublado\b|\bnacional\b/i.test(text) || (DUBBISH.test(text) && PT_MARK.test(text)),
     subs: /legend|\bsub(s|bed|title|titles)?\b|softsub|multi-?sub/i.test(text),
     multiSubs: /multi[- ]?subs?|multisub|multiple[- ]subtitle/i.test(text),
     dualAudio: /dual[- ]?audio|multi[- ]?audio|dublado|\bdubbed\b/i.test(text),
@@ -80,7 +89,7 @@ export function scoreVersion(v: Version, ctx: RankContext): Ranked {
   }
 
   if (t.ptDub) {
-    score += 32
+    score += 32 + (ctx.preferDub ? PREFER_DUB_BONUS : 0)
     reasons.push('dublado em português')
   } else if (t.ptbr) {
     score += 30
