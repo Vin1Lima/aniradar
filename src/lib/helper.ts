@@ -2,7 +2,10 @@ import type { TorrentFile, TorrentInfo } from '../../helper/types.ts'
 
 export type { TorrentFile, TorrentInfo }
 
-export const HELPER_URL = 'http://127.0.0.1:8787'
+import { desktop } from './desktop'
+
+/** No app de desktop o ajudante roda por dentro, numa porta escolhida na hora. */
+export const HELPER_URL = desktop()?.helperUrl || 'http://127.0.0.1:8787'
 
 export class HelperError extends Error {
   status: number

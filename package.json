@@ -8,14 +8,20 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "torrent": "node helper/main.ts"
+    "torrent": "node helper/main.ts",
+    "erai": "node erai-addon/main.ts",
+    "erai:tunnel": "node erai-addon/tunnel.ts",
+    "build:app": "vite build --mode electron && vite build -c vite.electron.config.ts",
+    "app": "npm run build:app && electron .",
+    "dist": "npm run build:app && electron-builder --win"
   },
   "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.8"
+    "@supabase/supabase-js": "2.121.0",
+    "webtorrent": "^3.0.21"
   },
   "devDependencies": {
+    "@fontsource-variable/big-shoulders-display": "^5.3.1",
+    "@fontsource-variable/figtree": "^5.3.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -24,11 +30,40 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "jsdom": "^31.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "supabase": "^3.7.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2",
-    "webtorrent": "^3.0.21"
+    "vitest": "^5.1.2"
+  },
+  "main": "dist-electron/main.mjs",
+  "description": "ViStream: animes, filmes e séries, tocando no mpv.",
+  "author": "Vin1Lima",
+  "build": {
+    "appId": "com.vin1lima.vistream",
+    "productName": "ViStream",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "electron/preload.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "ViStream"
+    }
   }
 }

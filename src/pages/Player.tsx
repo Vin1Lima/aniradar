@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import PlayerView from '../components/PlayerView'
+import { desktop } from '../lib/desktop'
+import type { PlayerSession, PlayerWindowAction, PlayerWindowState } from '../lib/desktop'
+import { torrentInfo } from '../lib/helper'
+import type { TorrentInfo } from '../lib/helper'
+import { INITIAL_STATE } from '../lib/playerState'
+import type { PlayerCommand, PlayerState } from '../lib/playerState'
+import { saveResume } from '../lib/resume'
+
+const POLL_MS = 1000
+const SAVE_MS = 5000
+
+/** Tela da janela do player: o vídeo (mpv) fica por baixo, esta página desenha os controles. */
+export default function Player() {
+  const bridge = desktop()?.player
+  const [session, setSession] = useState<PlayerSession | null>(null)
+  const [state, setState] = useState<PlayerState>(INITIAL_STATE)
+  const [win, setWin] = useState<PlayerWindowState>({ fullscreen: false, maximized: false })
+  const [error, setError] = useState<string | null>(null)
+  const [torrent, setTorrent] = useState<TorrentInfo | null>(null)
+  const stateRef = useRef(state)
+  stateRef.current = state
+
+  // a página inteira fica transparente para o vídeo aparecer por baixo
+  useEffect(() => {
+    document.documentElement.classList.add('player-page')
+    return () => document.documentElement.classList.remove('player-page')
+  }, [])
+
+  useEffect(() => {
+    if (!bridge) return
+    let alive = true
+    void bridge.session().then((r) => {
+      if (!alive || !r) return
+      if (r.session) setSession(r.session)
+      setState(r.state)
+      setWin(r.window)
+    })
+    const offs = [
+      bridge.onSession((s) => {
+        // outra versão (troca automática) ou outro episódio
+        setSession(s)
+        setState(INITIAL_STATE)
+        setError(null)
+        setTorrent(null)
+      }),
+      bridge.onState(setState),
+      bridge.onEvent((ev) => {
+        if (ev.type === 'error') setError(ev.message)
+      }),
+      bridge.onWindow(setWin),
+    ]
+    return () => {
+      alive = false
+      offs.forEach((off) => off())
+    }
+  }, [bridge])
+
+  useEffect(() => {
+    document.title = session ? `${session.title} — ViStream` : 'ViStream'
+  }, [session])
+
+  // peers e velocidade do torrent, para mostrar enquanto carrega
+  const infoHash = session?.infoHash
+  useEffect(() => {
+    if (!infoHash) return
+    let alive = true
+    const poll = () =>
+      torrentInfo(infoHash).then(
+        (data) => alive && setTorrent(data),
+        () => {},
+      )
+    void poll()
+    const timer = setInterval(poll, POLL_MS)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [infoHash])
+
+  // lembra onde parou, para continuar dali na próxima vez
+  const resumeKey = session?.resumeKey
+  useEffect(() => {
+    if (!resumeKey) return
+    const save = () => {
+      const s = stateRef.current
+      if (s.started) saveResume(resumeKey, s.ended ? (s.duration ?? s.time) : s.time, s.duration)
+    }
+    const timer = setInterval(save, SAVE_MS)
+    window.addEventListener('beforeunload', save)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('beforeunload', save)
+      save()
+    }
+  }, [resumeKey])
+
+  const onCommand = useCallback((cmd: PlayerCommand) => void bridge?.command(cmd), [bridge])
+  const onNext = useCallback(() => {
+    // o episódio que acabou conta como visto: a posição salva some (a próxima vez começa do zero)
+    const s = stateRef.current
+    if (resumeKey && s.started && s.duration) saveResume(resumeKey, s.duration, s.duration)
+    void bridge?.next()
+  }, [bridge, resumeKey])
+  const onWindow = useCallback((a: PlayerWindowAction) => void bridge?.window(a), [bridge])
+  const onClose = useCallback(() => {
+    const s = stateRef.current
+    if (resumeKey && s.started) saveResume(resumeKey, s.time, s.duration)
+    void bridge?.close()
+  }, [bridge, resumeKey])
+
+  if (!bridge) {
+    return (
+      <div className="page">
+        <p className="hint">O player só abre no app ViStream para Windows.</p>
+      </div>
+    )
+  }
+
+  return (
+    <PlayerView
+      title={session?.title ?? ''}
+      detail={session?.detail}
+      notice={session?.notice}
+      next={session?.next}
+      searching={session?.searching}
+      onNext={onNext}
+      state={state}
+      torrent={torrent}
+      window={win}
+      error={error}
+      resumedFrom={session?.start}
+      onCommand={onCommand}
+      onWindow={onWindow}
+      onClose={onClose}
+    />
+  )
+}

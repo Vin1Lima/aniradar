@@ -1,0 +1,174 @@
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DesktopBridge, MpvEvent } from '../lib/desktop'
+import type { TorrentInfo } from '../lib/helper'
+
+const helper = vi.hoisted(() => ({
+  torrentInfo: vi.fn<(hash: string) => Promise<TorrentInfo>>(),
+}))
+vi.mock('../lib/helper', () => ({
+  ...helper,
+  streamUrl: (hash: string, index: number) => `http://h/stream/${hash}/${index}`,
+}))
+
+import DesktopPlayer, { pickFiles } from './DesktopPlayer'
+
+const HASH = 'a'.repeat(40)
+const file = (index: number, name: string, isVideo: boolean, length = 100) => ({
+  index,
+  name,
+  length,
+  progress: 0.25,
+  isVideo,
+})
+
+let emit: (ev: MpvEvent) => void = () => {}
+let bridge: DesktopBridge
+
+function makeBridge(found = true): DesktopBridge {
+  return {
+    desktop: true,
+    helperUrl: 'http://h',
+    mpv: {
+      status: vi.fn(async () => ({ found, path: found ? 'C:\\mpv.exe' : null })),
+      choose: vi.fn(async () => ({ found: true, path: 'D:\\mpv.exe' })),
+      prepare: vi.fn(async () => {}),
+      play: vi.fn(async () => {}),
+      stop: vi.fn(async () => {}),
+      show: vi.fn(async () => {}),
+      onEvent: vi.fn((cb: (ev: MpvEvent) => void) => {
+        emit = cb
+        return () => {}
+      }),
+    },
+    player: {} as DesktopBridge['player'],
+  }
+}
+
+const info = (files: ReturnType<typeof file>[]): TorrentInfo => ({
+  infoHash: HASH,
+  name: 'Pacote',
+  ready: true,
+  progress: 0.1,
+  numPeers: 7,
+  downloadSpeed: 2048,
+  uploadSpeed: 0,
+  files,
+})
+
+beforeEach(() => {
+  localStorage.clear()
+  bridge = makeBridge()
+  window.aniradar = bridge
+  helper.torrentInfo.mockReset()
+})
+afterEach(() => {
+  delete window.aniradar
+})
+
+describe('pickFiles', () => {
+  it('usa o arquivo indicado pelo add-on e só as legendas dele', () => {
+    const files = [
+      file(0, 'S1/Ep01.mkv', true, 500),
+      file(1, 'S1/Ep02.mkv', true, 400),
+      file(2, 'S1/Ep02.pt-BR.ass', false),
+      file(3, 'S1/Ep01.pt-BR.ass', false),
+    ]
+    const { video, subs } = pickFiles(files, 1)
+    expect(video?.index).toBe(1)
+    expect(subs.map((s) => s.index)).toEqual([2])
+  })
+  it('sem indicação fica com o maior vídeo e, sendo o único, com todas as legendas', () => {
+    const { video, subs } = pickFiles([file(0, 'ep.mkv', true), file(1, 'subs/pt.srt', false), file(2, 'capa.jpg', false)])
+    expect(video?.index).toBe(0)
+    expect(subs.map((s) => s.index)).toEqual([1])
+  })
+  it('sem vídeo devolve null', () => {
+    expect(pickFiles([file(0, 'leia.txt', false)]).video).toBeNull()
+  })
+})
+
+it('espera o torrent e abre no player com as legendas soltas; fechar o player encerra', async () => {
+  helper.torrentInfo.mockResolvedValue(info([file(0, 'Ep02.mkv', true), file(1, 'Ep02.ass', false)]))
+  const onStop = vi.fn()
+  render(<DesktopPlayer title="Frieren — Ep 2" infoHash={HASH} onStop={onStop} detail="Nyaa · [SubsPlease] Frieren 02" />)
+  // o player abre logo, antes do torrent estar pronto
+  await waitFor(() =>
+    expect(bridge.mpv.prepare).toHaveBeenCalledWith({
+      title: 'Frieren — Ep 2',
+      infoHash: HASH,
+      resumeKey: 'Frieren — Ep 2',
+      detail: 'Nyaa · [SubsPlease] Frieren 02',
+      notice: undefined,
+    }),
+  )
+
+  await waitFor(() =>
+    expect(bridge.mpv.play).toHaveBeenCalledWith({
+      url: `http://h/stream/${HASH}/0`,
+      subFiles: [`http://h/stream/${HASH}/1`],
+      title: 'Frieren — Ep 2',
+      infoHash: HASH,
+      resumeKey: 'Frieren — Ep 2',
+    }),
+  )
+  expect(screen.getByText(/25% · 7 peers · 2 KB\/s/)).toBeInTheDocument()
+  expect(screen.getByText('Abrindo o player…')).toBeInTheDocument()
+
+  act(() => emit({ type: 'started' }))
+  expect(screen.getByText('Tocando no player.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Mostrar o player' }))
+  expect(bridge.mpv.show).toHaveBeenCalled()
+
+  act(() => emit({ type: 'closed' }))
+  expect(onStop).toHaveBeenCalled()
+})
+
+it('continua de onde parou da última vez', async () => {
+  localStorage.setItem('aniradar:resume:v1', JSON.stringify({ 'Ep 3': { time: 600, duration: 1400, at: 1 } }))
+  render(<DesktopPlayer title="Ep 3" url="https://cdn.test/ep3.mkv" onStop={() => {}} />)
+  await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalledWith(expect.objectContaining({ start: 600 })))
+})
+
+it('vídeo direto abre no mpv na hora; Parar fecha o mpv', async () => {
+  const onStop = vi.fn()
+  render(<DesktopPlayer title="Ep 3" url="https://cdn.test/ep3.mkv" onStop={onStop} />)
+  await waitFor(() =>
+    expect(bridge.mpv.play).toHaveBeenCalledWith({
+      url: 'https://cdn.test/ep3.mkv',
+      subFiles: [],
+      title: 'Ep 3',
+      infoHash: undefined,
+      resumeKey: 'Ep 3',
+    }),
+  )
+  expect(helper.torrentInfo).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Parar' }))
+  expect(bridge.mpv.stop).toHaveBeenCalled()
+  expect(onStop).toHaveBeenCalled()
+})
+
+it('sem mpv ensina a instalar e deixa escolher o mpv.exe', async () => {
+  bridge = makeBridge(false)
+  window.aniradar = bridge
+  render(<DesktopPlayer title="Ep 1" url="https://cdn.test/ep1.mkv" onStop={() => {}} />)
+  expect(await screen.findByText('winget install shinchiro.mpv')).toBeInTheDocument()
+  expect(bridge.mpv.play).not.toHaveBeenCalled()
+  expect(bridge.mpv.prepare).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Escolher o mpv.exe…' }))
+  await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalled())
+})
+
+it('torrent encerrado pelo ajudante avisa', async () => {
+  helper.torrentInfo.mockRejectedValue(Object.assign(new Error('x'), { status: 404 }))
+  render(<DesktopPlayer title="Ep 1" infoHash={HASH} onStop={() => {}} />)
+  expect(await screen.findByText(/Este torrent foi encerrado/)).toBeInTheDocument()
+})
+
+it('sair da tela fecha o mpv', async () => {
+  const { unmount } = render(<DesktopPlayer title="Ep" url="https://x/ep.mkv" onStop={() => {}} />)
+  await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalled())
+  unmount()
+  expect(bridge.mpv.stop).toHaveBeenCalled()
+})

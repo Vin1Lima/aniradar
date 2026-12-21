@@ -1,0 +1,135 @@
+// Dá uma nota a cada versão de um episódio para o app escolher sozinho a melhor para assistir.
+// O que mais pesa: ter seeds (sem isso o vídeo nem começa) e legenda em português.
+import { formatBytes } from './feed'
+import type { Version } from './versions'
+
+export interface RankContext {
+  /** no app de desktop o mpv toca qualquer formato; no site, o navegador não toca HEVC nem AV1 */
+  desktop: boolean
+}
+
+export interface Traits {
+  resolution: number | null
+  codec: 'avc' | 'hevc' | 'av1' | null
+  ptbr: boolean
+  /** áudio em português (dublado/nacional) */
+  ptDub: boolean
+  /** o texto fala em legenda (então o português é de legenda) */
+  subs: boolean
+  multiSubs: boolean
+  dualAudio: boolean
+  pack: boolean
+  remux: boolean
+}
+
+export interface Ranked {
+  version: Version
+  score: number
+  /** o que pesou a favor ou contra, em palavras */
+  reasons: string[]
+}
+
+const GB = 1024 ** 3
+
+export function analyze(v: Version): Traits {
+  const text = [v.title, ...v.details].join(' ')
+  const low = text.toLowerCase()
+  let resolution: number | null = null
+  if (/\b(2160p|4k|uhd)\b/.test(low)) resolution = 2160
+  else if (/\b1080p\b/.test(low)) resolution = 1080
+  else if (/\b720p\b/.test(low)) resolution = 720
+  else if (/\b(480p|360p)\b/.test(low)) resolution = 480
+
+  let codec: Traits['codec'] = null
+  if (/\bav1\b/.test(low)) codec = 'av1'
+  else if (/\b(x265|hevc|h\.?265)\b/.test(low)) codec = 'hevc'
+  else if (/\b(x264|avc|h\.?264)\b/.test(low)) codec = 'avc'
+
+  return {
+    resolution,
+    codec,
+    ptbr: /\b(pt-?br|por-?br|ptbr|pob)\b|portugu[eê]s|brazil|legendado|🇧🇷|🇵🇹/i.test(text),
+    ptDub: /\bdublado\b|\bnacional\b|\bdual[- ]?(audio|áudio)\b[^\n]*\b(pt-?br|portugu[eê]s)\b/i.test(text),
+    subs: /legend|\bsub(s|bed|title|titles)?\b|softsub|multi-?sub/i.test(text),
+    multiSubs: /multi[- ]?subs?|multisub|multiple[- ]subtitle/i.test(text),
+    dualAudio: /dual[- ]?audio|multi[- ]?audio|dublado|\bdubbed\b/i.test(text),
+    pack: /\bbatch\b|\bcomplete\b|\b\d{1,3}\s*~\s*\d{1,3}\b|\b\d{2,3}-\d{2,3}\b|\bseason \d+\b(?![^\n]*\be\d)|\bs\d{2}\b(?!e)/i.test(
+      v.title,
+    ),
+    remux: /\bremux\b/i.test(low),
+  }
+}
+
+export function scoreVersion(v: Version, ctx: RankContext): Ranked {
+  const t = analyze(v)
+  const reasons: string[] = []
+  let score = 0
+
+  // vídeo direto (debrid): começa na hora, sem depender de seeds
+  if (v.url) {
+    score += 90
+    reasons.push('vídeo direto')
+  } else if (v.seeders === undefined) {
+    score += 8
+  } else if (v.seeders === 0) {
+    score -= 40
+    reasons.push('sem seeds')
+  } else {
+    score += Math.min(45, Math.round(10 * Math.log2(1 + v.seeders)))
+    reasons.push(`${v.seeders} seeds`)
+  }
+
+  if (t.ptDub) {
+    score += 32
+    reasons.push('dublado em português')
+  } else if (t.ptbr) {
+    score += 30
+    // a bandeira do Torrentio não diz se é áudio ou legenda
+    reasons.push(t.subs ? 'legenda em português' : 'em português')
+  } else if (t.multiSubs) {
+    score += 15
+    reasons.push('várias legendas')
+  }
+
+  if (t.resolution === 1080) score += 25
+  else if (t.resolution === 720) score += 15
+  else if (t.resolution === 2160) score += ctx.desktop ? 5 : -10
+  else if (t.resolution === null) score += 8
+  if (t.resolution) reasons.push(t.resolution === 2160 ? '4K' : `${t.resolution}p`)
+
+  if (v.size !== undefined && !v.url) {
+    // filmes em 4K/remux passam fácil de 15 GB: demoram demais para começar
+    if (v.size > 15 * GB) {
+      score -= 35
+      reasons.push(`arquivo enorme (${formatBytes(v.size)})`)
+    } else if (v.size > 4 * GB) {
+      score -= 15
+      reasons.push(`arquivo grande (${formatBytes(v.size)})`)
+    } else if (v.size > 2.5 * GB) {
+      score -= 5
+    }
+  }
+  if (t.remux) score -= 5
+
+  if (ctx.desktop) {
+    if (t.codec === 'av1') score -= 3
+  } else if (t.codec === 'hevc' || t.codec === 'av1') {
+    score -= 30
+    reasons.push(`${t.codec.toUpperCase()} (o navegador pode não tocar)`)
+  } else if (t.codec === 'avc') {
+    score += 10
+  }
+
+  if (t.pack) score -= 3
+  if (t.dualAudio) reasons.push('áudio duplo')
+
+  return { version: v, score, reasons }
+}
+
+/** Da melhor para a pior. Empate fica na ordem em que veio. */
+export function rankVersions(list: Version[], ctx: RankContext): Ranked[] {
+  return list
+    .map((v, i) => ({ r: scoreVersion(v, ctx), i }))
+    .sort((a, b) => b.r.score - a.r.score || a.i - b.i)
+    .map(({ r }) => r)
+}

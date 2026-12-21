@@ -1,0 +1,52 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, expect, it, vi } from 'vitest'
+import type { TitleSummary } from '../api/cinemeta'
+
+const api = vi.hoisted(() => ({ getCatalog: vi.fn<(type: string, opts: object) => Promise<TitleSummary[]>>() }))
+vi.mock('../api/cinemeta', async (orig) => ({ ...(await orig<typeof import('../api/cinemeta')>()), getCatalog: api.getCatalog }))
+
+import Titles from './Titles'
+
+const item = (n: number): TitleSummary => ({
+  id: `tt${n}`,
+  type: 'movie',
+  name: `Filme ${n}`,
+  poster: `https://img/${n}`,
+  year: '2024',
+  rating: '7.5',
+})
+
+beforeEach(() => api.getCatalog.mockReset())
+
+it('lista os populares, filtra por gênero e carrega mais', async () => {
+  api.getCatalog.mockResolvedValueOnce([item(1), item(2)]).mockResolvedValueOnce([item(3)]).mockResolvedValueOnce([item(4)])
+  render(
+    <MemoryRouter>
+      <Titles type="movie" />
+    </MemoryRouter>,
+  )
+  expect(await screen.findByRole('heading', { name: 'Filmes' })).toBeInTheDocument()
+  expect(await screen.findByText('Filme 1')).toBeInTheDocument()
+  expect(screen.getByText('Filme 1').closest('a')).toHaveAttribute('href', '/titulo/movie/tt1')
+  expect(api.getCatalog).toHaveBeenLastCalledWith('movie', { sort: 'top', genre: undefined, search: undefined, skip: 0 })
+
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Gênero' }), 'Terror')
+  expect(await screen.findByText('Filme 3')).toBeInTheDocument()
+  expect(api.getCatalog).toHaveBeenLastCalledWith('movie', { sort: 'top', genre: 'Horror', search: undefined, skip: 0 })
+
+  await userEvent.click(screen.getByRole('button', { name: 'Carregar mais' }))
+  expect(await screen.findByText('Filme 4')).toBeInTheDocument()
+  expect(api.getCatalog).toHaveBeenLastCalledWith('movie', { sort: 'top', genre: 'Horror', search: undefined, skip: 1 })
+})
+
+it('sem resultado diz o que não achou', async () => {
+  api.getCatalog.mockResolvedValue([])
+  render(
+    <MemoryRouter>
+      <Titles type="series" />
+    </MemoryRouter>,
+  )
+  expect(await screen.findByText('Nenhuma série encontrada.')).toBeInTheDocument()
+})

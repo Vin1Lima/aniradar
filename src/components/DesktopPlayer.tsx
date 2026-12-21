@@ -1,0 +1,245 @@
+import { useEffect, useRef, useState } from 'react'
+import { desktop } from '../lib/desktop'
+import type { MpvStatus } from '../lib/desktop'
+import { formatBytes } from '../lib/feed'
+import { streamUrl, torrentInfo } from '../lib/helper'
+import type { TorrentFile, TorrentInfo } from '../lib/helper'
+import { resumePosition } from '../lib/resume'
+import { useStall } from '../lib/useStall'
+
+interface Props {
+  title: string
+  /** torrent já entregue ao ajudante */
+  infoHash?: string
+  /** arquivo do torrent que é o episódio (pacotes com a temporada inteira) */
+  fileIdx?: number
+  /** vídeo direto por http, sem torrent */
+  url?: string
+  /** magnet ou .torrent, para abrir no cliente de torrent */
+  link?: string
+  onStop: () => void
+  /** o torrent não baixou nada por um tempo: quem abriu pode tentar outra versão */
+  onStall?: () => void
+  stallMs?: number
+  /** a versão escolhida, mostrada no player */
+  detail?: string
+  /** aviso mostrado no player (troca automática de versão) */
+  notice?: string
+  /** título do próximo episódio, para o player oferecer */
+  next?: string
+  /** o player pediu o próximo episódio */
+  onNext?: () => void
+}
+
+const POLL_MS = 1000
+const MAX_FAILURES = 3
+const SUB_EXT = /\.(srt|ass|ssa|vtt|sub)$/i
+export const WINGET_COMMAND = 'winget install shinchiro.mpv'
+
+const baseName = (name: string) =>
+  name
+    .split('/')
+    .pop()!
+    .replace(/\.[^.]+$/, '')
+    .toLowerCase()
+
+/** O arquivo de vídeo a tocar e as legendas que vêm soltas no torrent. */
+export function pickFiles(files: TorrentFile[], fileIdx?: number): { video: TorrentFile | null; subs: TorrentFile[] } {
+  const videos = files.filter((f) => f.isVideo)
+  const chosen = videos.find((f) => f.index === fileIdx)
+  const video =
+    chosen ?? videos.reduce<TorrentFile | null>((best, f) => (!best || f.length > best.length ? f : best), null)
+  if (!video) return { video: null, subs: [] }
+  const subs = files.filter((f) => SUB_EXT.test(f.name))
+  // num pacote com vários episódios, só as legendas com o nome deste
+  const mine = videos.length === 1 ? subs : subs.filter((s) => baseName(s.name).startsWith(baseName(video.name)))
+  return { video, subs: mine.slice(0, 20) }
+}
+
+export default function DesktopPlayer({
+  title,
+  infoHash,
+  fileIdx,
+  url,
+  link,
+  onStop,
+  onStall,
+  stallMs,
+  detail,
+  notice,
+  next,
+  onNext,
+}: Props) {
+  const bridge = desktop()!
+  const [mpv, setMpv] = useState<MpvStatus | null>(null)
+  const [info, setInfo] = useState<TorrentInfo | null>(null)
+  const [failures, setFailures] = useState(0)
+  const [gone, setGone] = useState(false)
+  const [started, setStarted] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [launched, setLaunched] = useState(false)
+  const [noVideo, setNoVideo] = useState(false)
+  const onStopRef = useRef(onStop)
+  onStopRef.current = onStop
+  const onNextRef = useRef(onNext)
+  onNextRef.current = onNext
+
+  useEffect(() => {
+    let alive = true
+    void bridge.mpv.status().then((s) => alive && setMpv(s))
+    const off = bridge.mpv.onEvent((ev) => {
+      if (ev.type === 'started') setStarted(true)
+      else if (ev.type === 'error') setError(ev.message)
+      else if (ev.type === 'closed') onStopRef.current()
+      else if (ev.type === 'next') onNextRef.current?.()
+    })
+    return () => {
+      alive = false
+      off()
+      void bridge.mpv.stop()
+    }
+  }, [bridge])
+
+  // o ajudante precisa ser consultado enquanto o vídeo está aberto, senão para o torrent sozinho
+  useEffect(() => {
+    if (!infoHash) return
+    let alive = true
+    const poll = () =>
+      torrentInfo(infoHash).then(
+        (data) => {
+          if (!alive) return
+          setInfo(data)
+          setFailures(0)
+        },
+        (err: unknown) => {
+          if (!alive) return
+          if ((err as { status?: number } | null)?.status === 404) setGone(true)
+          else setFailures((n) => n + 1)
+        },
+      )
+    void poll()
+    const timer = setInterval(poll, POLL_MS)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [infoHash])
+
+  // só vale com o mpv pronto: sem ele nada é baixado de propósito
+  // o vídeo apareceu no player: daí em diante não troca mais de versão sozinho
+  useStall(info, infoHash && mpv?.found ? onStall : undefined, stallMs, started)
+
+  const picked = info?.ready ? pickFiles(info.files, fileIdx) : null
+
+  // o player abre já, mostrando peers e carregamento enquanto o torrent prepara o vídeo
+  const prepared = useRef(false)
+  useEffect(() => {
+    if (prepared.current || !mpv?.found) return
+    prepared.current = true
+    void bridge.mpv.prepare({ title, infoHash, resumeKey: title, detail, notice, next })
+  }, [bridge, detail, infoHash, mpv, next, notice, title])
+
+  useEffect(() => {
+    if (launched || !mpv?.found) return
+    let target: { url: string; subFiles: string[] } | null = null
+    if (url) target = { url, subFiles: [] }
+    else if (infoHash && picked) {
+      if (!picked.video) {
+        setNoVideo(true)
+        return
+      }
+      target = {
+        url: streamUrl(infoHash, picked.video.index),
+        subFiles: picked.subs.map((s) => streamUrl(infoHash, s.index)),
+      }
+    }
+    if (!target) return
+    setLaunched(true)
+    // o mesmo episódio em outra versão continua do mesmo ponto: a chave é o título
+    const start = resumePosition(title)
+    bridge.mpv.play({ ...target, title, infoHash, resumeKey: title, ...(start ? { start } : {}) }).catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Não consegui abrir o mpv.')
+    })
+  }, [bridge, infoHash, launched, mpv, picked, title, url])
+
+  const lost = gone || failures >= MAX_FAILURES
+  const file = picked?.video ? info?.files.find((f) => f.index === picked.video!.index) : undefined
+
+  let message: string | null = null
+  if (mpv === null) message = 'Procurando o mpv…'
+  else if (gone) message = 'Este torrent foi encerrado. Escolha a versão de novo.'
+  else if (lost) message = 'O ajudante parou de responder.'
+  else if (noVideo) message = 'Este torrent não tem arquivo de vídeo.'
+  else if (infoHash && !info?.ready) message = 'Procurando peers…'
+  else if (launched) message = started ? 'Tocando no player.' : 'Abrindo o player…'
+
+  return (
+    <section className="player desktop-player" aria-label="Player">
+      {mpv && !mpv.found ? (
+        <div className="mpv-missing" role="alert">
+          <p>
+            <strong>Para assistir, o ViStream usa o mpv</strong>, um player gratuito que toca qualquer formato e
+            deixa trocar áudio e legenda. Instale abrindo o PowerShell e rodando:
+          </p>
+          <pre>
+            <code>{WINGET_COMMAND}</code>
+          </pre>
+          <div className="mpv-missing-actions">
+            <button className="btn btn-small btn-primary" onClick={() => void bridge.mpv.status().then(setMpv)}>
+              Já instalei, tentar de novo
+            </button>
+            <button className="btn btn-small" onClick={() => void bridge.mpv.choose().then(setMpv)}>
+              Escolher o mpv.exe…
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="player-wait" role="status">
+          {message}
+        </p>
+      )}
+
+      {error && (
+        <div className="error-box" role="alert">
+          <p>{error}</p>
+        </div>
+      )}
+
+      <div className="torrent-bar">
+        <span role="status">
+          <strong>{title}</strong>
+          {info?.ready && !lost && (
+            <>
+              {' '}
+              · {Math.round((file?.progress ?? info.progress) * 100)}% · {info.numPeers}{' '}
+              {info.numPeers === 1 ? 'peer' : 'peers'} · {formatBytes(info.downloadSpeed)}/s
+            </>
+          )}
+        </span>
+        {launched && !error && (
+          <button className="btn btn-small" onClick={() => void bridge.mpv.show()}>
+            Mostrar o player
+          </button>
+        )}
+        <button
+          className="btn btn-small btn-danger"
+          onClick={() => {
+            void bridge.mpv.stop()
+            onStop()
+          }}
+        >
+          Parar
+        </button>
+      </div>
+
+      <div className="player-foot">
+        <span>
+          {infoHash
+            ? 'Fechar o player também para o download. O torrent envia pedaços para outros peers enquanto baixa.'
+            : 'Fechar o player encerra o vídeo.'}
+        </span>
+        {link && <a href={link}>Abrir no cliente de torrent ↗</a>}
+      </div>
+    </section>
+  )
+}

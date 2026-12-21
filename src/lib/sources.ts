@@ -1,0 +1,113 @@
+// Junta as versões de um vídeo vindas de todas as fontes: add-ons do Stremio e feed RSS.
+import { kitsuIdFromMal } from '../api/kitsu'
+import { addonServes, fetchStreams, imdbStreamPath, malStreamPath, streamPath } from './addons'
+import { norm } from './match'
+import type { Addon, IdPrefix } from './addons'
+import { fromAddon } from './versions'
+import type { Version } from './versions'
+
+export interface EpisodeQuery {
+  episode: number
+  idMal: number | null
+  movie: boolean
+  addons: Addon[]
+  /** versões já achadas no feed RSS padrão */
+  feedVersions: Version[]
+}
+
+export interface Gathered {
+  versions: Version[]
+  /** add-ons que não responderam */
+  failed: string[]
+  /** o anime não está no Kitsu: os add-ons não conseguem buscar */
+  noKitsu: boolean
+  /** nenhum add-on instalado busca este tipo de vídeo */
+  noAddon?: boolean
+}
+
+const CACHE_MS = 5 * 60 * 1000
+const cache = new Map<string, { at: number; promise: Promise<Version[]> }>()
+
+export function clearSourcesCache() {
+  cache.clear()
+}
+
+/** Resultado de um add-on, guardado por alguns minutos (a lista e o "tocar sozinho" pedem o mesmo). */
+function addonVersions(addon: Addon, path: string): Promise<Version[]> {
+  const key = `${addon.base}|${path}`
+  const hit = cache.get(key)
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.promise
+  const promise = fetchStreams(addon, path).then((streams) => streams.map(fromAddon))
+  cache.set(key, { at: Date.now(), promise })
+  promise.catch(() => cache.delete(key))
+  return promise
+}
+
+/** Pergunta a todos os add-ons que entendem esse tipo de id, ao mesmo tempo. */
+async function askAddons(addons: Addon[], path: string): Promise<{ versions: Version[]; failed: string[] }> {
+  const results = await Promise.allSettled(addons.map((a) => addonVersions(a, path)))
+  const versions: Version[] = []
+  const failed: string[] = []
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled') versions.push(...r.value)
+    else if (!addons[i].builtIn) failed.push(addons[i].name)
+  })
+  return { versions, failed }
+}
+
+export async function gatherVersions(q: EpisodeQuery): Promise<Gathered> {
+  const kind = q.movie ? 'movie' : 'series'
+  const episode = q.movie ? null : q.episode
+  // quem busca pelo MAL (a Erai-raws) não depende do Kitsu ligar o anime ao MAL
+  const byMal = q.idMal != null ? q.addons.filter((a) => a.idPrefixes?.includes('mal')) : []
+  const byKitsu = q.addons.filter((a) => !byMal.includes(a) && addonServes(a, 'kitsu'))
+  if (byMal.length === 0 && byKitsu.length === 0) return { versions: q.feedVersions, failed: [], noKitsu: false }
+
+  const malAsk = byMal.length ? askAddons(byMal, malStreamPath(kind, q.idMal!, episode)) : null
+  const kitsuId = byKitsu.length && q.idMal != null ? await kitsuIdFromMal(q.idMal).catch(() => null) : null
+  const kitsuAsk = kitsuId ? askAddons(byKitsu, streamPath(kind, kitsuId, episode)) : null
+  const results = await Promise.all([malAsk, kitsuAsk])
+  const versions = results.flatMap((r) => r?.versions ?? [])
+  const failed = results.flatMap((r) => r?.failed ?? [])
+  return { versions: [...versions, ...q.feedVersions], failed, noKitsu: byKitsu.length > 0 && !kitsuId }
+}
+
+export interface TitleQuery {
+  imdbId: string
+  /** nome do filme ou da série, para descartar o que veio trocado */
+  name: string
+  /** ano de lançamento (filmes) */
+  year?: string | null
+  /** só nas séries */
+  season?: number
+  episode?: number
+  addons: Addon[]
+}
+
+/** Versões de um filme ou de um episódio de série, pelo número do IMDb. */
+export async function gatherTitleVersions(q: TitleQuery): Promise<Gathered> {
+  const prefix: IdPrefix = 'tt'
+  const addons = q.addons.filter((a) => addonServes(a, prefix))
+  if (addons.length === 0) return { versions: [], failed: [], noKitsu: false, noAddon: true }
+  const { versions, failed } = await askAddons(addons, imdbStreamPath(q.imdbId, q.season, q.episode))
+  return { versions: versions.filter((v) => matchesTitle(v, q)), failed, noKitsu: false }
+}
+
+/**
+ * Confere se a versão é mesmo deste filme ou episódio. Add-ons de anime às vezes devolvem
+ * qualquer coisa para um id do IMDb (ex.: um pacote de Pokémon para "Duna"). Vale o nome, ou o
+ * ano no filme (releases dublados vêm com o nome em português), ou o S02E01 no episódio.
+ */
+export function matchesTitle(
+  v: Version,
+  q: Pick<TitleQuery, 'name' | 'year' | 'season' | 'episode'>,
+): boolean {
+  const text = norm([v.title, ...v.details].join(' '))
+  const name = norm(q.name)
+  if (name.trim() && text.includes(name)) return true
+  if (q.season == null || q.episode == null) {
+    const year = q.year?.match(/\d{4}/)?.[0]
+    return !!year && text.includes(` ${year} `)
+  }
+  return new RegExp(`\\bs0?${q.season}\\s?e0?${q.episode}\\b|\\b${q.season}x0?${q.episode}\\b`).test(text)
+}

@@ -1,0 +1,187 @@
+// @vitest-environment node
+import { EventEmitter } from 'node:events'
+import type { ChildProcess } from 'node:child_process'
+import type net from 'node:net'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MpvController, STATE_INTERVAL_MS, findMpv, mpvArgs, parseTracks } from './mpv'
+import type { MpvEvent } from './mpv'
+
+describe('mpvArgs', () => {
+  it('passa canal, título, legendas extras e o endereço por último', () => {
+    const args = mpvArgs(
+      { url: 'http://127.0.0.1:5000/stream/abc/1', title: 'Frieren — Ep 2', subFiles: ['http://x/stream/abc/3'] },
+      '\\\\.\\pipe\\teste',
+    )
+    expect(args[0]).toBe('--input-ipc-server=\\\\.\\pipe\\teste')
+    expect(args).toContain('--force-media-title=Frieren — Ep 2')
+    expect(args).toContain('--sub-file=http://x/stream/abc/3')
+    expect(args.slice(-2)).toEqual(['--', 'http://127.0.0.1:5000/stream/abc/1'])
+    expect(args).toContain('--keep-open=no')
+  })
+
+  it('dentro da janela do player: desenha nela e deixa mouse e teclado com a tela', () => {
+    const args = mpvArgs({ url: 'u', title: 't', wid: '12345', start: 754.8 }, 'p')
+    expect(args).toEqual(
+      expect.arrayContaining([
+        '--wid=12345',
+        '--input-cursor-passthrough=yes',
+        '--no-input-default-bindings',
+        '--keep-open=yes',
+        '--start=754',
+        '--cache=yes',
+      ]),
+    )
+    expect(args.some((a) => a.startsWith('--title='))).toBe(false)
+  })
+})
+
+describe('parseTracks', () => {
+  it('fica só com faixas válidas', () => {
+    expect(
+      parseTracks([
+        { id: 1, type: 'video', codec: 'hevc', selected: true },
+        { id: 1, type: 'audio', lang: 'jpn', title: 'Japonês', codec: 'opus', selected: true },
+        { id: 2, type: 'sub', lang: 'por', codec: 'ass', selected: false, external: true },
+        { id: 'x', type: 'sub' },
+        null,
+      ]),
+    ).toEqual([
+      { id: 1, type: 'video', codec: 'hevc', selected: true, external: false, title: undefined, lang: undefined },
+      { id: 1, type: 'audio', lang: 'jpn', title: 'Japonês', codec: 'opus', selected: true, external: false },
+      { id: 2, type: 'sub', lang: 'por', codec: 'ass', selected: false, external: true, title: undefined },
+    ])
+    expect(parseTracks('nada')).toEqual([])
+  })
+})
+
+describe('findMpv', () => {
+  const base = { listDir: () => [] as string[] }
+  it('prefere o caminho salvo', () => {
+    expect(findMpv({ ...base, env: {}, saved: 'D:\\mpv\\mpv.exe', exists: () => true })).toBe('D:\\mpv\\mpv.exe')
+  })
+  it('acha no PATH', () => {
+    const exists = (f: string) => f === 'C:\\tools\\mpv.exe'
+    expect(findMpv({ ...base, env: { PATH: 'C:\\Windows;C:\\tools' }, exists })).toBe('C:\\tools\\mpv.exe')
+  })
+  it('acha o pacote do winget', () => {
+    const local = 'C:\\Users\\a\\AppData\\Local'
+    const pkg = `${local}\\Microsoft\\WinGet\\Packages\\shinchiro.mpv_Microsoft.Winget.Source_8wekyb3d8bbwe\\mpv.exe`
+    expect(
+      findMpv({
+        env: { LOCALAPPDATA: local },
+        listDir: () => ['outro', 'shinchiro.mpv_Microsoft.Winget.Source_8wekyb3d8bbwe'],
+        exists: (f) => f === pkg,
+      }),
+    ).toBe(pkg)
+  })
+  it('acha a instalação do winget em Arquivos de Programas', () => {
+    const exe = 'C:\\Program Files\\MPV Player\\mpv.exe'
+    expect(findMpv({ ...base, env: { ProgramFiles: 'C:\\Program Files' }, exists: (f) => f === exe })).toBe(exe)
+  })
+  it('sem mpv devolve null', () => {
+    expect(findMpv({ ...base, env: { PATH: 'C:\\x' }, exists: () => false })).toBeNull()
+  })
+})
+
+class FakeSocket extends EventEmitter {
+  written: string[] = []
+  setEncoding() {
+    return this
+  }
+  write(s: string) {
+    this.written.push(s)
+    return true
+  }
+  destroy() {
+    return this
+  }
+}
+
+class FakeProc extends EventEmitter {
+  exitCode: number | null = null
+  kill = vi.fn()
+}
+
+const line = (o: unknown) => JSON.stringify(o) + '\n'
+
+describe('MpvController', () => {
+  afterEach(() => vi.useRealTimers())
+
+  function setup() {
+    vi.useFakeTimers()
+    const events: MpvEvent[] = []
+    const proc = new FakeProc()
+    const socket = new FakeSocket()
+    const spawnFn = vi.fn(() => proc as unknown as ChildProcess)
+    const ctl = new MpvController((e) => events.push(e), spawnFn, () => socket as unknown as net.Socket)
+    return { events, proc, socket, spawnFn, ctl }
+  }
+
+  it('acompanha o estado, avisa quando o vídeo aparece e quando fecha', () => {
+    const { events, proc, socket, spawnFn, ctl } = setup()
+    ctl.play('C:\\mpv.exe', { url: 'http://h/stream/a/0', title: 'Ep 1', wid: '9' })
+    expect(spawnFn).toHaveBeenCalledWith('C:\\mpv.exe', expect.arrayContaining(['http://h/stream/a/0', '--wid=9']))
+
+    socket.emit('connect')
+    expect(socket.written.filter((w) => w.includes('observe_property')).length).toBeGreaterThan(10)
+    socket.emit('data', line({ event: 'property-change', name: 'duration', data: 1440 }))
+    socket.emit('data', line({ event: 'property-change', name: 'track-list', data: [{ id: 2, type: 'sub', selected: false }] }))
+    // o estado sai junto, não a cada mudança
+    expect(events).toEqual([])
+    vi.advanceTimersByTime(STATE_INTERVAL_MS)
+    expect(events).toHaveLength(1)
+    const first = events[0]
+    expect(first.type === 'state' && first.state.duration).toBe(1440)
+    expect(first.type === 'state' && first.state.tracks[0].id).toBe(2)
+
+    // a janela pronta não conta: só quando o mpv começa a tocar
+    socket.emit('data', line({ event: 'property-change', name: 'vo-configured', data: true }))
+    expect(events.some((e) => e.type === 'started')).toBe(false)
+    socket.emit('data', line({ event: 'playback-restart' }))
+    expect(events.at(-1)).toEqual({ type: 'started' })
+    socket.emit('data', line({ event: 'playback-restart' }))
+    expect(events.filter((e) => e.type === 'started')).toHaveLength(1)
+
+    proc.emit('exit', 0)
+    expect(events.at(-1)).toEqual({ type: 'closed' })
+    expect(ctl.playing).toBe(false)
+  })
+
+  it('manda os comandos da tela e ignora os inválidos', () => {
+    const { socket, ctl } = setup()
+    ctl.play('mpv', { url: 'u', title: 't' })
+    socket.emit('connect')
+    const before = socket.written.length
+    ctl.command({ type: 'track', kind: 'sub', id: 2 })
+    ctl.command({ type: 'track', kind: 'sub', id: null })
+    ctl.command({ type: 'seek', to: Number.NaN })
+    ctl.command({ type: 'seek-by', by: -10 })
+    expect(socket.written.slice(before)).toEqual([
+      '{"command":["set_property","sid",2]}\n',
+      '{"command":["set_property","sid","no"]}\n',
+      '{"command":["seek",-10,"relative+exact"]}\n',
+    ])
+  })
+
+  it('erro ao abrir o arquivo vira aviso', () => {
+    const { events, socket, ctl } = setup()
+    ctl.play('mpv', { url: 'u', title: 't' })
+    socket.emit('connect')
+    socket.emit('data', line({ event: 'end-file', reason: 'error', file_error: 'loading failed' }))
+    expect(events.at(-1)).toEqual({ type: 'error', message: 'O mpv não conseguiu abrir este vídeo (loading failed).' })
+  })
+
+  it('parar não manda "closed" do mpv antigo', () => {
+    const events: MpvEvent[] = []
+    const proc = new FakeProc()
+    const ctl = new MpvController(
+      (e) => events.push(e),
+      () => proc as unknown as ChildProcess,
+      () => new FakeSocket() as unknown as net.Socket,
+    )
+    ctl.play('mpv', { url: 'u', title: 't' })
+    ctl.stop()
+    proc.emit('exit', 0)
+    expect(events).toEqual([])
+  })
+})

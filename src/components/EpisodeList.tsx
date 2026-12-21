@@ -6,14 +6,21 @@ import { getKitsuEpisodes } from '../api/kitsu'
 import type { Media } from '../api/types'
 import { buildAniListEpisodes, parseStreamingEpisodes } from '../lib/episodes'
 import type { Episode, EpisodePage, OfficialEpisode } from '../lib/episodes'
+import { loadAddons, withBuiltInAddons } from '../lib/addons'
+import { desktop } from '../lib/desktop'
 import { parseFeed } from '../lib/feed'
 import type { FeedItem } from '../lib/feed'
 import { getDefaultFeed } from '../lib/feeds'
 import { helperOnline, loadFeedXml } from '../lib/helper'
-import { bestRelease, feedUrlFor, findEpisode } from '../lib/match'
-import { useTorrent } from '../lib/useTorrent'
+import { feedUrlFor, findEpisode } from '../lib/match'
+import { gatherVersions } from '../lib/sources'
+import { useAutoPlay } from '../lib/useAutoPlay'
+import type { NextOf, PlayTarget } from '../lib/useAutoPlay'
+import { fromFeed, sortVersions } from '../lib/versions'
+import type { Version } from '../lib/versions'
 import Countdown from './Countdown'
-import TorrentPlayer from './TorrentPlayer'
+import PlayerPanel from './PlayerPanel'
+import VersionList from './VersionList'
 
 type Source = 'mal' | 'kitsu' | 'anilist'
 
@@ -25,7 +32,7 @@ const SOURCE_LABEL: Record<Source, string> = {
 
 interface Props {
   media: Pick<Media, 'id' | 'idMal' | 'episodes' | 'nextAiringEpisode'> &
-    Partial<Pick<Media, 'title' | 'synonyms'>>
+    Partial<Pick<Media, 'title' | 'synonyms' | 'format'>>
 }
 
 type FeedState =
@@ -89,12 +96,23 @@ function Summary({ media }: Props) {
 
 const ok = (p: EpisodePage | null) => !!p && p.episodes.length > 0
 
-function FeedStatus({ state, found, onRetry }: { state: FeedState; found: number; onRetry: () => void }) {
+function FeedStatus({
+  state,
+  found,
+  hasAddons,
+  onRetry,
+}: {
+  state: FeedState
+  found: number
+  hasAddons: boolean
+  onRetry: () => void
+}) {
   if (state.status === 'off') {
+    if (hasAddons) return null
     return (
       <p className="hint episode-feed">
-        Para assistir por torrent, abra um feed na página <a href="#/torrents">Torrents</a> e marque “★ Abrir
-        sempre este feed”.
+        Para assistir, adicione um add-on do Stremio (como o Torrentio) ou marque um feed com “★ Abrir sempre este
+        feed” na página <a href="#/torrents">Torrents</a>.
       </p>
     )
   }
@@ -115,7 +133,7 @@ function FeedStatus({ state, found, onRetry }: { state: FeedState; found: number
       {found === 0
         ? 'nenhum episódio deste anime encontrado.'
         : `${found} ${found === 1 ? 'episódio encontrado' : 'episódios encontrados'}.`}
-      {!state.online && ' Ligue o ajudante (npm run torrent) para assistir aqui.'}
+      {!state.online && !desktop() && ' Ligue o ajudante (npm run torrent) para assistir aqui.'}
     </p>
   )
 }
@@ -141,36 +159,37 @@ export default function EpisodeList({ media }: Props) {
   )
   const feed = useDefaultFeed(names[0] ?? '')
   const releases = useMemo(() => {
-    const found = new Map<number, FeedItem>()
+    const found = new Map<number, Version[]>()
     if (feed.state.status !== 'ready') return found
+    const feedTitle = feed.state.title
     for (const e of list) {
-      const best = bestRelease(findEpisode(feed.state.items, names, e.number))
-      if (best) found.set(e.number, best)
+      const items: FeedItem[] = findEpisode(feed.state.items, names, e.number)
+      if (items.length) found.set(e.number, sortVersions(items.map((i) => fromFeed(i, feedTitle))))
     }
     return found
   }, [feed.state, list, names])
 
-  const torrent = useTorrent()
-  const [starting, setStarting] = useState<number | null>(null)
-  const [watchError, setWatchError] = useState<string | null>(null)
-  const playerRef = useRef<HTMLDivElement>(null)
+  // os add-ons do usuário e a Erai-raws, que é fonte embutida dos animes
+  const [addons] = useState(() => withBuiltInAddons(loadAddons(localStorage)))
+  const play = useAutoPlay()
+  const animeName = names[0] ?? 'Episódio'
+  const movie = media.format === 'MOVIE'
 
-  async function watch(n: number, item: FeedItem) {
-    setStarting(n)
-    setWatchError(null)
-    try {
-      const link = item.magnet ?? item.torrentUrl!
-      await torrent.watch(item.magnet ? { magnet: item.magnet } : { url: item.torrentUrl! }, {
-        title: item.title,
-        link,
-        tag: String(n),
-      })
-      playerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
-    } catch (err) {
-      setWatchError(err instanceof Error && err.message ? err.message : 'Não consegui abrir o torrent.')
-    } finally {
-      setStarting(null)
-    }
+  const target = (n: number): PlayTarget => ({
+    key: String(n),
+    title: `${animeName} — Ep ${n}`,
+    label: `o episódio ${n}`,
+  })
+  const gather = (n: number) => () =>
+    gatherVersions({ episode: n, idMal, movie, addons, feedVersions: releases.get(n) ?? [] })
+
+  // o player oferece o próximo episódio se ele já saiu (o AniList diz o total e o próximo a sair)
+  const nextOf: NextOf = (t) => {
+    const n = Number(t.key) + 1
+    if (movie || !Number.isInteger(n)) return null
+    if (media.episodes != null && n > media.episodes) return null
+    if (media.nextAiringEpisode && n >= media.nextAiringEpisode.episode) return null
+    return { target: target(n), gather: gather(n) }
   }
 
   const fromAniList = useCallback(
@@ -271,27 +290,9 @@ export default function EpisodeList({ media }: Props) {
   return (
     <div className="episodes">
       <Summary media={media} />
-      <FeedStatus state={feed.state} found={releases.size} onRetry={feed.retry} />
+      <FeedStatus state={feed.state} found={releases.size} hasAddons={addons.length > 0} onRetry={feed.retry} />
 
-      {watchError && (
-        <div className="error-box" role="alert">
-          <p>{watchError}</p>
-        </div>
-      )}
-
-      {torrent.active && (
-        <div ref={playerRef} className="episode-player">
-          <p className="episode-player-title">
-            Episódio {torrent.active.tag} · <span className="card-sub">{torrent.active.title}</span>
-          </p>
-          <TorrentPlayer
-            key={torrent.active.infoHash}
-            infoHash={torrent.active.infoHash}
-            fallbackLink={torrent.active.link}
-            onStop={torrent.stop}
-          />
-        </div>
-      )}
+      <PlayerPanel play={play} />
 
       {list.length === 0 ? (
         loading ? (
@@ -313,10 +314,11 @@ export default function EpisodeList({ media }: Props) {
               const off = official.get(e.number)
               const title = e.title ?? off?.title ?? null
               const thumb = e.thumbnail ?? off?.thumbnail ?? null
-              const release = releases.get(e.number)
-              const online = feed.state.status === 'ready' && feed.state.online
+              const feedVersions = releases.get(e.number) ?? []
+              const canChoose = addons.length > 0 || feedVersions.length > 0
+              const isOpen = play.open === String(e.number)
               return (
-                <li key={e.number} className="episode">
+                <li key={e.number} className={`episode${isOpen ? ' episode-open' : ''}`}>
                   <span className="episode-number">{e.number}</span>
                   {thumb && <img className="episode-thumb" src={thumb} alt="" loading="lazy" />}
                   <div className="episode-text">
@@ -327,28 +329,46 @@ export default function EpisodeList({ media }: Props) {
                     {e.filler && <span className="chip chip-warn">Filler</span>}
                     {e.recap && <span className="chip">Recap</span>}
                     {e.aired && <span>{formatDate(e.aired)}</span>}
-                    {release &&
-                      (online ? (
+                    {canChoose && (
+                      <>
                         <button
                           className="btn btn-small btn-primary"
-                          title={release.title}
-                          disabled={starting !== null}
-                          aria-label={`Assistir episódio ${e.number} pelo torrent`}
-                          onClick={() => void watch(e.number, release)}
+                          disabled={play.searching !== null || play.starting}
+                          aria-label={`Assistir episódio ${e.number}`}
+                          title="Escolhe sozinho a melhor versão e começa a tocar"
+                          onClick={() => void play.autoPlay(target(e.number), gather(e.number), nextOf)}
                         >
-                          {starting === e.number ? 'Abrindo…' : '▶ Assistir'}
+                          {play.searching === String(e.number) ? 'Procurando…' : '▶ Assistir'}
                         </button>
-                      ) : (
-                        <a className="episode-watch" title={release.title} href={release.magnet ?? release.torrentUrl}>
-                          Abrir no cliente de torrent
-                        </a>
-                      ))}
+                        <button
+                          className="btn btn-small"
+                          aria-expanded={isOpen}
+                          aria-label={`Ver versões do episódio ${e.number}`}
+                          onClick={() => play.toggle(String(e.number))}
+                        >
+                          {isOpen ? 'Fechar' : 'Versões'}
+                        </button>
+                      </>
+                    )}
                     {off && (
                       <a className="episode-watch" href={off.url} target="_blank" rel="noopener noreferrer">
                         Assistir na {off.site} ↗
                       </a>
                     )}
                   </div>
+                  {isOpen && (
+                    <VersionList
+                      label={`Versões do episódio ${e.number}`}
+                      loadKey={`${e.number}|${feedVersions.length}`}
+                      gather={gather(e.number)}
+                      sources={addons.map((a) => a.name)}
+                      canPlay={play.helperUp}
+                      desktop={play.isDesktop}
+                      busy={play.starting}
+                      currentKey={play.playingKey(String(e.number))}
+                      onWatch={(v: Version) => play.choose(target(e.number), v, nextOf)}
+                    />
+                  )}
                 </li>
               )
             })}

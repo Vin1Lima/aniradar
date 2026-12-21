@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getAiringSchedule, getSeasonAnime } from '../api/anilist'
+import { getCatalog } from '../api/cinemeta'
+import type { TitleSummary, TitleType } from '../api/cinemeta'
 import AnimeCard from '../components/AnimeCard'
 import Countdown from '../components/Countdown'
 import ErrorBox from '../components/ErrorBox'
 import Row from '../components/Row'
 import TrailerModal from '../components/TrailerModal'
-import { progressLabel } from '../lib/list'
+import { entryLink, isAnime, progressLabel } from '../lib/list'
 import { currentSeason, seasonLabel } from '../lib/season'
 import { cleanDescription, displayTitle } from '../lib/text'
 import { useAsync } from '../lib/useAsync'
@@ -14,6 +16,26 @@ import { useList } from '../lib/useList'
 import { getVideoSources } from '../lib/video'
 
 const WEEK = 7 * 24 * 3600
+
+/** Uma fileira de filmes ou séries populares; se o catálogo não responder, some sem atrapalhar. */
+function TitleRow({ type, label, more }: { type: TitleType; label: string; more: string }) {
+  const q = useAsync(() => getCatalog(type), [type])
+  if (q.error) return null
+  if (!q.data) return <p className="hint">Carregando {label.toLowerCase()}…</p>
+  return (
+    <Row title={label} more={more}>
+      {q.data.slice(0, 20).map((m: TitleSummary) => (
+        <AnimeCard
+          key={m.id}
+          to={`/titulo/${m.type}/${m.id}`}
+          title={m.name}
+          cover={m.poster ?? ''}
+          subtitle={[m.year, m.rating && `★ ${m.rating}`].filter(Boolean).join(' · ') || undefined}
+        />
+      ))}
+    </Row>
+  )
+}
 
 export default function Home() {
   const { list, increment } = useList()
@@ -25,6 +47,7 @@ export default function Home() {
     .filter((e) => e.status === 'WATCHING')
     .sort((a, b) => b.updatedAt - a.updatedAt)
   const trackedIds = entries
+    .filter(isAnime)
     .filter((e) => e.status === 'WATCHING' || e.status === 'PLANNING')
     .map((e) => e.id)
   const idsKey = trackedIds.sort((a, b) => a - b).join(',')
@@ -46,7 +69,7 @@ export default function Home() {
           style={{ backgroundImage: `url(${hero.bannerImage ?? hero.coverImage.extraLarge})` }}
         >
           <div className="hero-shade">
-            <span className="tag">Destaque da temporada</span>
+            <span className="tag">Anime da temporada</span>
             <h1>{displayTitle(hero.title)}</h1>
             <p className="hero-desc">{cleanDescription(hero.description)}</p>
             <div className="hero-actions">
@@ -70,7 +93,7 @@ export default function Home() {
           {watching.map((e) => (
             <AnimeCard
               key={e.id}
-              id={e.id}
+              to={entryLink(e)}
               title={e.title}
               cover={e.cover}
               subtitle={progressLabel(e)}
@@ -78,9 +101,9 @@ export default function Home() {
                 <button
                   className="btn btn-small btn-primary"
                   onClick={() => increment(e.id)}
-                  aria-label={`Marcar próximo episódio de ${e.title}`}
+                  aria-label={e.kind === 'movie' ? `Marcar ${e.title} como visto` : `Marcar próximo episódio de ${e.title}`}
                 >
-                  +1
+                  {e.kind === 'movie' ? '✓ Visto' : '+1'}
                 </button>
               }
             />
@@ -120,7 +143,7 @@ export default function Home() {
       ) : seasonQ.loading && !seasonQ.data ? (
         <p className="hint">Carregando temporada…</p>
       ) : (
-        <Row title={`Temporada atual · ${seasonLabel(season, year)}`}>
+        <Row title={`Animes da temporada · ${seasonLabel(season, year)}`} more="/catalogo">
           {seasonQ.data?.map((m) => (
             <AnimeCard
               key={m.id}
@@ -132,6 +155,9 @@ export default function Home() {
           ))}
         </Row>
       )}
+
+      <TitleRow type="movie" label="Filmes em alta" more="/filmes" />
+      <TitleRow type="series" label="Séries em alta" more="/series" />
     </div>
   )
 }

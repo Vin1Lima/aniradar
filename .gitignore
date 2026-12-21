@@ -8,3 +8,6 @@ dist-electron
 release
 erai-addon/.env
 erai-addon/.cache
+.env
+.env.local
+.env.*.local

@@ -1,0 +1,34 @@
+// Ponte entre a página e o processo principal. Só expõe o que o app usa.
+const { contextBridge, ipcRenderer } = require('electron')
+
+const listen = (channel, cb) => {
+  const handler = (_e, value) => cb(value)
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
+}
+
+contextBridge.exposeInMainWorld('aniradar', {
+  desktop: true,
+  helperUrl: ipcRenderer.sendSync('helper-url'),
+  mpv: {
+    status: () => ipcRenderer.invoke('mpv:status'),
+    choose: () => ipcRenderer.invoke('mpv:choose'),
+    prepare: (session) => ipcRenderer.invoke('mpv:prepare', session),
+    play: (opts) => ipcRenderer.invoke('mpv:play', opts),
+    stop: () => ipcRenderer.invoke('mpv:stop'),
+    show: () => ipcRenderer.invoke('mpv:show'),
+    onEvent: (cb) => listen('mpv:event', cb),
+  },
+  // só a janela do player usa
+  player: {
+    session: () => ipcRenderer.invoke('player:session'),
+    command: (cmd) => ipcRenderer.invoke('player:command', cmd),
+    close: () => ipcRenderer.invoke('player:close'),
+    next: () => ipcRenderer.invoke('player:next'),
+    window: (action) => ipcRenderer.invoke('player:window', action),
+    onSession: (cb) => listen('player:session', cb),
+    onState: (cb) => listen('player:state', cb),
+    onEvent: (cb) => listen('player:event', cb),
+    onWindow: (cb) => listen('player:window', cb),
+  },
+})

@@ -1,0 +1,77 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { DesktopBridge } from './desktop'
+import type { Gathered } from './sources'
+import type { Version } from './versions'
+
+vi.mock('./helper', () => ({
+  helperOnline: vi.fn(async () => true),
+  addTorrent: vi.fn(async (s: { magnet: string }) => s.magnet.slice(-40)),
+  removeTorrent: vi.fn(async () => {}),
+}))
+
+import { useAutoPlay } from './useAutoPlay'
+import type { NextOf, PlayTarget } from './useAutoPlay'
+
+const version = (n: number): Version => ({
+  key: `v${n}`,
+  source: 'Torrentio',
+  title: `Série S01E0${n} 1080p`,
+  details: [],
+  seeders: 50,
+  magnet: `magnet:?xt=urn:btih:${String(n).repeat(40)}`,
+})
+const found = (n: number): Gathered => ({ versions: [version(n)], failed: [], noKitsu: false })
+const target = (n: number): PlayTarget => ({ key: String(n), title: `Série — Ep ${n}`, label: `o episódio ${n}` })
+
+// episódios 1 a 3 já saíram
+const gathers = [1, 2, 3, 4].map((n) => vi.fn(async () => found(n)))
+const nextOf: NextOf = (t) => {
+  const n = Number(t.key) + 1
+  return n <= 3 ? { target: target(n), gather: gathers[n - 1] } : null
+}
+
+let mpv: DesktopBridge['mpv']
+beforeEach(() => {
+  mpv = {
+    status: vi.fn(),
+    choose: vi.fn(),
+    prepare: vi.fn(async () => {}),
+    play: vi.fn(async () => {}),
+    stop: vi.fn(async () => {}),
+    show: vi.fn(async () => {}),
+    onEvent: vi.fn(() => () => {}),
+  }
+  window.aniradar = { desktop: true, helperUrl: 'http://h', mpv, player: {} as DesktopBridge['player'] }
+})
+afterEach(() => {
+  delete window.aniradar
+})
+
+it('sabe o próximo episódio e o player mostra qual é', async () => {
+  const { result } = renderHook(() => useAutoPlay())
+  await act(() => result.current.autoPlay(target(1), gathers[0], nextOf))
+  expect(result.current.active?.title).toBe('Série — Ep 1')
+  expect(result.current.next?.target.title).toBe('Série — Ep 2')
+  expect(mpv.prepare).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Série — Ep 1', next: 'Série — Ep 2' }))
+})
+
+it('próximo pedido pelo player: o player mostra a busca e toca o episódio seguinte', async () => {
+  const { result } = renderHook(() => useAutoPlay())
+  await act(() => result.current.autoPlay(target(2), gathers[1], nextOf))
+  act(() => result.current.playNext())
+  expect(mpv.prepare).toHaveBeenCalledWith({ title: 'Série — Ep 3', resumeKey: 'Série — Ep 3', searching: true })
+  await waitFor(() => expect(result.current.active?.title).toBe('Série — Ep 3'))
+  // o 4 ainda não saiu
+  expect(result.current.next).toBeNull()
+})
+
+it('sem versões do próximo: o player fecha e o app avisa', async () => {
+  gathers[2].mockResolvedValueOnce({ versions: [], failed: [], noKitsu: false })
+  const { result } = renderHook(() => useAutoPlay())
+  await act(() => result.current.autoPlay(target(2), gathers[1], nextOf))
+  await act(async () => result.current.playNext())
+  await waitFor(() => expect(result.current.error).toBe('Nenhuma versão encontrada para o episódio 3.'))
+  expect(mpv.stop).toHaveBeenCalled()
+  expect(result.current.active).toBeNull()
+})

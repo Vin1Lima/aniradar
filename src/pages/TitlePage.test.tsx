@@ -1,0 +1,181 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, expect, it, vi } from 'vitest'
+import type { TitleDetail } from '../api/cinemeta'
+
+const api = vi.hoisted(() => ({ getTitle: vi.fn<(type: string, id: string) => Promise<TitleDetail>>() }))
+vi.mock('../api/cinemeta', async (orig) => ({ ...(await orig<typeof import('../api/cinemeta')>()), getTitle: api.getTitle }))
+
+const helper = vi.hoisted(() => ({
+  helperOnline: vi.fn<() => Promise<boolean>>(),
+  fetchFeedText: vi.fn<(url: string) => Promise<string>>(),
+  addTorrent: vi.fn<(input: unknown) => Promise<string>>(),
+  removeTorrent: vi.fn<(hash: string) => Promise<void>>(),
+}))
+vi.mock('../lib/helper', () => ({
+  ...helper,
+  torrentInfo: () => new Promise(() => {}),
+  streamUrl: (hash: string, index: number) => `http://helper/stream/${hash}/${index}`,
+}))
+
+import { loadList } from '../lib/list'
+import { clearSourcesCache } from '../lib/sources'
+import TitlePage from './TitlePage'
+
+const base: TitleDetail = {
+  id: 'tt1160419',
+  type: 'movie',
+  name: 'Duna',
+  poster: null,
+  year: '2021',
+  rating: '8.0',
+  background: null,
+  logo: null,
+  description: 'Paul Atreides vai para Arrakis.',
+  genres: ['Sci-Fi', 'Adventure'],
+  cast: ['Timothée Chalamet'],
+  director: ['Denis Villeneuve'],
+  runtime: '155 min',
+  trailer: null,
+  episodes: [],
+}
+
+const TORRENTIO = [{ id: 't', name: 'Torrentio', manifestUrl: 'https://t.test/manifest.json', base: 'https://t.test', idPrefixes: ['tt', 'kitsu'] }]
+
+const stream = (title: string, hash: string) => ({ name: 'Torrentio', title, infoHash: hash.repeat(40) })
+
+function open(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/titulo/:type/:id" element={<TitlePage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  clearSourcesCache()
+  vi.unstubAllGlobals()
+  HTMLMediaElement.prototype.load = vi.fn()
+  HTMLMediaElement.prototype.pause = vi.fn()
+  for (const fn of Object.values(helper)) fn.mockReset()
+  helper.helperOnline.mockResolvedValue(true)
+  helper.removeTorrent.mockResolvedValue()
+  api.getTitle.mockReset()
+})
+
+it('filme: Assistir pede as versões pelo IMDb e toca a melhor', async () => {
+  localStorage.setItem('aniradar:addons:v1', JSON.stringify(TORRENTIO))
+  api.getTitle.mockResolvedValue(base)
+  const fetchMock = vi.fn(
+    async () =>
+      new Response(
+        JSON.stringify({
+          streams: [
+            stream('Dune 2021 2160p REMUX\n👤 300 💾 58 GB', 'a'),
+            stream('Duna 2021 1080p WEB-DL Dublado\n👤 80 💾 2.4 GB', 'b'),
+          ],
+        }),
+      ),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  helper.addTorrent.mockResolvedValue('b'.repeat(40))
+  open('/titulo/movie/tt1160419')
+
+  expect(await screen.findByRole('heading', { name: 'Duna' })).toBeInTheDocument()
+  expect(screen.getByText('Ficção científica')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Assistir Duna' }))
+  expect(fetchMock).toHaveBeenCalledWith('https://t.test/stream/movie/tt1160419.json', expect.anything())
+  expect(helper.addTorrent.mock.calls[0][0]).toEqual({ magnet: expect.stringContaining('b'.repeat(40)) })
+  expect(await screen.findByLabelText('Player')).toBeInTheDocument()
+  expect(screen.getByText(/Escolhida:/)).toHaveTextContent('dublado em português')
+})
+
+it('série: escolhe a temporada e toca o episódio pelo id tt:temporada:episódio', async () => {
+  localStorage.setItem('aniradar:addons:v1', JSON.stringify(TORRENTIO))
+  const ep = (season: number, episode: number, released = '2008-01-21T00:00:00Z') => ({
+    id: `tt0903747:${season}:${episode}`,
+    season,
+    episode,
+    name: `Ep ${season}x${episode}`,
+    released,
+    thumbnail: null,
+    overview: null,
+  })
+  api.getTitle.mockResolvedValue({
+    ...base,
+    id: 'tt0903747',
+    type: 'series',
+    name: 'Breaking Bad',
+    episodes: [ep(1, 1), ep(1, 2), ep(2, 1), ep(2, 2, '2999-01-01T00:00:00Z')],
+  })
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify({ streams: [stream('Breaking Bad S02E01 1080p\n👤 50', 'c')] })))
+  vi.stubGlobal('fetch', fetchMock)
+  helper.addTorrent.mockResolvedValue('c'.repeat(40))
+  open('/titulo/series/tt0903747')
+
+  await userEvent.click(await screen.findByRole('tab', { name: 'Temporada 2' }))
+  expect(screen.getByText('Ep 2x1')).toBeInTheDocument()
+  expect(screen.queryByText('Ep 1x1')).toBeNull()
+  // episódio que ainda não saiu não tem botão de assistir
+  const future = screen.getByText('Ep 2x2').closest('li')!
+  expect(within(future).queryByRole('button', { name: /Assistir/ })).toBeNull()
+  expect(future).toHaveTextContent('Estreia 01/01/2999')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Assistir T2E1' }))
+  expect(fetchMock).toHaveBeenCalledWith('https://t.test/stream/series/tt0903747:2:1.json', expect.anything())
+  expect(await screen.findByText('Breaking Bad — T2E1')).toBeInTheDocument()
+})
+
+it('sem add-on de filmes oferece adicionar o Torrentio', async () => {
+  localStorage.setItem(
+    'aniradar:addons:v1',
+    JSON.stringify([{ ...TORRENTIO[0], manifestUrl: 'https://t.test/nyaa/manifest.json', idPrefixes: ['kitsu'] }]),
+  )
+  api.getTitle.mockResolvedValue(base)
+  const manifest = {
+    id: 'com.stremio.torrentio.addon',
+    name: 'Torrentio',
+    resources: ['stream'],
+    types: ['movie', 'series', 'anime'],
+    idPrefixes: ['tt', 'kitsu'],
+  }
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(manifest))))
+  open('/titulo/movie/tt1160419')
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Adicionar o Torrentio' }))
+  expect(await screen.findByRole('button', { name: 'Assistir Duna' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Adicionar o Torrentio' })).toBeNull()
+  expect(JSON.parse(localStorage.getItem('aniradar:addons:v1')!)).toHaveLength(2)
+})
+
+it('id que não é do IMDb não busca nada', () => {
+  open('/titulo/movie/abc')
+  expect(screen.getByText('Título não encontrado.')).toBeInTheDocument()
+  expect(api.getTitle).not.toHaveBeenCalled()
+})
+
+it('adiciona o filme à lista e marca como visto', async () => {
+  api.getTitle.mockResolvedValue(base)
+  open('/titulo/movie/tt1160419')
+  await userEvent.click(await screen.findByRole('button', { name: '+ Adicionar à lista' }))
+  expect(loadList(localStorage).tt1160419).toMatchObject({ kind: 'movie', title: 'Duna', status: 'PLANNING', totalEpisodes: 1 })
+  // filme não tem contagem de episódios
+  expect(screen.queryByRole('button', { name: 'Próximo episódio' })).toBeNull()
+  await userEvent.selectOptions(screen.getByLabelText('Status'), 'Visto')
+  expect(loadList(localStorage).tt1160419.status).toBe('COMPLETED')
+})
+
+it('série entra na lista com o total de episódios sem os especiais', async () => {
+  const ep = (season: number, episode: number) => ({
+    id: `tt0903747:${season}:${episode}`, season, episode, name: 'x', released: null, thumbnail: null, overview: null,
+  })
+  api.getTitle.mockResolvedValue({ ...base, id: 'tt0903747', type: 'series', name: 'Breaking Bad', episodes: [ep(0, 1), ep(1, 1), ep(1, 2), ep(2, 1)] })
+  open('/titulo/series/tt0903747')
+  await userEvent.click(await screen.findByRole('button', { name: '+ Adicionar à lista' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Próximo episódio' }))
+  expect(loadList(localStorage).tt0903747).toMatchObject({ kind: 'series', totalEpisodes: 3, progress: 1, status: 'WATCHING' })
+})

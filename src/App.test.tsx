@@ -19,11 +19,13 @@ it('sem internet mostra a mensagem e o botão de tentar de novo', async () => {
 
 it('erro inesperado numa tela não deixa o app em branco', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
-    new Response(JSON.stringify({ data: { Page: { media: [{ id: 1 }] } } }), { status: 200 }),
-  ))
+  // uma resposta nova por pedido: a tela inicial também pede filmes e séries
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ data: { Page: { media: [{ id: 1 }] } } }), { status: 200 })),
+  )
   render(<App />)
   expect(await screen.findByText(/Algo quebrou nesta tela/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Recarregar' })).toBeInTheDocument()
-  expect(screen.getByText('Radar')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'ViStream, início' })).toBeInTheDocument()
 })

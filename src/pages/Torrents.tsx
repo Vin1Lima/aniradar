@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import TorrentPlayer from '../components/TorrentPlayer'
+import AddonManager from '../components/AddonManager'
+import Playback from '../components/Playback'
+import { desktop } from '../lib/desktop'
 import { formatBytes, parseFeed } from '../lib/feed'
 import type { Feed, FeedItem } from '../lib/feed'
 import { addFeed, getDefaultFeed, loadFeeds, removeFeed, setDefaultFeed } from '../lib/feeds'
@@ -282,7 +284,7 @@ export default function Torrents() {
         </div>
       )}
 
-      {online === false && (
+      {online === false && !desktop() && (
         <div className="helper-off">
           <p>
             <strong>Para assistir aqui, ligue o ajudante.</strong> Na pasta do projeto, rode{' '}
@@ -293,9 +295,7 @@ export default function Torrents() {
         </div>
       )}
 
-      {active && (
-        <TorrentPlayer key={active.infoHash} infoHash={active.infoHash} fallbackLink={active.link} onStop={stop} />
-      )}
+      {active && <Playback active={active} onStop={stop} />}
 
       {feed && (
         <section aria-label="Itens do feed">
@@ -379,6 +379,8 @@ export default function Torrents() {
           )}
         </section>
       )}
+
+      <AddonManager />
 
       {!feed && !active && (
         <p className="hint">

@@ -116,7 +116,7 @@ export default function Catalog() {
 
   return (
     <div className="page">
-      <h1 className="page-title">Catálogo</h1>
+      <h1 className="page-title">Animes</h1>
       <div className="filters">
         <input
           type="search"

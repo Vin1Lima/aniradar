@@ -2,21 +2,27 @@ import { useEffect, useRef, useState } from 'react'
 import { formatBytes } from '../lib/feed'
 import { streamUrl, torrentInfo } from '../lib/helper'
 import type { TorrentInfo } from '../lib/helper'
+import { useStall } from '../lib/useStall'
 
 interface Props {
   infoHash: string
   /** magnet ou link do .torrent, para abrir no cliente quando o navegador não toca o arquivo */
   fallbackLink?: string
+  /** arquivo a tocar primeiro (pacotes com a temporada inteira) */
+  initialFile?: number
   onStop: () => void
+  /** o torrent não baixou nada por um tempo: quem abriu pode tentar outra versão */
+  onStall?: () => void
+  stallMs?: number
 }
 
 const POLL_MS = 1000
 const MAX_FAILURES = 3
 
-export default function TorrentPlayer({ infoHash, fallbackLink, onStop }: Props) {
+export default function TorrentPlayer({ infoHash, fallbackLink, initialFile, onStop, onStall, stallMs }: Props) {
   const [info, setInfo] = useState<TorrentInfo | null>(null)
   const [failures, setFailures] = useState(0)
-  const [chosen, setChosen] = useState<number | null>(null)
+  const [chosen, setChosen] = useState<number | null>(initialFile ?? null)
   const [videoError, setVideoError] = useState(false)
   const [gone, setGone] = useState(false)
 
@@ -67,6 +73,9 @@ export default function TorrentPlayer({ infoHash, fallbackLink, onStop }: Props)
     }
   }
 
+  const [playing, setPlaying] = useState(false)
+  useStall(info, onStall, stallMs, playing)
+
   const videos = info?.files.filter((f) => f.isVideo) ?? []
   const largest = videos.reduce<(typeof videos)[number] | undefined>(
     (best, f) => (!best || f.length > best.length ? f : best),
@@ -96,6 +105,7 @@ export default function TorrentPlayer({ infoHash, fallbackLink, onStop }: Props)
             title={file.name}
             controls
             autoPlay
+            onPlaying={() => setPlaying(true)}
             onError={() => setVideoError(true)}
           />
         ) : (

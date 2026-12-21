@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { AniListEpisodeInfo } from '../api/anilist'
@@ -10,13 +10,14 @@ const api = vi.hoisted(() => ({
   getMalAnime: vi.fn<(id: number) => Promise<MalAnime>>(),
   getKitsuEpisodes: vi.fn<(idMal: number, page: number) => Promise<EpisodePage>>(),
   getAniListEpisodeInfo: vi.fn<(id: number) => Promise<AniListEpisodeInfo>>(),
+  kitsuIdFromMal: vi.fn<(idMal: number) => Promise<string | null>>(),
 }))
 vi.mock('../api/jikan', async (orig) => ({
   ...(await orig<typeof import('../api/jikan')>()),
   getMalEpisodes: api.getMalEpisodes,
   getMalAnime: api.getMalAnime,
 }))
-vi.mock('../api/kitsu', () => ({ getKitsuEpisodes: api.getKitsuEpisodes }))
+vi.mock('../api/kitsu', () => ({ getKitsuEpisodes: api.getKitsuEpisodes, kitsuIdFromMal: api.kitsuIdFromMal }))
 vi.mock('../api/anilist', async (orig) => ({
   ...(await orig<typeof import('../api/anilist')>()),
   getAniListEpisodeInfo: api.getAniListEpisodeInfo,
@@ -24,6 +25,7 @@ vi.mock('../api/anilist', async (orig) => ({
 
 const helper = vi.hoisted(() => ({
   helperOnline: vi.fn<() => Promise<boolean>>(),
+  fetchFeedText: vi.fn<(url: string) => Promise<string>>(),
   loadFeedXml: vi.fn<(url: string) => Promise<string>>(),
   addTorrent: vi.fn<(input: unknown) => Promise<string>>(),
   removeTorrent: vi.fn<(hash: string) => Promise<void>>(),
@@ -34,6 +36,14 @@ vi.mock('../lib/helper', () => ({
   streamUrl: (hash: string, index: number) => `http://helper/stream/${hash}/${index}`,
 }))
 
+// a Erai-raws (fonte embutida) fica desligada nos testes, menos no que é sobre ela
+const builtIn = vi.hoisted(() => ({ on: false }))
+vi.mock('../lib/addons', async (orig) => {
+  const real = await orig<typeof import('../lib/addons')>()
+  return { ...real, withBuiltInAddons: (list: import('../lib/addons').Addon[]) => (builtIn.on ? real.withBuiltInAddons(list) : list) }
+})
+
+import { clearSourcesCache } from '../lib/sources'
 import EpisodeList from './EpisodeList'
 import MalScore from './MalScore'
 
@@ -58,7 +68,11 @@ const media = (over: Partial<{ id: number; idMal: number | null; episodes: numbe
 const offline = () => Promise.reject(new Error('offline'))
 
 beforeEach(() => {
+  builtIn.on = false
   localStorage.clear()
+  clearSourcesCache()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
   HTMLMediaElement.prototype.load = vi.fn()
   HTMLMediaElement.prototype.pause = vi.fn()
   for (const fn of Object.values(helper)) fn.mockReset()
@@ -199,7 +213,7 @@ it('sem feed padrão explica onde marcar e não lê nada', async () => {
   expect(helper.loadFeedXml).not.toHaveBeenCalled()
 })
 
-it('busca no feed padrão (trocando {q}) e assiste o episódio com mais seeds', async () => {
+it('Assistir escolhe sozinho a melhor versão do feed e toca; a lista mostra a nota', async () => {
   localStorage.setItem('aniradar:feeds:default:v1', 'https://feeds.test/rss?q={q}')
   helper.loadFeedXml.mockResolvedValue(FEED)
   helper.addTorrent.mockResolvedValue(HASH)
@@ -208,16 +222,65 @@ it('busca no feed padrão (trocando {q}) e assiste o episódio com mais seeds', 
 
   expect(await screen.findByText(/Feed Meu feed: 1 episódio encontrado/)).toBeInTheDocument()
   expect(helper.loadFeedXml).toHaveBeenCalledWith('https://feeds.test/rss?q=Sousou%20no%20Frieren')
-  expect(screen.queryByRole('button', { name: 'Assistir episódio 1 pelo torrent' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Assistir episódio 1' })).toBeNull()
 
-  await userEvent.click(screen.getByRole('button', { name: 'Assistir episódio 2 pelo torrent' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Assistir episódio 2' }))
+  // 40 seeds ganha de 3 seeds
   expect(helper.addTorrent).toHaveBeenCalledWith({ magnet: `magnet:?xt=urn:btih:${HASH}&dn=frieren02` })
   expect(await screen.findByLabelText('Player')).toBeInTheDocument()
-  expect(screen.getByText(/Episódio 2 ·/)).toBeInTheDocument()
+  expect(screen.getByText('Sousou no Frieren — Ep 2')).toBeInTheDocument()
+  expect(screen.getByText(/Escolhida:/)).toHaveTextContent('40 seeds · 1080p')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Escolher outra versão' }))
+  const rows = within(screen.getByLabelText('Versões do episódio 2')).getAllByRole('listitem')
+  expect(rows[0]).toHaveTextContent('★ Melhor')
+  expect(rows[0]).toHaveTextContent('Tocando')
+  expect(rows[1]).toHaveTextContent('[Outro]')
 
   await userEvent.click(screen.getByRole('button', { name: 'Parar' }))
   expect(helper.removeTorrent).toHaveBeenCalledWith(HASH)
   expect(screen.queryByLabelText('Player')).toBeNull()
+})
+
+it('versão que não acha peers é trocada sozinha pela próxima', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  localStorage.setItem('aniradar:feeds:default:v1', 'https://feeds.test/rss')
+  helper.loadFeedXml.mockResolvedValue(FEED)
+  helper.addTorrent.mockResolvedValueOnce(HASH).mockResolvedValueOnce('b'.repeat(40))
+  api.getMalEpisodes.mockResolvedValue(page([ep(2)]))
+  render(<EpisodeList media={titled()} />)
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  await user.click(await screen.findByRole('button', { name: 'Assistir episódio 2' }))
+  await screen.findByLabelText('Player')
+  expect(helper.addTorrent).toHaveBeenCalledTimes(1)
+
+  // o torrentInfo do teste nunca responde: nada baixa
+  await act(async () => {
+    vi.advanceTimersByTime(46_000)
+  })
+  expect(await screen.findByText(/não começou a tocar\. Tentando a próxima: “\[Outro\] Sousou no Frieren - 02 \(720p\)”/)).toBeInTheDocument()
+  expect(helper.addTorrent).toHaveBeenLastCalledWith({ magnet: `magnet:?xt=urn:btih:${'b'.repeat(40)}` })
+
+  // a última também trava: avisa e abre a lista
+  await act(async () => {
+    vi.advanceTimersByTime(46_000)
+  })
+  expect(await screen.findByText(/Nenhuma das versões começou a tocar/)).toBeInTheDocument()
+  expect(screen.getByLabelText('Versões do episódio 2')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Player')).toBeNull()
+})
+
+it('escolha manual na lista toca a versão escolhida', async () => {
+  localStorage.setItem('aniradar:feeds:default:v1', 'https://feeds.test/rss')
+  helper.loadFeedXml.mockResolvedValue(FEED)
+  helper.addTorrent.mockResolvedValue('b'.repeat(40))
+  api.getMalEpisodes.mockResolvedValue(page([ep(2)]))
+  render(<EpisodeList media={titled()} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Ver versões do episódio 2' }))
+  const row = (await screen.findByText(/\[Outro\]/)).closest('li')!
+  await userEvent.click(within(row).getByRole('button', { name: /^Assistir/ }))
+  expect(helper.addTorrent).toHaveBeenCalledWith({ magnet: `magnet:?xt=urn:btih:${'b'.repeat(40)}` })
+  expect(await screen.findByLabelText('Player')).toBeInTheDocument()
 })
 
 it('com o ajudante desligado oferece abrir no cliente de torrent', async () => {
@@ -226,7 +289,8 @@ it('com o ajudante desligado oferece abrir no cliente de torrent', async () => {
   helper.loadFeedXml.mockResolvedValue(FEED)
   api.getMalEpisodes.mockResolvedValue(page([ep(2)]))
   render(<EpisodeList media={titled()} />)
-  expect(await screen.findByRole('link', { name: 'Abrir no cliente de torrent' })).toHaveAttribute(
+  await userEvent.click(await screen.findByRole('button', { name: 'Assistir episódio 2' }))
+  expect((await screen.findAllByRole('link', { name: 'Abrir no cliente de torrent' }))[0]).toHaveAttribute(
     'href',
     `magnet:?xt=urn:btih:${HASH}&dn=frieren02`,
   )
@@ -241,7 +305,7 @@ it('feed que falha mostra o erro e tenta de novo', async () => {
   expect(await screen.findByText('Não consegui ler o seu feed: fora do ar')).toBeInTheDocument()
   helper.loadFeedXml.mockResolvedValue(FEED)
   await userEvent.click(screen.getAllByRole('button', { name: 'Tentar de novo' })[0])
-  expect(await screen.findByRole('button', { name: 'Assistir episódio 2 pelo torrent' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Assistir episódio 2' })).toBeInTheDocument()
 })
 
 it('sair da tela apaga o torrent que estava tocando', async () => {
@@ -250,8 +314,107 @@ it('sair da tela apaga o torrent que estava tocando', async () => {
   helper.addTorrent.mockResolvedValue(HASH)
   api.getMalEpisodes.mockResolvedValue(page([ep(2)]))
   const { unmount } = render(<EpisodeList media={titled()} />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Assistir episódio 2 pelo torrent' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Assistir episódio 2' }))
   await screen.findByLabelText('Player')
   unmount()
   expect(helper.removeTorrent).toHaveBeenCalledWith(HASH)
+})
+
+it('junta as versões dos add-ons do Stremio, pelo número do Kitsu, com o arquivo certo do pacote', async () => {
+  localStorage.setItem(
+    'aniradar:addons:v1',
+    JSON.stringify([{ id: 't', name: 'Torrentio', manifestUrl: 'https://t.test/manifest.json', base: 'https://t.test' }]),
+  )
+  api.kitsuIdFromMal.mockResolvedValue('46474')
+  const streams = {
+    streams: [
+      {
+        name: 'Torrentio',
+        title: '[Pack] Frieren S1 1080p\n[Pack] Frieren - 02.mkv\n👤 90 💾 1.2 GB',
+        infoHash: 'd'.repeat(40),
+        fileIdx: 3,
+      },
+    ],
+  }
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify(streams)))
+  vi.stubGlobal('fetch', fetchMock)
+  helper.addTorrent.mockResolvedValue('d'.repeat(40))
+  api.getMalEpisodes.mockResolvedValue(page([ep(2)]))
+  try {
+    render(<EpisodeList media={titled()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver versões do episódio 2' }))
+    const row = (await screen.findByText(/\[Pack\] Frieren S1 1080p/)).closest('li')!
+    expect(row).toHaveTextContent('👤 90 💾 1.2 GB')
+    expect(fetchMock).toHaveBeenCalledWith('https://t.test/stream/series/kitsu:46474:2.json', expect.anything())
+    expect(api.kitsuIdFromMal).toHaveBeenCalledWith(52991)
+    await userEvent.click(within(row).getByRole('button', { name: /^Assistir/ }))
+    expect(helper.addTorrent.mock.calls[0][0]).toEqual({ magnet: expect.stringContaining('d'.repeat(40)) })
+    expect(await screen.findByLabelText('Player')).toBeInTheDocument()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('a Erai-raws entra sozinha como fonte dos animes, pelo número do MAL (mesmo sem o anime no Kitsu)', async () => {
+  builtIn.on = true
+  api.kitsuIdFromMal.mockResolvedValue(null)
+  const streams = {
+    streams: [
+      {
+        name: 'Erai-raws\n1080p',
+        title: '[Erai-raws] Sousou no Frieren - 02 [1080p][MultiSub]\n💾 1.40 GB',
+        infoHash: 'e'.repeat(40),
+      },
+    ],
+  }
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify(streams)))
+  vi.stubGlobal('fetch', fetchMock)
+  api.getMalEpisodes.mockResolvedValue(page([ep(2)]))
+  try {
+    render(<EpisodeList media={titled()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver versões do episódio 2' }))
+    expect(await screen.findByText(/\[Erai-raws\] Sousou no Frieren - 02/)).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:7010/stream/series/mal:52991:2.json', expect.anything())
+    expect(screen.queryByText(/não está no Kitsu/)).toBeNull()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('Erai-raws desligada não aparece como falha', async () => {
+  builtIn.on = true
+  api.kitsuIdFromMal.mockResolvedValue('46474')
+  vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))))
+  helper.helperOnline.mockResolvedValue(false)
+  api.getMalEpisodes.mockResolvedValue(page([ep(2)]))
+  try {
+    render(<EpisodeList media={titled()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver versões do episódio 2' }))
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(screen.queryByText('Erai-raws não respondeu agora.')).toBeNull()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('add-on que falha avisa sem esconder o feed', async () => {
+  localStorage.setItem(
+    'aniradar:addons:v1',
+    JSON.stringify([{ id: 't', name: 'Torrentio', manifestUrl: 'https://t.test/manifest.json', base: 'https://t.test' }]),
+  )
+  localStorage.setItem('aniradar:feeds:default:v1', 'https://feeds.test/rss')
+  helper.loadFeedXml.mockResolvedValue(FEED)
+  api.kitsuIdFromMal.mockResolvedValue('46474')
+  vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))))
+  helper.helperOnline.mockResolvedValue(true)
+  helper.fetchFeedText.mockRejectedValue(new Error('fora'))
+  api.getMalEpisodes.mockResolvedValue(page([ep(2)]))
+  try {
+    render(<EpisodeList media={titled()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver versões do episódio 2' }))
+    expect(await screen.findByText('Torrentio não respondeu agora.')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^Assistir \[/ })).toHaveLength(2)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

@@ -26,6 +26,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # valores públicos do Supabase (vão dentro do app); a chave secreta nunca entra aqui
+          VITE_SUPABASE_URL: https://olilhwxjrmlifhzrwgwz.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_9o1c8wSaN8WG_yookRTpvA_81TENwqm
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

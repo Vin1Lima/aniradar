@@ -8,7 +8,8 @@ export function feedUrlFor(template: string, query: string): string {
   return template.split(QUERY_MARK).join(encodeURIComponent(query.trim()))
 }
 
-function norm(text: string): string {
+/** Minúsculas, sem acentos nem pontuação, com espaço nas pontas (para achar palavras inteiras). */
+export function norm(text: string): string {
   return ` ${text
     .toLowerCase()
     .normalize('NFKD')

@@ -46,7 +46,8 @@ function get(path: string, params: Record<string, string>): Promise<unknown> {
   return promise
 }
 
-async function kitsuIdFromMal(idMal: number): Promise<string | null> {
+/** Número do anime no Kitsu a partir do número do MyAnimeList (os add-ons do Stremio usam o do Kitsu). */
+export async function kitsuIdFromMal(idMal: number): Promise<string | null> {
   const body = (await get('/mappings', {
     'filter[externalSite]': 'myanimelist/anime',
     'filter[externalId]': String(idMal),

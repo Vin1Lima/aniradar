@@ -2,19 +2,22 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 interface Props {
-  id: number
+  id?: number
+  /** destino do clique; o padrão é a página do anime */
+  to?: string
   title: string
   cover: string
   subtitle?: ReactNode
   action?: ReactNode
 }
 
-export default function AnimeCard({ id, title, cover, subtitle, action }: Props) {
+/** Capa com título; serve para animes, filmes e séries. */
+export default function AnimeCard({ id, to, title, cover, subtitle, action }: Props) {
   return (
     <div className="card">
-      <Link to={`/anime/${id}`} className="card-link" title={title}>
+      <Link to={to ?? `/anime/${id}`} className="card-link" title={title}>
         <div className="card-cover">
-          <img src={cover} alt="" loading="lazy" />
+          {cover ? <img src={cover} alt="" loading="lazy" /> : <span className="card-noimg">{title}</span>}
         </div>
         <div className="card-title">{title}</div>
       </Link>

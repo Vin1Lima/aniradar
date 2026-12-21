@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  entryLink,
   incrementProgress,
   loadList,
   progressLabel,
@@ -103,4 +104,45 @@ describe('incrementProgress', () => {
 describe('progressLabel', () => {
   it('com total', () => expect(progressLabel(entry({ progress: 7 }))).toBe('Ep 7 de 12'))
   it('sem total', () => expect(progressLabel(entry({ progress: 7, totalEpisodes: null }))).toBe('Ep 7 de ?'))
+})
+
+describe('filmes e séries na lista', () => {
+  const movie = entry({ id: 'tt1160419', kind: 'movie', title: 'Duna', totalEpisodes: 1, status: 'PLANNING' })
+  const series = entry({ id: 'tt0903747', kind: 'series', title: 'Breaking Bad', totalEpisodes: 62 })
+
+  it('guardam pelo id do IMDb, junto dos animes', () => {
+    localStorage.clear()
+    saveList(localStorage, { 1: entry(), tt1160419: movie, tt0903747: series })
+    const list = loadList(localStorage)
+    expect(Object.keys(list).sort()).toEqual(['1', 'tt0903747', 'tt1160419'])
+    expect(list.tt1160419.kind).toBe('movie')
+  })
+
+  it('descarta tipo desconhecido ou id que não é do IMDb', () => {
+    localStorage.clear()
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        tt1: { ...movie, id: 'tt1', kind: 'game' },
+        abc: { ...movie, id: 'abc' },
+        tt2: { ...movie, id: 'tt3' },
+      }),
+    )
+    expect(loadList(localStorage)).toEqual({})
+  })
+
+  it('+1 no filme marca como visto; na série conta episódios', () => {
+    const list: AnimeList = { [movie.id]: movie, [series.id]: series }
+    const after = incrementProgress(incrementProgress(list, 'tt1160419', 5), 'tt0903747', 5)
+    expect(after.tt1160419.status).toBe('COMPLETED')
+    expect(progressLabel(after.tt1160419)).toBe('Filme · visto')
+    expect(after.tt0903747.progress).toBe(1)
+    expect(removeEntry(after, 'tt1160419').tt1160419).toBeUndefined()
+  })
+
+  it('link de cada item', () => {
+    expect(entryLink(entry())).toBe('/anime/1')
+    expect(entryLink(movie)).toBe('/titulo/movie/tt1160419')
+    expect(entryLink(series)).toBe('/titulo/series/tt0903747')
+  })
 })

@@ -1,3 +1,5 @@
+import { noteWrite } from './account/writes'
+
 export interface SavedFeed {
   url: string
   title: string
@@ -20,6 +22,7 @@ export function setDefaultFeed(storage: Storage, url: string | null): void {
   try {
     if (url) storage.setItem(DEFAULT_FEED_KEY, url)
     else storage.removeItem(DEFAULT_FEED_KEY)
+    noteWrite(DEFAULT_FEED_KEY)
   } catch {
     // armazenamento bloqueado: vale só para esta visita
   }
@@ -43,6 +46,7 @@ export function loadFeeds(storage: Storage): SavedFeed[] {
 function save(storage: Storage, feeds: SavedFeed[]): SavedFeed[] {
   try {
     storage.setItem(FEEDS_KEY, JSON.stringify(feeds))
+    noteWrite(FEEDS_KEY)
   } catch {
     // armazenamento cheio ou bloqueado: a lista vale só para esta visita
   }

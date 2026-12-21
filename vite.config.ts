@@ -3,20 +3,21 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
+// `--mode electron`: build para o app de desktop, sem service worker (não funciona em app://)
+export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [
     react(),
-    VitePWA({
+    mode !== 'electron' && VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'AniRadar',
-        short_name: 'AniRadar',
-        description: 'Acompanhe seus animes, veja quando sai o próximo episódio e onde assistir.',
+        name: 'ViStream',
+        short_name: 'ViStream',
+        description: 'Animes, filmes e séries num lugar só: acompanhe e assista.',
         lang: 'pt-BR',
-        theme_color: '#ff6a1a',
-        background_color: '#0f0f12',
+        theme_color: '#0e1a24',
+        background_color: '#0e1a24',
         display: 'standalone',
         start_url: './',
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
@@ -27,4 +28,4 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
   },
-})
+}))

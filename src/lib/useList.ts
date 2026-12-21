@@ -58,7 +58,7 @@ function subscribe(listener: () => void) {
 export function useList() {
   const list = useSyncExternalStore(subscribe, read)
   const upsert = useCallback((e: Omit<ListEntry, 'updatedAt'>) => write(upsertEntry(read(), e)), [])
-  const increment = useCallback((id: number) => write(incrementProgress(read(), id)), [])
-  const remove = useCallback((id: number) => write(removeEntry(read(), id)), [])
+  const increment = useCallback((id: number | string) => write(incrementProgress(read(), id)), [])
+  const remove = useCallback((id: number | string) => write(removeEntry(read(), id)), [])
   return { list, upsert, increment, remove }
 }

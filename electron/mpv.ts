@@ -1,0 +1,272 @@
+// Toca o vídeo no mpv, desenhado dentro da janela do player do ViStream (--wid), e conversa
+// com ele pelo canal JSON (input-ipc-server): a tela recebe o estado e manda os comandos.
+import { spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
+import net from 'node:net'
+import path from 'node:path'
+import { applyProperty, INITIAL_STATE, markStarted, mpvCommand, OBSERVED } from '../src/lib/playerState.ts'
+import type { PlayerCommand, PlayerState } from '../src/lib/playerState.ts'
+
+export { parseTracks } from '../src/lib/playerState.ts'
+
+export type MpvEvent =
+  | { type: 'state'; state: PlayerState }
+  /** o vídeo apareceu: o torrent entregou o bastante para tocar */
+  | { type: 'started' }
+  | { type: 'closed' }
+  | { type: 'error'; message: string }
+
+export interface PlayOptions {
+  url: string
+  title: string
+  subFiles?: string[]
+  /** janela onde o mpv desenha o vídeo (a do player) */
+  wid?: string
+  /** segundo onde começar (continuar de onde parou) */
+  start?: number
+  /** onde o mpv grava o log da última sessão (para investigar problemas) */
+  logFile?: string
+}
+
+/** Idiomas de legenda preferidos quando o arquivo traz várias. */
+const SUB_LANGS = 'pt-BR,pob,ptbr,pt,por,en,eng'
+
+/** Quanto o mpv guarda à frente: torrent oscila, então um buffer folgado evita travadas. */
+const STREAM_ARGS = [
+  '--cache=yes',
+  '--demuxer-max-bytes=512MiB',
+  '--demuxer-max-back-bytes=128MiB',
+  // ao travar por falta de dados, só volta a tocar com alguns segundos guardados (menos solavancos)
+  '--cache-pause-wait=3',
+  '--force-seekable=yes',
+  // o torrent pode levar um tempo para achar peers e entregar os primeiros pedaços
+  '--network-timeout=120',
+  '--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=10',
+]
+
+export function mpvArgs(opts: PlayOptions, pipe: string): string[] {
+  const embedded = opts.wid
+    ? [
+        `--wid=${opts.wid}`,
+        // mouse e teclado ficam com a tela do ViStream, que desenha os controles
+        '--input-cursor-passthrough=yes',
+        '--no-input-default-bindings',
+        '--input-vo-keyboard=no',
+        '--no-osc',
+        '--osd-level=0',
+        '--keep-open=yes',
+      ]
+    : [`--title=${opts.title} — ViStream`, '--keep-open=no']
+  const start = opts.start && opts.start > 0 ? [`--start=${Math.floor(opts.start)}`] : []
+  return [
+    `--input-ipc-server=${pipe}`,
+    `--force-media-title=${opts.title}`,
+    ...embedded,
+    '--force-window=immediate',
+    '--hwdec=auto-safe',
+    ...STREAM_ARGS,
+    `--slang=${SUB_LANGS}`,
+    '--sub-auto=no',
+    ...start,
+    ...(opts.logFile ? [`--log-file=${opts.logFile}`] : []),
+    ...(opts.subFiles ?? []).map((s) => `--sub-file=${s}`),
+    '--',
+    opts.url,
+  ]
+}
+
+export interface FindDeps {
+  env: Record<string, string | undefined>
+  exists: (file: string) => boolean
+  listDir: (dir: string) => string[]
+  /** caminho escolhido pelo usuário e salvo nas configurações */
+  saved?: string | null
+}
+
+/** Procura o mpv.exe: escolhido pelo usuário, variável ANIRADAR_MPV, PATH, winget, scoop e Arquivos de Programas. */
+export function findMpv({ env, exists, listDir, saved }: FindDeps): string | null {
+  const win = path.win32
+  const candidates: string[] = []
+  if (saved) candidates.push(saved)
+  if (env.ANIRADAR_MPV) candidates.push(env.ANIRADAR_MPV)
+  for (const dir of (env.PATH ?? env.Path ?? '').split(';').filter(Boolean)) {
+    candidates.push(win.join(dir, 'mpv.exe'))
+  }
+  const local = env.LOCALAPPDATA
+  if (local) {
+    candidates.push(win.join(local, 'Microsoft', 'WinGet', 'Links', 'mpv.exe'))
+    const packages = win.join(local, 'Microsoft', 'WinGet', 'Packages')
+    let names: string[] = []
+    try {
+      names = listDir(packages)
+    } catch {
+      names = []
+    }
+    for (const name of names.filter((n) => /^shinchiro\.mpv/i.test(n))) {
+      candidates.push(win.join(packages, name, 'mpv.exe'))
+    }
+  }
+  if (env.USERPROFILE) candidates.push(win.join(env.USERPROFILE, 'scoop', 'apps', 'mpv', 'current', 'mpv.exe'))
+  for (const base of [env.ProgramFiles, env['ProgramFiles(x86)']]) {
+    // "MPV Player" é a pasta do instalador que o winget (shinchiro.mpv) usa
+    if (base) candidates.push(win.join(base, 'mpv', 'mpv.exe'), win.join(base, 'MPV Player', 'mpv.exe'))
+  }
+  return candidates.find((c) => exists(c)) ?? null
+}
+
+type Spawn = (file: string, args: string[]) => ChildProcess
+type Connect = (pipe: string) => net.Socket
+
+/** De quanto em quanto tempo o estado vai para a tela (o tempo muda muitas vezes por segundo). */
+export const STATE_INTERVAL_MS = 150
+
+/** Um mpv por vez. Fechar o mpv avisa o app ('closed'). */
+export class MpvController {
+  private proc: ChildProcess | null = null
+  private socket: net.Socket | null = null
+  private run = 0
+  private state: PlayerState = INITIAL_STATE
+  private started = false
+  private timer: ReturnType<typeof setTimeout> | null = null
+  private readonly send: (ev: MpvEvent) => void
+  private readonly spawnFn: Spawn
+  private readonly connectFn: Connect
+
+  constructor(send: (ev: MpvEvent) => void, spawnFn: Spawn = spawn, connectFn: Connect = (p) => net.connect(p)) {
+    this.send = send
+    this.spawnFn = spawnFn
+    this.connectFn = connectFn
+  }
+
+  play(mpvPath: string, opts: PlayOptions) {
+    this.stop()
+    const my = ++this.run
+    this.state = INITIAL_STATE
+    this.started = false
+    const pipe = `\\\\.\\pipe\\aniradar-mpv-${process.pid}-${my}`
+    let proc: ChildProcess
+    try {
+      proc = this.spawnFn(mpvPath, mpvArgs(opts, pipe))
+    } catch (err) {
+      this.send({ type: 'error', message: `Não consegui abrir o mpv: ${(err as Error).message}` })
+      return
+    }
+    this.proc = proc
+    proc.on('error', (err) => {
+      if (my === this.run) this.send({ type: 'error', message: `Não consegui abrir o mpv: ${err.message}` })
+    })
+    proc.on('exit', () => {
+      if (my !== this.run) return
+      this.proc = null
+      this.socket?.destroy()
+      this.socket = null
+      this.flush()
+      this.send({ type: 'closed' })
+    })
+    this.connect(pipe, my, Date.now())
+  }
+
+  /** O mpv cria o canal logo depois de abrir: tenta por alguns segundos. */
+  private connect(pipe: string, my: number, startedAt: number) {
+    if (my !== this.run || !this.proc) return
+    const socket = this.connectFn(pipe)
+    let buffer = ''
+    socket.setEncoding('utf8')
+    socket.on('connect', () => {
+      if (my !== this.run) {
+        socket.destroy()
+        return
+      }
+      this.socket = socket
+      OBSERVED.forEach((name, i) => this.write(['observe_property', i + 1, name]))
+    })
+    socket.on('data', (chunk: string) => {
+      buffer += chunk
+      let nl: number
+      while ((nl = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, nl).trim()
+        buffer = buffer.slice(nl + 1)
+        if (line && my === this.run) this.receive(line)
+      }
+    })
+    socket.on('error', () => {
+      socket.destroy()
+      if (this.socket === socket) this.socket = null
+      if (my === this.run && this.proc && Date.now() - startedAt < 10_000) {
+        setTimeout(() => this.connect(pipe, my, startedAt), 200)
+      }
+    })
+  }
+
+  private receive(line: string) {
+    let msg: { event?: string; name?: string; data?: unknown; reason?: string; file_error?: string }
+    try {
+      msg = JSON.parse(line)
+    } catch {
+      return // linha que não é JSON
+    }
+    if (msg.event === 'property-change' && msg.name) {
+      this.state = applyProperty(this.state, msg.name, msg.data)
+      this.schedule()
+    } else if (msg.event === 'playback-restart') {
+      // o primeiro quadro saiu (também depois de cada pulo): o vídeo está tocando
+      this.state = markStarted(this.state)
+      if (!this.started) {
+        this.started = true
+        this.send({ type: 'started' })
+      }
+      this.schedule()
+    } else if (msg.event === 'end-file' && msg.reason === 'error') {
+      const why = msg.file_error ? ` (${msg.file_error})` : ''
+      this.send({ type: 'error', message: `O mpv não conseguiu abrir este vídeo${why}.` })
+    }
+  }
+
+  private schedule() {
+    if (this.timer) return
+    this.timer = setTimeout(() => this.flush(), STATE_INTERVAL_MS)
+  }
+
+  private flush() {
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+    this.send({ type: 'state', state: this.state })
+  }
+
+  private write(command: unknown[]) {
+    this.socket?.write(JSON.stringify({ command }) + '\n')
+  }
+
+  /** Pedido da tela do player (pausar, avançar, trocar faixa…). Pedido inválido é ignorado. */
+  command(cmd: PlayerCommand) {
+    const c = mpvCommand(cmd)
+    if (c) this.write(c)
+  }
+
+  get current(): PlayerState {
+    return this.state
+  }
+
+  stop() {
+    this.run++
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+    const proc = this.proc
+    this.proc = null
+    if (this.socket) {
+      this.write(['quit'])
+      this.socket.destroy()
+      this.socket = null
+    }
+    if (proc && proc.exitCode === null) {
+      // dá um instante para o "quit" e encerra na marra se precisar
+      setTimeout(() => {
+        if (proc.exitCode === null) proc.kill()
+      }, 500).unref?.()
+    }
+  }
+
+  get playing() {
+    return this.proc !== null
+  }
+}

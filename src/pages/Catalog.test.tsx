@@ -119,7 +119,7 @@ it('/buscar leva ao catálogo', async () => {
   browse.mockResolvedValue({ media: [], hasNextPage: false, total: 0 })
   window.location.hash = '#/buscar'
   render(<App />)
-  expect(await screen.findByRole('heading', { name: 'Catálogo' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Animes' })).toBeInTheDocument()
   expect(window.location.hash).toBe('#/catalogo')
   window.location.hash = ''
 })

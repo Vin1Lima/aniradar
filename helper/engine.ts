@@ -2,11 +2,12 @@ import { mkdir, rm } from 'node:fs/promises'
 import WebTorrent from 'webtorrent'
 import type { WebTorrentTorrent } from 'webtorrent'
 import { isVideoFile } from './http.ts'
+import { EXTRA_TRACKERS, MAX_CONNS, edgePieces } from './speed.ts'
 import type { Engine, TorrentInfo } from './types.ts'
 
 /** Motor real: baixa com o webtorrent, um torrent por vez, na pasta indicada. */
 export function createWebTorrentEngine(dir: string): Engine {
-  const client = new WebTorrent()
+  const client = new WebTorrent({ maxConns: MAX_CONNS })
   let current: WebTorrentTorrent | null = null
 
   // erros de rede do cliente não devem derrubar o ajudante
@@ -51,7 +52,7 @@ export function createWebTorrentEngine(dir: string): Engine {
         return new Promise<string>((resolve, reject) => {
         let torrent: WebTorrentTorrent
         try {
-          torrent = client.add(input, { path: dir, destroyStoreOnDestroy: true })
+          torrent = client.add(input, { path: dir, destroyStoreOnDestroy: true, announce: EXTRA_TRACKERS })
         } catch (err) {
           reject(err)
           return
@@ -105,7 +106,23 @@ export function createWebTorrentEngine(dir: string): Engine {
       const t = find(infoHash)
       const file = t?.ready ? t.files[index] : undefined
       if (!t || !file) return null
-      t.files.forEach((f, i) => (i === index ? f.select() : f.deselect()))
+      // abrir um vídeo desmarca os outros vídeos; legendas e afins abrem sem parar o vídeo em curso
+      const opensVideo = isVideoFile(file.name)
+      t.files.forEach((f, i) => {
+        if (i === index) f.select()
+        else if (opensVideo && isVideoFile(f.name)) f.deselect()
+      })
+      // o player lê o começo e logo pula para o índice no fim: os dois vêm antes do resto
+      if (opensVideo) {
+        try {
+          for (const r of edgePieces(file.offset, file.length, t.pieceLength)) {
+            t.select(r.start, r.end, 1)
+            t.critical(r.start, r.end)
+          }
+        } catch (err) {
+          console.error('[torrent] não priorizou o começo e o fim:', (err as Error).message)
+        }
+      }
       return {
         name: file.name,
         length: file.length,

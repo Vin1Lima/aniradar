@@ -1,0 +1,270 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { addAddon } from '../addons'
+import { saveList, type ListEntry } from '../list'
+import { saveResume } from '../resume'
+import { SYNC_KEYS, type Defaults, type SyncKind } from './data'
+import type { Remote, RemoteRow } from './remote'
+import { createSync, LEGACY_KEY, OWNER_KEY, STATE_KEY } from './sync'
+
+/** Supabase de mentira: guarda as linhas e aceita só edições mais novas, como put_user_data. */
+function fakeRemote(rows: RemoteRow[] = [], owner = false) {
+  const db = new Map(rows.map((r) => [r.kind, r]))
+  let offline = false
+  const remote = {
+    fetchAll: vi.fn(async () => {
+      if (offline) throw new Error('rede')
+      return [...db.values()]
+    }),
+    put: vi.fn(async (kind: SyncKind, data: unknown, editedAt: string) => {
+      if (offline) throw new Error('rede')
+      const cur = db.get(kind)
+      if (cur && Date.parse(cur.updated_at) >= Date.parse(editedAt)) return false
+      db.set(kind, { kind, data, updated_at: editedAt })
+      return true
+    }),
+    isOwner: vi.fn(async () => owner),
+    putDefaults: vi.fn(async (_d: Defaults) => {}),
+    fetchDefaults: vi.fn(async () => ({})),
+  } satisfies Remote
+  return { remote, db, setOffline: (v: boolean) => (offline = v) }
+}
+
+const entry = (id: number, updatedAt: number): ListEntry => ({
+  id,
+  title: `Anime ${id}`,
+  cover: '',
+  status: 'WATCHING',
+  progress: 1,
+  score: null,
+  totalEpisodes: 12,
+  updatedAt,
+})
+const listJson = () => JSON.parse(localStorage.getItem(SYNC_KEYS.list) ?? '{}') as Record<string, unknown>
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  vi.setSystemTime(new Date('2026-12-21T12:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+it('primeiro login: os dados de antes das contas ficam à parte e a conta aparece no lugar', async () => {
+  localStorage.setItem(SYNC_KEYS.list, JSON.stringify({ '1': entry(1, 5) }))
+  const { remote } = fakeRemote([{ kind: 'list', data: { '2': entry(2, 9) }, updated_at: '2026-12-20T00:00:00Z' }])
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  expect(Object.keys(listJson())).toEqual(['2'])
+  expect(sync.status().legacy).toBe(true)
+  expect(JSON.parse(localStorage.getItem(LEGACY_KEY)!).list).toHaveProperty('1')
+  sync.stop()
+})
+
+it('levar para esta conta junta tudo e envia', async () => {
+  localStorage.setItem(SYNC_KEYS.list, JSON.stringify({ '1': entry(1, 5) }))
+  const { remote, db } = fakeRemote([{ kind: 'list', data: { '2': entry(2, 9) }, updated_at: '2026-12-20T00:00:00Z' }])
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  await sync.adoptLegacy()
+  expect(Object.keys(listJson()).sort()).toEqual(['1', '2'])
+  expect(sync.status().legacy).toBe(false)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(Object.keys(db.get('list')!.data as object).sort()).toEqual(['1', '2'])
+  expect(sync.status().pending).toBe(0)
+  sync.stop()
+})
+
+it('cópia local de outra conta é apagada antes de baixar', async () => {
+  localStorage.setItem(OWNER_KEY, 'outra')
+  localStorage.setItem(SYNC_KEYS.list, JSON.stringify({ '1': entry(1, 5) }))
+  const sync = createSync({ remote: fakeRemote().remote, userId: 'u1' })
+  await sync.start()
+  expect(listJson()).toEqual({})
+  expect(sync.status().legacy).toBe(false)
+  sync.stop()
+})
+
+it('junta mudanças seguidas num envio; a posição do vídeo espera 15 s', async () => {
+  const { remote } = fakeRemote()
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  saveList(localStorage, { '1': entry(1, 1) })
+  await vi.advanceTimersByTimeAsync(500)
+  saveList(localStorage, { '1': entry(1, 2) })
+  await vi.advanceTimersByTimeAsync(500)
+  saveList(localStorage, { '1': entry(1, 3) })
+  await vi.advanceTimersByTimeAsync(1999)
+  expect(remote.put).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(remote.put).toHaveBeenCalledTimes(1)
+  expect(remote.put.mock.calls[0][0]).toBe('list')
+
+  saveResume('Ep 1', 300, 1400)
+  await vi.advanceTimersByTimeAsync(14_000)
+  expect(remote.put).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(remote.put).toHaveBeenLastCalledWith('resume', expect.objectContaining({ 'Ep 1': expect.anything() }), expect.any(String))
+  sync.stop()
+})
+
+it('gravação da janela do player (evento storage) também vai para a conta', async () => {
+  const { remote } = fakeRemote()
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  // de outra aba: apagar, ou outros tipos, não contam (só repetiriam o que já veio da conta)
+  window.dispatchEvent(new StorageEvent('storage', { key: SYNC_KEYS.resume, newValue: null }))
+  window.dispatchEvent(new StorageEvent('storage', { key: SYNC_KEYS.list, newValue: '{}' }))
+  expect(sync.status().pending).toBe(0)
+  window.dispatchEvent(new StorageEvent('storage', { key: SYNC_KEYS.resume, newValue: '{}' }))
+  expect(sync.status().pending).toBe(1)
+  sync.stop()
+})
+
+it('envio recusado (outro computador mudou depois): fica a versão do servidor', async () => {
+  const { remote, db } = fakeRemote()
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  saveList(localStorage, { '1': entry(1, 1) })
+  db.set('list', { kind: 'list', data: { '9': entry(9, 1) }, updated_at: '2026-12-21T13:00:00Z' })
+  await sync.flush()
+  expect(Object.keys(listJson())).toEqual(['9'])
+  expect(sync.status().pending).toBe(0)
+  sync.stop()
+})
+
+it('baixar não passa por cima do que ainda não foi enviado', async () => {
+  const { remote, db, setOffline } = fakeRemote()
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  setOffline(true)
+  saveList(localStorage, { '1': entry(1, 1) })
+  await sync.flush()
+  expect(sync.status()).toMatchObject({ pending: 1, offline: true })
+  setOffline(false)
+  db.set('list', { kind: 'list', data: { '9': entry(9, 1) }, updated_at: '2026-12-21T11:00:00Z' })
+  await sync.pull()
+  expect(Object.keys(listJson())).toEqual(['1'])
+  // voltou a internet: a edição local (mais nova) vence
+  expect(await sync.flush()).toBe(true)
+  expect(Object.keys(db.get('list')!.data as object)).toEqual(['1'])
+  sync.stop()
+})
+
+it('conta do dono: mudar add-ons atualiza o padrão, sem chave de serviço pago', async () => {
+  const { remote } = fakeRemote([], true)
+  const sync = createSync({ remote, userId: 'dono' })
+  await sync.start()
+  addAddon(localStorage, {
+    id: 't',
+    name: 'Torrentio',
+    manifestUrl: 'https://torrentio.strem.fun/realdebrid=K|language=portuguese/manifest.json',
+    base: 'https://torrentio.strem.fun/realdebrid=K|language=portuguese',
+  })
+  await sync.flush()
+  expect(remote.putDefaults).toHaveBeenCalledTimes(2)
+  expect(remote.putDefaults.mock.calls[1][0].addons[0].manifestUrl).toBe(
+    'https://torrentio.strem.fun/language=portuguese/manifest.json',
+  )
+  sync.stop()
+})
+
+it('dono que acabou de ser marcado: o padrão sai dos add-ons dele já ao entrar', async () => {
+  const { remote } = fakeRemote(
+    [{ kind: 'addons', data: [{ id: 'b', name: 'B', manifestUrl: 'https://b.example/manifest.json', base: 'https://b.example' }], updated_at: '2026-12-20T00:00:00Z' }],
+    true,
+  )
+  const sync = createSync({ remote, userId: 'dono' })
+  await sync.start()
+  expect(remote.putDefaults).toHaveBeenCalledTimes(1)
+  expect(remote.putDefaults.mock.calls[0][0].addons.map((a) => a.manifestUrl)).toEqual(['https://b.example/manifest.json'])
+  sync.stop()
+})
+
+it('conta comum não mexe no padrão', async () => {
+  const { remote } = fakeRemote()
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  addAddon(localStorage, { id: 'a', name: 'A', manifestUrl: 'https://a.example/manifest.json', base: 'https://a.example' })
+  await sync.flush()
+  expect(remote.putDefaults).not.toHaveBeenCalled()
+  sync.stop()
+})
+
+it('sair sem internet não apaga nada; com internet limpa o computador', async () => {
+  const { remote, setOffline } = fakeRemote()
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  saveList(localStorage, { '1': entry(1, 1) })
+  setOffline(true)
+  expect(await sync.signOut()).toBe(false)
+  expect(Object.keys(listJson())).toEqual(['1'])
+  setOffline(false)
+  expect(await sync.signOut()).toBe(true)
+  expect(localStorage.getItem(SYNC_KEYS.list)).toBeNull()
+  expect(localStorage.getItem(STATE_KEY)).toBeNull()
+  expect(localStorage.getItem(OWNER_KEY)).toBeNull()
+})
+
+it('primeiro download falhou: não pergunta dos dados antigos nem envia por cima da conta', async () => {
+  localStorage.setItem(SYNC_KEYS.list, JSON.stringify({ '1': entry(1, 5) }))
+  const { remote, db, setOffline } = fakeRemote([{ kind: 'list', data: { '2': entry(2, 9) }, updated_at: '2026-12-20T00:00:00Z' }], true)
+  setOffline(true)
+  const sync = createSync({ remote, userId: 'dono' })
+  await sync.start()
+  expect(sync.status()).toMatchObject({ legacy: false, offline: true })
+  expect(await sync.adoptLegacy()).toBe(false)
+  // dono sem a conta baixada: não publica um padrão vazio
+  expect(remote.putDefaults).not.toHaveBeenCalled()
+
+  // editou antes de a conta chegar: ao baixar, junta em vez de substituir
+  saveList(localStorage, { '3': entry(3, 7) })
+  setOffline(false)
+  expect(await sync.flush()).toBe(true)
+  expect(Object.keys(db.get('list')!.data as object).sort()).toEqual(['2', '3'])
+  expect(sync.status().legacy).toBe(true)
+  vi.setSystemTime(new Date('2026-12-21T12:01:00Z'))
+  expect(await sync.adoptLegacy()).toBe(true)
+  await sync.flush()
+  expect(Object.keys(db.get('list')!.data as object).sort()).toEqual(['1', '2', '3'])
+  sync.stop()
+})
+
+it('posição do vídeo gravada a cada 5 s vai a cada 15 s enquanto toca', async () => {
+  const { remote } = fakeRemote()
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  for (let t = 5; t <= 30; t += 5) {
+    saveResume('Ep 1', 100 + t, 1400)
+    await vi.advanceTimersByTimeAsync(5000)
+  }
+  expect(remote.put.mock.calls.filter((c) => c[0] === 'resume')).toHaveLength(2)
+  sync.stop()
+})
+
+it('envio recusado não apaga uma edição feita enquanto ele ia', async () => {
+  const { remote, db } = fakeRemote()
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  db.set('list', { kind: 'list', data: { '9': entry(9, 1) }, updated_at: '2026-12-21T13:00:00Z' })
+  remote.put.mockImplementationOnce(async () => {
+    vi.setSystemTime(new Date('2026-12-21T12:00:05Z'))
+    saveList(localStorage, { '5': entry(5, 1) }) // nova edição durante o envio
+    return false
+  })
+  saveList(localStorage, { '1': entry(1, 1) })
+  await sync.flush()
+  expect(Object.keys(listJson())).toEqual(['5'])
+  expect(sync.status().pending).toBe(1)
+  sync.stop()
+})
+
+it('sair mesmo assim, sem internet, limpa o computador', async () => {
+  const { remote, setOffline } = fakeRemote()
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  saveList(localStorage, { '1': entry(1, 1) })
+  setOffline(true)
+  expect(await sync.signOut(true)).toBe(true)
+  expect(localStorage.getItem(SYNC_KEYS.list)).toBeNull()
+})

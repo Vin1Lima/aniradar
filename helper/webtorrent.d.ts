@@ -7,6 +7,8 @@ declare module 'webtorrent' {
     name: string
     path: string
     length: number
+    /** posição do arquivo dentro do torrent, em bytes */
+    offset: number
     progress: number
     select(): void
     deselect(): void
@@ -24,12 +26,19 @@ declare module 'webtorrent' {
     uploadSpeed: number
     files: WebTorrentFile[]
     pieces: unknown[]
+    pieceLength: number
+    select(start: number, end: number, priority?: number): void
     deselect(start: number, end: number): void
+    /** pedaços pedidos antes de todos os outros */
+    critical(start: number, end: number): void
   }
 
   export default class WebTorrent extends EventEmitter {
     constructor(opts?: Record<string, unknown>)
-    add(id: string | Uint8Array, opts?: { path?: string; destroyStoreOnDestroy?: boolean }): WebTorrentTorrent
+    add(
+      id: string | Uint8Array,
+      opts?: { path?: string; destroyStoreOnDestroy?: boolean; announce?: string[] },
+    ): WebTorrentTorrent
     remove(
       torrent: WebTorrentTorrent | string,
       opts?: { destroyStore?: boolean },

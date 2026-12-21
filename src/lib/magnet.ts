@@ -43,7 +43,8 @@ export function parseMagnet(text: string): Magnet | null {
   return magnet
 }
 
-export function buildMagnet(infoHash: string, name?: string): string {
+export function buildMagnet(infoHash: string, name?: string, trackers: string[] = []): string {
   const hash = normalizeInfoHash(infoHash) ?? infoHash.trim().toLowerCase()
-  return `magnet:?xt=urn:btih:${hash}${name ? `&dn=${encodeURIComponent(name)}` : ''}`
+  const tr = trackers.map((t) => `&tr=${encodeURIComponent(t)}`).join('')
+  return `magnet:?xt=urn:btih:${hash}${name ? `&dn=${encodeURIComponent(name)}` : ''}${tr}`
 }

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { getAiringSchedule } from '../api/anilist'
 import ErrorBox from '../components/ErrorBox'
+import { isAnime } from '../lib/list'
 import { groupByDay } from '../lib/schedule'
 import { displayTitle } from '../lib/text'
 import { useAsync } from '../lib/useAsync'
@@ -13,7 +14,9 @@ function startOfToday() {
 
 export default function Calendar() {
   const { list } = useList()
+  // só animes: os horários de episódio vêm do AniList
   const ids = Object.values(list)
+    .filter(isAnime)
     .filter((e) => e.status === 'WATCHING' || e.status === 'PLANNING')
     .map((e) => e.id)
     .sort((a, b) => a - b)
