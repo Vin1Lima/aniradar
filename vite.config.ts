@@ -3,12 +3,12 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// `--mode electron`: build para o app de desktop, sem service worker (não funciona em app://)
+// `--mode electron` e `--mode android`: builds dos apps, sem service worker (não serve dentro de app)
 export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [
     react(),
-    mode !== 'electron' && VitePWA({
+    mode !== 'electron' && mode !== 'android' && VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {

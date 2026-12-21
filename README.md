@@ -58,7 +58,7 @@ guardados.
 
 1. Instale o mpv (uma vez): `winget install shinchiro.mpv`
 2. Rode o app sem instalar: `npm run app`
-3. Ou gere o instalador: `npm run dist` → `release/ViStream Setup <versão>.exe`
+3. Ou gere o instalador: `npm run dist` → `release/ViStream-Setup-<versão>.exe`
 
 A lista, os add-ons e os feeds continuam na pasta de dados da época do AniRadar
 (`%APPDATA%\aniradar`), então nada se perde com a troca de nome.
@@ -115,8 +115,8 @@ Para publicar uma versão:
 
 1. Troque `"version"` no `package.json` (por exemplo, de `0.2.0` para `0.2.1`) e faça o commit.
 2. Crie e envie a tag igual à versão: `git tag v0.2.1` e `git push origin v0.2.1`.
-3. O GitHub Actions (`.github/workflows/release.yml`) testa, gera o instalador e publica a release.
-   Os apps instalados pegam a versão nova sozinhos.
+3. O GitHub Actions (`.github/workflows/release.yml`) testa, gera o instalador do Windows e o
+   `.apk` do Android e publica os dois numa release só. Os apps instalados pegam a versão nova sozinhos.
 
 A primeira versão com atualização automática precisa ser instalada uma vez à mão; dali em diante, não.
 O instalador não é assinado: o Windows pode mostrar o aviso do SmartScreen na instalação manual.
@@ -137,6 +137,35 @@ nota a cada uma (seeds, português, resolução, tamanho, formato) e toca a melh
 outro nome (add-ons de anime às vezes devolvem qualquer coisa para um filme) são descartadas. Se a
 escolhida não começar a tocar (download parado por 45 s antes de começar, ou 2,5 min sem começar),
 o app passa sozinho para a próxima. **Versões** mostra a lista com a nota e o motivo de cada uma.
+
+## App para Android
+
+As mesmas telas, empacotadas com o [Capacitor](https://capacitorjs.com/) (pasta `android/`), com a
+mesma conta. O celular baixa o torrent ele mesmo (libtorrent, sem precisar do PC) e toca num player
+nativo (Media3): tela cheia deitada, ±10 s, faixas de áudio e legenda e velocidade na engrenagem,
+**Próximo episódio** e o cartão de fim com contagem, como no PC. Fora do Wi-Fi o player pergunta
+antes de usar os dados móveis. O download continua com a tela apagada (aparece a notificação
+"ViStream baixando…"); ao fechar o vídeo ou o app, o torrent é removido e os arquivos apagados.
+
+Instalação: na release do GitHub, abra o `ViStream-<versão>.apk` no celular e permita instalar apps
+dessa origem. Dali em diante, o app avisa das versões novas como no PC; o Android pede para confirmar
+a instalação.
+
+Limites: vídeos com áudio AC3/DTS ou em formatos que o celular não decodifica mostram "Este celular
+não consegue tocar o formato deste vídeo" (escolha outra versão em **Versões**).
+
+Para gerar no PC (precisa do JDK 21 e do Android SDK, com `ANDROID_HOME` e `JAVA_HOME`):
+
+```bash
+npm run build:android    # telas no modo android + cópia para android/
+npm run apk:debug        # android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+**Assinatura:** a chave do app fica fora do repositório, em `C:\Users\vinic\Android`
+(`vistream-release.jks` e o arquivo de senhas). No GitHub ela entra pelos segredos
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`
+(Settings → Secrets and variables → Actions). Sem os segredos a publicação falha em vez de sair um
+`.apk` sem assinatura. Guarde uma cópia da chave: sem ela o celular não aceita atualizar o app.
 
 ## Assistir torrents (ajudante local)
 

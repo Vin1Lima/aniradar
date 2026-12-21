@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ViStream</string>
+    <string name="title_activity_main">ViStream</string>
+    <string name="package_name">com.vin1lima.vistream</string>
+    <string name="custom_url_scheme">com.vin1lima.vistream</string>
+</resources>

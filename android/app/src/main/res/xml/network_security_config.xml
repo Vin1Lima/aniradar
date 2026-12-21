@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O player toca do ajudante do próprio celular (http://127.0.0.1) e de endereços http de
+     add-ons, como o mpv no PC: por isso http sem criptografia é permitido. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
