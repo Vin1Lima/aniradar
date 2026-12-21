@@ -1,0 +1,6 @@
+.env
+.env.*
+.cache
+fixtures
+*.test.ts
+README.md

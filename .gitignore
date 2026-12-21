@@ -4,3 +4,7 @@ dev-dist
 *.log
 .superpowers
 *.tsbuildinfo
+dist-electron
+release
+erai-addon/.env
+erai-addon/.cache
