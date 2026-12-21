@@ -25,6 +25,7 @@ export interface Media {
   studios: { nodes: { name: string }[] }
   nextAiringEpisode: { episode: number; airingAt: number; timeUntilAiring: number } | null
   externalLinks: ExternalLink[]
+  trailer: { id: string | null; site: string | null; thumbnail: string | null } | null
 }
 
 export interface Airing {

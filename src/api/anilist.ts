@@ -71,6 +71,7 @@ const MEDIA_FIELDS = `
   studios(isMain: true) { nodes { name } }
   nextAiringEpisode { episode airingAt timeUntilAiring }
   externalLinks { site url type language icon color }
+  trailer { id site thumbnail }
 `
 
 export const GENRES = [

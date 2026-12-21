@@ -17,6 +17,7 @@ export function makeMedia(over: Partial<Media> = {}): Media {
     studios: { nodes: [{ name: 'Madhouse' }] },
     nextAiringEpisode: null,
     externalLinks: [],
+    trailer: null,
     ...over,
   }
 }

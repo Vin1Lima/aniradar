@@ -1,14 +1,17 @@
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getAiringSchedule, getSeasonAnime } from '../api/anilist'
 import AnimeCard from '../components/AnimeCard'
 import Countdown from '../components/Countdown'
 import ErrorBox from '../components/ErrorBox'
 import Row from '../components/Row'
+import TrailerModal from '../components/TrailerModal'
 import { progressLabel } from '../lib/list'
 import { currentSeason, seasonLabel } from '../lib/season'
 import { cleanDescription, displayTitle } from '../lib/text'
 import { useAsync } from '../lib/useAsync'
 import { useList } from '../lib/useList'
+import { getVideoSources } from '../lib/video'
 
 const WEEK = 7 * 24 * 3600
 
@@ -31,6 +34,9 @@ export default function Home() {
   }, [idsKey])
 
   const hero = seasonQ.data?.find((m) => m.bannerImage) ?? seasonQ.data?.[0]
+  const heroTrailer = hero ? getVideoSources(hero).find((s) => s.kind === 'trailer') : undefined
+  const [showTrailer, setShowTrailer] = useState(false)
+  const closeTrailer = useCallback(() => setShowTrailer(false), [])
 
   return (
     <div className="page home">
@@ -43,12 +49,21 @@ export default function Home() {
             <span className="tag">Destaque da temporada</span>
             <h1>{displayTitle(hero.title)}</h1>
             <p className="hero-desc">{cleanDescription(hero.description)}</p>
-            <Link to={`/anime/${hero.id}`} className="btn btn-primary">
-              Ver detalhes
-            </Link>
+            <div className="hero-actions">
+              {heroTrailer && (
+                <button className="btn btn-primary" onClick={() => setShowTrailer(true)}>
+                  ▶ Trailer
+                </button>
+              )}
+              <Link to={`/anime/${hero.id}`} className={heroTrailer ? 'btn' : 'btn btn-primary'}>
+                Ver detalhes
+              </Link>
+            </div>
           </div>
         </section>
       )}
+
+      {showTrailer && heroTrailer && <TrailerModal source={heroTrailer} onClose={closeTrailer} />}
 
       {watching.length > 0 && (
         <Row title="Continuar assistindo">

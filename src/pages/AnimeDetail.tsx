@@ -4,9 +4,11 @@ import type { Media } from '../api/types'
 import Countdown from '../components/Countdown'
 import ErrorBox from '../components/ErrorBox'
 import StatusControls from '../components/StatusControls'
+import VideoPlayer from '../components/VideoPlayer'
 import { seasonLabel } from '../lib/season'
 import { cleanDescription, displayTitle } from '../lib/text'
 import { useAsync } from '../lib/useAsync'
+import { getVideoSources } from '../lib/video'
 
 const STATUS_PT: Record<string, string> = {
   RELEASING: 'Em exibição',
@@ -31,6 +33,7 @@ export default function AnimeDetail() {
 function Detail({ media }: { media: Media }) {
   const title = displayTitle(media.title)
   const streaming = media.externalLinks.filter((l) => l.type === 'STREAMING')
+  const videos = getVideoSources(media)
   const studio = media.studios.nodes[0]?.name
   const bannerStyle = media.bannerImage
     ? { backgroundImage: `url(${media.bannerImage})` }
@@ -78,6 +81,13 @@ function Detail({ media }: { media: Media }) {
                   </span>
                 ))}
               </div>
+            )}
+
+            {videos.length > 0 && (
+              <>
+                <h2 className="section-title">Assistir</h2>
+                <VideoPlayer sources={videos} />
+              </>
             )}
 
             <h2 className="section-title">Onde assistir</h2>
