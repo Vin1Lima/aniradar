@@ -35,6 +35,20 @@ describe('mpvArgs', () => {
   })
 })
 
+describe('mpvArgs com "Preferir dublado"', () => {
+  it('começa no áudio em português e não liga a legenda do mesmo idioma', () => {
+    const args = mpvArgs({ url: 'u', title: 't', dub: true }, 'p')
+    expect(args).toContain('--alang=pt-BR,pob,ptbr,pt,por')
+    expect(args).toContain('--subs-with-matching-audio=no')
+    expect(args.slice(-2)).toEqual(['--', 'u'])
+  })
+
+  it('desligado, nada muda', () => {
+    const args = mpvArgs({ url: 'u', title: 't' }, 'p')
+    expect(args.some((a) => a.startsWith('--alang') || a.startsWith('--subs-with-matching-audio'))).toBe(false)
+  })
+})
+
 describe('parseTracks', () => {
   it('fica só com faixas válidas', () => {
     expect(

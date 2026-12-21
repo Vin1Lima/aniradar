@@ -357,6 +357,7 @@ ipcMain.handle('mpv:play', async (_e, opts: PlayOptions & PlayerSession) => {
     wid: windowHandle(p),
     start,
     logFile: path.join(app.getPath('userData'), 'mpv.log'),
+    dub: opts.dub === true,
   })
 })
 ipcMain.handle('mpv:stop', () => {

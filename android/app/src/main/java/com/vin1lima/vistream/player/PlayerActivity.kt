@@ -58,6 +58,8 @@ class PlayerActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var session: PlayerSession? = null
     private var playing: PlayOptions? = null
+    /** já olhou os idiomas de áudio deste vídeo (para a legenda com "Preferir dublado") */
+    private var languagesChecked = false
     private var started = false
     private var dismissed = false
     private var countdown: Int? = null
@@ -220,6 +222,13 @@ class PlayerActivity : AppCompatActivity() {
                 .build()
         }
         val item = MediaItem.Builder().setUri(opts.url).setSubtitleConfigurations(subs).build()
+        languagesChecked = false
+        // legenda em português liga sozinha; com "Preferir dublado", começa no áudio em português
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguage(if (opts.dub) "pt" else null)
+            .setPreferredTextLanguage("pt")
+            .setIgnoredTextSelectionFlags(0)
+            .build()
         player.setMediaSource(
             Loading.mediaSourceFactory(this, opts.url).createMediaSource(item),
             ((opts.start ?: 0.0) * 1000).toLong(),
@@ -307,6 +316,7 @@ class PlayerActivity : AppCompatActivity() {
 
         override fun onTracksChanged(tracks: Tracks) {
             if (!started) failIfUnplayable(tracks)
+            checkLanguages(tracks)
         }
 
         override fun onPlaybackStateChanged(state: Int) {
@@ -336,6 +346,19 @@ class PlayerActivity : AppCompatActivity() {
             }
             showError(message)
         }
+    }
+
+    /** Com áudio em português e "Preferir dublado", a legenda não liga sozinha (só a forçada). */
+    private fun checkLanguages(tracks: Tracks) {
+        val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        if (languagesChecked || audio.isEmpty()) return
+        languagesChecked = true
+        val languages = audio.flatMap { g -> (0 until g.length).map { g.getTrackFormat(it).language } }
+        if (wantSubtitles(playing?.dub == true, languages)) return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredTextLanguage(null)
+            .setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+            .build()
     }
 
     /** Imagem ou som que este celular não decodifica: avisa em vez de tocar preto ou mudo. */

@@ -26,10 +26,14 @@ export interface PlayOptions {
   start?: number
   /** onde o mpv grava o log da última sessão (para investigar problemas) */
   logFile?: string
+  /** "Preferir dublado": começa no áudio em português */
+  dub?: boolean
 }
 
 /** Idiomas de legenda preferidos quando o arquivo traz várias. */
 const SUB_LANGS = 'pt-BR,pob,ptbr,pt,por,en,eng'
+/** Áudio em português, quando a pessoa prefere dublado. */
+const DUB_LANGS = 'pt-BR,pob,ptbr,pt,por'
 
 /** Quanto o mpv guarda à frente: torrent oscila, então um buffer folgado evita travadas. */
 const STREAM_ARGS = [
@@ -67,6 +71,8 @@ export function mpvArgs(opts: PlayOptions, pipe: string): string[] {
     ...STREAM_ARGS,
     `--slang=${SUB_LANGS}`,
     '--sub-auto=no',
+    // com áudio em português, a legenda em português não liga sozinha (só a forçada)
+    ...(opts.dub ? [`--alang=${DUB_LANGS}`, '--subs-with-matching-audio=no'] : []),
     ...start,
     ...(opts.logFile ? [`--log-file=${opts.logFile}`] : []),
     ...(opts.subFiles ?? []).map((s) => `--sub-file=${s}`),

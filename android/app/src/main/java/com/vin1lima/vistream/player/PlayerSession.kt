@@ -22,6 +22,8 @@ data class PlayOptions(
     val subFiles: List<String> = emptyList(),
     val resumeKey: String? = null,
     val start: Double? = null,
+    /** "Preferir dublado": começa no áudio em português */
+    val dub: Boolean = false,
 )
 
 /** Eventos do player para a página (o plugin os repassa como 'mpv' e 'progress'). */
