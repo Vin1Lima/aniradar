@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAccount } from '../lib/account/AccountProvider'
 import { TERMS_VERSION } from '../lib/legal'
 import { UpdateStatus } from '../components/UpdateBanner'
+import DubToggle from '../components/DubToggle'
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' })
 
@@ -114,6 +115,14 @@ export default function Account() {
             ? 'Você aceitou a versão atual dos Termos e da Política.'
             : 'Você ainda não aceitou a versão atual dos Termos e da Política.'}{' '}
           <Link to="/privacidade">Política de privacidade</Link> · <Link to="/termos">Termos de uso</Link>
+        </p>
+      </section>
+
+      <section className="account-section" aria-labelledby="conta-preferencias">
+        <h2 id="conta-preferencias">Preferências</h2>
+        <DubToggle />
+        <p className="hint">
+          O app escolhe a versão dublada quando existe e começa no áudio em português. Sem dublagem, toca a melhor legendada.
         </p>
       </section>
 

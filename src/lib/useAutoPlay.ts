@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { desktop } from './desktop'
 import { helperOnline } from './helper'
+import { readPrefs } from './prefs'
 import { rankVersions } from './rank'
 import type { Ranked } from './rank'
 import type { Gathered } from './sources'
@@ -112,7 +113,7 @@ export function useAutoPlay() {
       const found = await gather()
       const ranked = rankVersions(
         found.versions.filter((v) => isDesktop || !v.url),
-        { desktop: isDesktop },
+        { desktop: isDesktop, preferDub: readPrefs(localStorage).ptDub },
       )
       // sem nenhuma versão, ou sem como tocar aqui (site sem ajudante): mostra a lista
       if (ranked.length === 0 || (!helperUp && !ranked.some((r) => r.version.url))) {

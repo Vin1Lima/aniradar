@@ -2589,6 +2589,20 @@ html.player-page #root {
   flex: 1;
 }
 
+.account-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
 .account-actions {
   display: flex;
   gap: 10px;

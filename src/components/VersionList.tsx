@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { rankVersions } from '../lib/rank'
+import { usePrefs } from '../lib/prefs'
+import { analyze, rankVersions } from '../lib/rank'
 import type { Ranked } from '../lib/rank'
 import type { Gathered } from '../lib/sources'
 import type { Version } from '../lib/versions'
@@ -29,6 +30,7 @@ const SHOWN = 40
 export default function VersionList({ label, loadKey, gather, sources, canPlay, desktop, busy, currentKey, onWatch }: Props) {
   const [result, setResult] = useState<Gathered | null>(null)
   const [all, setAll] = useState(false)
+  const [prefs] = usePrefs()
 
   useEffect(() => {
     let alive = true
@@ -46,9 +48,10 @@ export default function VersionList({ label, loadKey, gather, sources, canPlay, 
   const ranked: Ranked[] = result
     ? rankVersions(
         result.versions.filter((v) => desktop || !v.url),
-        { desktop },
+        { desktop, preferDub: prefs.ptDub },
       )
     : []
+  const noDub = !!prefs.ptDub && ranked.length > 0 && !ranked.some((r) => analyze(r.version).ptDub)
 
   return (
     <div className="versions" aria-label={label}>
@@ -65,6 +68,7 @@ export default function VersionList({ label, loadKey, gather, sources, canPlay, 
         </p>
       ))}
       {result && !result.noAddon && ranked.length === 0 && <p className="hint">Nenhuma versão encontrada.</p>}
+      {noDub && <p className="hint">Nenhuma versão dublada encontrada; tocando legendado.</p>}
       {ranked.length > 0 && (
         <ul className="version-list">
           {(all ? ranked : ranked.slice(0, SHOWN)).map(({ version: v, reasons }, i) => {
