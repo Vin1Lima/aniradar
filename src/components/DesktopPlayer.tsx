@@ -4,6 +4,7 @@ import type { MpvStatus } from '../lib/desktop'
 import { formatBytes } from '../lib/feed'
 import { streamUrl, torrentInfo } from '../lib/helper'
 import type { TorrentFile, TorrentInfo } from '../lib/helper'
+import { readPrefs } from '../lib/prefs'
 import { resumePosition } from '../lib/resume'
 import { useStall } from '../lib/useStall'
 
@@ -159,7 +160,9 @@ export default function DesktopPlayer({
     setLaunched(true)
     // o mesmo episódio em outra versão continua do mesmo ponto: a chave é o título
     const start = resumePosition(title)
-    bridge.mpv.play({ ...target, title, infoHash, resumeKey: title, ...(start ? { start } : {}) }).catch((err: unknown) => {
+    // com "Preferir dublado", o player começa no áudio em português
+    const dub = readPrefs(localStorage).ptDub ? { dub: true } : {}
+    bridge.mpv.play({ ...target, title, infoHash, resumeKey: title, ...(start ? { start } : {}), ...dub }).catch((err: unknown) => {
       setError(err instanceof Error ? err.message : `Não consegui abrir o ${playerName}.`)
     })
   }, [bridge, infoHash, launched, mpv, picked, title, url])

@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events'
 import type { ChildProcess } from 'node:child_process'
 import type net from 'node:net'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MpvController, STATE_INTERVAL_MS, findMpv, mpvArgs, parseTracks } from './mpv'
+import { MpvController, STATE_INTERVAL_MS, dubSubtitle, findMpv, mpvArgs, parseTracks } from './mpv'
 import type { MpvEvent } from './mpv'
 
 describe('mpvArgs', () => {
@@ -32,6 +32,44 @@ describe('mpvArgs', () => {
       ]),
     )
     expect(args.some((a) => a.startsWith('--title='))).toBe(false)
+  })
+})
+
+describe('mpvArgs com "Preferir dublado"', () => {
+  it('começa no áudio em português (a legenda se decide depois de ver as faixas)', () => {
+    const args = mpvArgs({ url: 'u', title: 't', dub: true }, 'p')
+    expect(args).toContain('--alang=pt-BR,pob,ptbr,pt,por')
+    // opção que não existe em mpv antigo: o mpv recusaria abrir
+    expect(args.some((a) => a.startsWith('--subs-with-matching-audio'))).toBe(false)
+    expect(args.slice(-2)).toEqual(['--', 'u'])
+  })
+})
+
+describe('dubSubtitle', () => {
+  const audio = (lang: string, selected = true) => ({ id: 1, type: 'audio' as const, lang, selected, external: false })
+  const sub = (id: number, lang: string, extra: { forced?: boolean; selected?: boolean } = {}) => ({
+    id,
+    type: 'sub' as const,
+    lang,
+    selected: false,
+    external: false,
+    ...extra,
+  })
+
+  it('áudio em português: fica só a legenda forçada em português, ou nenhuma', () => {
+    expect(dubSubtitle([audio('por'), sub(2, 'por', { selected: true }), sub(3, 'por', { forced: true }), sub(4, 'eng')])).toBe(3)
+    expect(dubSubtitle([audio('pt-BR'), sub(2, 'pt', { selected: true }), sub(4, 'eng')])).toBe('no')
+    expect(dubSubtitle([audio('pob'), sub(4, 'eng', { selected: true })])).toBe('no')
+  })
+
+  it('áudio em outra língua, ou ainda sem áudio escolhido: deixa como está', () => {
+    expect(dubSubtitle([audio('jpn'), audio('por', false), sub(2, 'por', { selected: true })])).toBeNull()
+    expect(dubSubtitle([audio('por', false)])).toBeNull()
+  })
+
+  it('desligado, nada muda', () => {
+    const args = mpvArgs({ url: 'u', title: 't' }, 'p')
+    expect(args.some((a) => a.startsWith('--alang') || a.startsWith('--subs-with-matching-audio'))).toBe(false)
   })
 })
 
@@ -116,6 +154,29 @@ describe('MpvController', () => {
     const ctl = new MpvController((e) => events.push(e), spawnFn, () => socket as unknown as net.Socket)
     return { events, proc, socket, spawnFn, ctl }
   }
+
+  it('com "Preferir dublado" e áudio em português, tira a legenda uma vez, ao ver as faixas', () => {
+    const { socket, ctl } = setup()
+    ctl.play('C:\\mpv.exe', { url: 'u', title: 'Ep 1', dub: true })
+    socket.emit('connect')
+    const tracks = [
+      { id: 1, type: 'audio', lang: 'por', selected: true },
+      { id: 2, type: 'sub', lang: 'por', selected: true },
+      { id: 3, type: 'sub', lang: 'eng', selected: false },
+    ]
+    socket.emit('data', line({ event: 'property-change', name: 'track-list', data: tracks }))
+    socket.emit('data', line({ event: 'property-change', name: 'track-list', data: tracks }))
+    const sid = socket.written.filter((w) => w.includes('"sid"'))
+    expect(sid).toEqual([JSON.stringify({ command: ['set_property', 'sid', 'no'] }) + '\n'])
+  })
+
+  it('sem a opção, não mexe na legenda', () => {
+    const { socket, ctl } = setup()
+    ctl.play('C:\\mpv.exe', { url: 'u', title: 'Ep 1' })
+    socket.emit('connect')
+    socket.emit('data', line({ event: 'property-change', name: 'track-list', data: [{ id: 1, type: 'audio', lang: 'por', selected: true }] }))
+    expect(socket.written.some((w) => w.includes('"sid"'))).toBe(false)
+  })
 
   it('acompanha o estado, avisa quando o vídeo aparece e quando fecha', () => {
     const { events, proc, socket, spawnFn, ctl } = setup()

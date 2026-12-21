@@ -80,6 +80,7 @@ class ViStreamPlugin : Plugin() {
                 subFiles = subs,
                 resumeKey = call.getString("resumeKey"),
                 start = call.getDouble("start"),
+                dub = call.getBoolean("dub") ?: false,
             ),
         )
         call.resolve()

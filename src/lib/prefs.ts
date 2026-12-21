@@ -1,0 +1,69 @@
+// Preferências de quem assiste, guardadas neste aparelho e na conta (tipo "prefs").
+import { useCallback, useSyncExternalStore } from 'react'
+import { noteWrite } from './account/writes'
+
+export const PREFS_KEY = 'aniradar:prefs:v1'
+
+export interface Prefs {
+  /** escolher a versão dublada em português e começar no áudio em português */
+  ptDub?: boolean
+}
+
+const EMPTY: Prefs = {}
+
+export function readPrefs(storage: Storage): Prefs {
+  try {
+    const raw = storage.getItem(PREFS_KEY)
+    const data: unknown = raw ? JSON.parse(raw) : null
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return EMPTY
+    const ptDub = (data as Record<string, unknown>).ptDub
+    return typeof ptDub === 'boolean' ? { ptDub } : EMPTY
+  } catch {
+    return EMPTY
+  }
+}
+
+/** Grava, avisa a sincronização da conta e as telas abertas. */
+export function savePrefs(storage: Storage, prefs: Prefs): void {
+  try {
+    storage.setItem(PREFS_KEY, JSON.stringify(prefs))
+  } catch {
+    // armazenamento cheio ou bloqueado: a opção vale só até fechar o app
+    memoryOnly = prefs
+  }
+  noteWrite(PREFS_KEY)
+  if (typeof window !== 'undefined') window.dispatchEvent(new StorageEvent('storage', { key: PREFS_KEY }))
+}
+
+let memoryOnly: Prefs | null = null
+let cachedRaw: string | null | undefined
+let cached: Prefs = EMPTY
+
+function read(): Prefs {
+  if (memoryOnly) return memoryOnly
+  let raw: string | null
+  try {
+    raw = localStorage.getItem(PREFS_KEY)
+  } catch {
+    return EMPTY
+  }
+  if (raw !== cachedRaw) {
+    cachedRaw = raw
+    cached = readPrefs(localStorage)
+  }
+  return cached
+}
+
+function subscribe(listener: () => void) {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === PREFS_KEY || e.key === null) listener()
+  }
+  window.addEventListener('storage', onStorage)
+  return () => window.removeEventListener('storage', onStorage)
+}
+
+export function usePrefs(): [Prefs, (next: Prefs) => void] {
+  const prefs = useSyncExternalStore(subscribe, read)
+  const save = useCallback((next: Prefs) => savePrefs(localStorage, next), [])
+  return [prefs, save]
+}

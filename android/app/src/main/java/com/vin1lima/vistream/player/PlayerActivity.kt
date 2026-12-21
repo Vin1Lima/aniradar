@@ -58,6 +58,8 @@ class PlayerActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var session: PlayerSession? = null
     private var playing: PlayOptions? = null
+    /** já olhou os idiomas de áudio deste vídeo (para a legenda com "Preferir dublado") */
+    private var languagesChecked = false
     private var started = false
     private var dismissed = false
     private var countdown: Int? = null
@@ -220,6 +222,14 @@ class PlayerActivity : AppCompatActivity() {
                 .build()
         }
         val item = MediaItem.Builder().setUri(opts.url).setSubtitleConfigurations(subs).build()
+        languagesChecked = false
+        // legenda em português liga sozinha; com "Preferir dublado", começa no áudio em português
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguages(*(if (opts.dub) arrayOf("pt", "pob") else emptyArray()))
+            .setPreferredTextLanguage("pt")
+            .setIgnoredTextSelectionFlags(0)
+            .apply { if (opts.dub) clearOverridesOfType(C.TRACK_TYPE_AUDIO) }
+            .build()
         player.setMediaSource(
             Loading.mediaSourceFactory(this, opts.url).createMediaSource(item),
             ((opts.start ?: 0.0) * 1000).toLong(),
@@ -307,6 +317,7 @@ class PlayerActivity : AppCompatActivity() {
 
         override fun onTracksChanged(tracks: Tracks) {
             if (!started) failIfUnplayable(tracks)
+            checkLanguages(tracks)
         }
 
         override fun onPlaybackStateChanged(state: Int) {
@@ -336,6 +347,19 @@ class PlayerActivity : AppCompatActivity() {
             }
             showError(message)
         }
+    }
+
+    /** Com áudio em português tocando e "Preferir dublado", a legenda não liga sozinha (só a forçada). */
+    private fun checkLanguages(tracks: Tracks) {
+        if (languagesChecked) return
+        val audio = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } ?: return
+        languagesChecked = true
+        val playingAudio = (0 until audio.length).firstOrNull { audio.isTrackSelected(it) }?.let { audio.getTrackFormat(it).language }
+        if (wantSubtitles(playing?.dub == true, playingAudio)) return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredTextLanguage(null)
+            .setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+            .build()
     }
 
     /** Imagem ou som que este celular não decodifica: avisa em vez de tocar preto ou mudo. */

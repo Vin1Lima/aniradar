@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAccount } from '../lib/account/AccountProvider'
 import { TERMS_VERSION } from '../lib/legal'
 import { UpdateStatus } from '../components/UpdateBanner'
+import DubToggle from '../components/DubToggle'
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' })
 
@@ -117,9 +118,18 @@ export default function Account() {
         </p>
       </section>
 
+      <section className="account-section" aria-labelledby="conta-preferencias">
+        <h2 id="conta-preferencias">Preferências</h2>
+        <DubToggle />
+        <p className="hint">
+          O app escolhe a versão dublada quando existe; no app do PC e no celular, o player começa no áudio em português.
+          Sem dublagem, toca a melhor legendada.
+        </p>
+      </section>
+
       <section className="account-section" aria-labelledby="conta-baixar">
         <h2 id="conta-baixar">Baixar meus dados</h2>
-        <p>Um arquivo com tudo o que a conta guarda: nome, e-mail, lista, progresso, add-ons, feeds e o aceite dos termos.</p>
+        <p>Um arquivo com tudo o que a conta guarda: nome, e-mail, lista, progresso, add-ons, feeds, preferências e o aceite dos termos.</p>
         <button className="btn" disabled={!!busy} onClick={() => void download()}>
           {busy === 'baixar' ? 'Juntando…' : 'Baixar meus dados'}
         </button>

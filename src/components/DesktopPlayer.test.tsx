@@ -184,3 +184,15 @@ describe('no celular (Android)', () => {
     expect(screen.queryByText(/mpv/)).toBeNull()
   })
 })
+
+it('com "Preferir dublado" ligado, pede ao player o áudio em português', async () => {
+  localStorage.setItem('aniradar:prefs:v1', JSON.stringify({ ptDub: true }))
+  render(<DesktopPlayer title="Ep 4" url="https://cdn.test/ep4.mkv" onStop={() => {}} />)
+  await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalledWith(expect.objectContaining({ dub: true })))
+})
+
+it('desligado, o player não recebe pedido de áudio', async () => {
+  render(<DesktopPlayer title="Ep 5" url="https://cdn.test/ep5.mkv" onStop={() => {}} />)
+  await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalled())
+  expect(bridge.mpv.play).toHaveBeenCalledWith(expect.not.objectContaining({ dub: expect.anything() }))
+})
