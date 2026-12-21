@@ -225,9 +225,10 @@ class PlayerActivity : AppCompatActivity() {
         languagesChecked = false
         // legenda em português liga sozinha; com "Preferir dublado", começa no áudio em português
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setPreferredAudioLanguage(if (opts.dub) "pt" else null)
+            .setPreferredAudioLanguages(*(if (opts.dub) arrayOf("pt", "pob") else emptyArray()))
             .setPreferredTextLanguage("pt")
             .setIgnoredTextSelectionFlags(0)
+            .apply { if (opts.dub) clearOverridesOfType(C.TRACK_TYPE_AUDIO) }
             .build()
         player.setMediaSource(
             Loading.mediaSourceFactory(this, opts.url).createMediaSource(item),
@@ -348,13 +349,13 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    /** Com áudio em português e "Preferir dublado", a legenda não liga sozinha (só a forçada). */
+    /** Com áudio em português tocando e "Preferir dublado", a legenda não liga sozinha (só a forçada). */
     private fun checkLanguages(tracks: Tracks) {
-        val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-        if (languagesChecked || audio.isEmpty()) return
+        if (languagesChecked) return
+        val audio = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } ?: return
         languagesChecked = true
-        val languages = audio.flatMap { g -> (0 until g.length).map { g.getTrackFormat(it).language } }
-        if (wantSubtitles(playing?.dub == true, languages)) return
+        val playingAudio = (0 until audio.length).firstOrNull { audio.isTrackSelected(it) }?.let { audio.getTrackFormat(it).language }
+        if (wantSubtitles(playing?.dub == true, playingAudio)) return
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredTextLanguage(null)
             .setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT)

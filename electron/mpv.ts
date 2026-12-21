@@ -5,7 +5,7 @@ import type { ChildProcess } from 'node:child_process'
 import net from 'node:net'
 import path from 'node:path'
 import { applyProperty, INITIAL_STATE, markStarted, mpvCommand, OBSERVED } from '../src/lib/playerState.ts'
-import type { PlayerCommand, PlayerState } from '../src/lib/playerState.ts'
+import type { MpvTrack, PlayerCommand, PlayerState } from '../src/lib/playerState.ts'
 
 export { parseTracks } from '../src/lib/playerState.ts'
 
@@ -71,8 +71,8 @@ export function mpvArgs(opts: PlayOptions, pipe: string): string[] {
     ...STREAM_ARGS,
     `--slang=${SUB_LANGS}`,
     '--sub-auto=no',
-    // com áudio em português, a legenda em português não liga sozinha (só a forçada)
-    ...(opts.dub ? [`--alang=${DUB_LANGS}`, '--subs-with-matching-audio=no'] : []),
+    // a legenda se decide ao ver as faixas (dubSubtitle): opção de linha de comando não sabe o áudio
+    ...(opts.dub ? [`--alang=${DUB_LANGS}`] : []),
     ...start,
     ...(opts.logFile ? [`--log-file=${opts.logFile}`] : []),
     ...(opts.subFiles ?? []).map((s) => `--sub-file=${s}`),
@@ -123,6 +123,19 @@ export function findMpv({ env, exists, listDir, saved }: FindDeps): string | nul
 type Spawn = (file: string, args: string[]) => ChildProcess
 type Connect = (pipe: string) => net.Socket
 
+const isPortuguese = (lang?: string) => ['pt', 'por', 'pob', 'ptbr'].includes((lang ?? '').toLowerCase().split(/[-_]/)[0])
+
+/**
+ * "Preferir dublado": se o áudio tocando é português, só a legenda forçada em português (placas)
+ * fica; senão nenhuma. null: áudio em outra língua (a legenda fica como o mpv escolheu) ou ainda
+ * sem áudio escolhido.
+ */
+export function dubSubtitle(tracks: MpvTrack[]): number | 'no' | null {
+  const audio = tracks.find((t) => t.type === 'audio' && t.selected)
+  if (!audio || !isPortuguese(audio.lang)) return null
+  return tracks.find((t) => t.type === 'sub' && t.forced && isPortuguese(t.lang))?.id ?? 'no'
+}
+
 /** De quanto em quanto tempo o estado vai para a tela (o tempo muda muitas vezes por segundo). */
 export const STATE_INTERVAL_MS = 150
 
@@ -133,6 +146,9 @@ export class MpvController {
   private run = 0
   private state: PlayerState = INITIAL_STATE
   private started = false
+  /** "Preferir dublado" neste vídeo, e se a legenda já foi decidida */
+  private dub = false
+  private subsDecided = false
   private timer: ReturnType<typeof setTimeout> | null = null
   private readonly send: (ev: MpvEvent) => void
   private readonly spawnFn: Spawn
@@ -149,6 +165,8 @@ export class MpvController {
     const my = ++this.run
     this.state = INITIAL_STATE
     this.started = false
+    this.dub = opts.dub === true
+    this.subsDecided = false
     const pipe = `\\\\.\\pipe\\aniradar-mpv-${process.pid}-${my}`
     let proc: ChildProcess
     try {
@@ -213,6 +231,7 @@ export class MpvController {
     }
     if (msg.event === 'property-change' && msg.name) {
       this.state = applyProperty(this.state, msg.name, msg.data)
+      if (msg.name === 'track-list') this.decideSubtitles()
       this.schedule()
     } else if (msg.event === 'playback-restart') {
       // o primeiro quadro saiu (também depois de cada pulo): o vídeo está tocando
@@ -226,6 +245,14 @@ export class MpvController {
       const why = msg.file_error ? ` (${msg.file_error})` : ''
       this.send({ type: 'error', message: `O mpv não conseguiu abrir este vídeo${why}.` })
     }
+  }
+
+  /** Uma vez por vídeo, quando o áudio já foi escolhido: depois quem manda é a pessoa. */
+  private decideSubtitles() {
+    if (!this.dub || this.subsDecided || !this.state.tracks.some((t) => t.type === 'audio' && t.selected)) return
+    this.subsDecided = true
+    const sid = dubSubtitle(this.state.tracks)
+    if (sid !== null) this.write(['set_property', 'sid', sid])
   }
 
   private schedule() {

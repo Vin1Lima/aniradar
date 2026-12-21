@@ -48,6 +48,12 @@ interface State {
 const DEFAULT_KINDS: SyncKind[] = ['addons', 'feeds', 'feed_default']
 const time = (iso: string | undefined) => (iso ? Date.parse(iso) : -Infinity)
 
+/** Erro do Postgres por regra da tabela (ex.: 23514, check): repetir não adianta até o banco mudar. */
+function isRejection(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code
+  return typeof code === 'string' && /^(23|22|42)/.test(code)
+}
+
 export function createSync(opts: { remote: Remote; userId: string; storage?: Storage; now?: () => number }) {
   const { remote, userId } = opts
   const storage = opts.storage ?? localStorage
@@ -78,8 +84,13 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
     }
   }
 
+  /** Tipos que o banco recusou no último envio (versão do banco mais velha que o app). */
+  const rejected = new Set<SyncKind>()
+  /** O que falta mandar e o banco aceita: um tipo recusado não prende o "Sair" nem vira pendência. */
+  const waiting = () => (Object.keys(state.pending) as SyncKind[]).filter((k) => !rejected.has(k)).length
+
   const status = (): SyncStatus => ({
-    pending: Object.keys(state.pending).length,
+    pending: waiting(),
     offline,
     // só depois de baixar a conta: juntar antes disso apagaria o que ela tem
     legacy: state.synced && storage.getItem(LEGACY_KEY) != null,
@@ -155,8 +166,9 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
     return queue(async () => {
       timers.forEach((t) => clearTimeout(t))
       timers.clear()
-      if (stopped) return Object.keys(state.pending).length === 0
+      if (stopped) return waiting() === 0
       let defaultsChanged = false
+      rejected.clear()
       try {
         // nunca envia sem ter baixado a conta antes: o envio substitui o tipo inteiro
         if (!state.synced) await pullNow()
@@ -165,7 +177,15 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
           if (!editedAt || stopped) continue
           const local = readKind(storage, kind)
           const data = local ?? (kind === 'feed_default' ? '' : undefined)
-          const ok = data === undefined ? true : await remote.put(kind, data, editedAt)
+          let ok: boolean
+          try {
+            ok = data === undefined ? true : await remote.put(kind, data, editedAt)
+          } catch (err) {
+            // o banco não aceita este tipo ainda: não é falta de internet, e os outros seguem
+            if (!isRejection(err)) throw err
+            rejected.add(kind)
+            continue
+          }
           const editedAgain = state.pending[kind] !== editedAt
           if (!editedAgain) delete state.pending[kind]
           if (ok) {
@@ -184,7 +204,7 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
       }
       if (defaultsChanged && owner) await publishDefaults()
       emit()
-      return Object.keys(state.pending).length === 0
+      return waiting() === 0
     })
   }
 

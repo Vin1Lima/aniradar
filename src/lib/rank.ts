@@ -35,10 +35,12 @@ const GB = 1024 ** 3
 /** a mais para a dublada quando a pessoa prefere dublado: supera resolução e seeds parecidos, mas
  * não "sem seeds", arquivo enorme ou formato que o aparelho não toca */
 const PREFER_DUB_BONUS = 25
-/** dois áudios ou dublagem, sem dizer o idioma */
-const DUBBISH = /\bdual\b|\bdub(bed)?\b|\bmulti[- ]?(audio|áudio)\b/i
-/** marca de português do Brasil (🇵🇹 fica de fora: em anime costuma ser só a legenda) */
-const PT_MARK = /\b(pt-?br|ptbr)\b|portugu[eê]s|🇧🇷/i
+/** dois áudios ou dublagem, sem dizer o idioma ("Dual" sozinho pode ser nome de filme: só com "5.1") */
+const DUBBISH = /\bdual[- ]?(audio|áudio)|\bdual\b[ .-]*\d\.\d|\bdub(bed)?\b|\bmulti[- ]?(audio|áudio)/i
+/** marca de português do Brasil (🇵🇹 e "Portuguese" ficam de fora: em anime costuma ser só a legenda) */
+const PT_MARK = /\b(pt-?br|ptbr)\b|portugu[eê]s\b|🇧🇷/i
+/** o texto fala de legendas: aí o português de PT_MARK é da legenda, não do áudio */
+const SUBS_TALK = /multi[- ]?subs?|\bsubs?\b|\besubs?\b|softsub|legenda/i
 
 export function analyze(v: Version): Traits {
   const text = [v.title, ...v.details].join(' ')
@@ -58,7 +60,8 @@ export function analyze(v: Version): Traits {
     resolution,
     codec,
     ptbr: /\b(pt-?br|por-?br|ptbr|pob)\b|portugu[eê]s|brazil|legendado|🇧🇷|🇵🇹/i.test(text),
-    ptDub: /\bdublado\b|\bnacional\b/i.test(text) || (DUBBISH.test(text) && PT_MARK.test(text)),
+    ptDub:
+      /\bdublado\b|\bnacional\b/i.test(text) || (DUBBISH.test(text) && PT_MARK.test(text) && !SUBS_TALK.test(text)),
     subs: /legend|\bsub(s|bed|title|titles)?\b|softsub|multi-?sub/i.test(text),
     multiSubs: /multi[- ]?subs?|multisub|multiple[- ]subtitle/i.test(text),
     dualAudio: /dual[- ]?audio|multi[- ]?audio|dublado|\bdubbed\b/i.test(text),

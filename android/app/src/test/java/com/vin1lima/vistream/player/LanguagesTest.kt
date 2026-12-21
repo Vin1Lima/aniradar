@@ -12,11 +12,12 @@ class LanguagesTest {
     }
 
     @Test
-    fun legendaSoQuandoNaoHaAudioEmPortuguesComAOpcao() {
-        assertTrue(wantSubtitles(false, listOf("pt")))
-        assertFalse(wantSubtitles(true, listOf("ja", "pt-BR")))
-        assertTrue(wantSubtitles(true, listOf("ja", "en")))
-        assertTrue(wantSubtitles(true, listOf(null)))
-        assertTrue(wantSubtitles(true, emptyList()))
+    fun legendaSaiSoQuandoOAudioTocandoEPortugues() {
+        assertTrue(wantSubtitles(false, "pt"))
+        assertFalse(wantSubtitles(true, "pt-BR"))
+        assertFalse(wantSubtitles(true, "pob"))
+        // há áudio em português no arquivo, mas toca o japonês (português sem decodificador, ou escolhido na engrenagem)
+        assertTrue(wantSubtitles(true, "ja"))
+        assertTrue(wantSubtitles(true, null))
     }
 }

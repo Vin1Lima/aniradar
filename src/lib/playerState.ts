@@ -9,6 +9,8 @@ export interface MpvTrack {
   codec?: string
   selected: boolean
   external: boolean
+  /** legenda forçada (só placas e falas em outra língua) */
+  forced?: boolean
 }
 
 export interface TimeRange {
@@ -91,6 +93,7 @@ export function parseTracks(data: unknown): MpvTrack[] {
         codec: str(r.codec),
         selected: r.selected === true,
         external: r.external === true,
+        ...(r.forced === true ? { forced: true } : {}),
       },
     ]
   })

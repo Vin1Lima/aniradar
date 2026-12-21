@@ -42,9 +42,14 @@ class DubTracksTest {
         assertEquals(Chosen("ja", "pt"), play(dub = false))
     }
 
-    private fun play(dub: Boolean): Chosen {
-        val file = File(context.cacheDir, "dual.mkv")
-        instrumentation.context.assets.open("dual.mkv").use { input -> file.outputStream().use { input.copyTo(it) } }
+    /** O português existe mas não toca neste celular (DTS): toca o japonês, então a legenda fica. */
+    @Test fun portuguesQueNaoTocaNaoTiraALegenda() {
+        assertEquals(Chosen("ja", "pt"), play(dub = true, asset = "dual-dts.mkv"))
+    }
+
+    private fun play(dub: Boolean, asset: String = "dual.mkv"): Chosen {
+        val file = File(context.cacheDir, asset)
+        instrumentation.context.assets.open(asset).use { input -> file.outputStream().use { input.copyTo(it) } }
         PlayerBus.prepare(context, PlayerSession("Teste dois áudios"))
         PlayerBus.play(context, PlayOptions(url = Uri.fromFile(file).toString(), title = "Teste dois áudios", dub = dub))
         val player = waitForPlayer()

@@ -143,6 +143,14 @@ describe('preferir dublado em português', () => {
     expect(analyze(v('Filme 2024 1080p Dual Audio', { details: ['🇬🇧 / 🇵🇹'] })).ptDub).toBe(false)
   })
 
+  it('anime "Dual Audio" (japonês e inglês) com legenda em português não é dublado', () => {
+    expect(analyze(v('[DB] Frieren (Dual Audio 10bit BD1080p x265) [Multi-Subs: English, Portuguese, Spanish]')).ptDub).toBe(false)
+    expect(analyze(v('Frieren S01 1080p BluRay Dual Audio x265 [Multi-Subs PT-BR]')).ptDub).toBe(false)
+    expect(analyze(v('Frieren S01E02 1080p Dual Audio', { details: ['Legendas: PT-BR'] })).ptDub).toBe(false)
+    // "Dual" como nome do filme
+    expect(analyze(v('Dual 2022 1080p WEB-DL', { details: ['🇧🇷'] })).ptDub).toBe(false)
+  })
+
   it('a razão diz que é dublado', () => {
     const r = scoreVersion(dub('Frieren S01E02 720p Dublado PT-BR'), { desktop: true, preferDub: true })
     expect(r.reasons).toContain('dublado em português')

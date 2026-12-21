@@ -29,7 +29,8 @@ function Privacy() {
           <strong>Conta:</strong> nome, e-mail e senha. A senha fica cifrada; ninguém consegue lê-la, nem nós.
         </li>
         <li>
-          <strong>Uso do app:</strong> a sua lista, onde você parou em cada vídeo, os add-ons e os feeds que você adicionou.
+          <strong>Uso do app:</strong> a sua lista, onde você parou em cada vídeo, os add-ons e os feeds que você adicionou
+          e as suas preferências (como preferir dublado).
         </li>
         <li>
           <strong>Aceite:</strong> a data e a versão destes Termos e desta Política que você aceitou.

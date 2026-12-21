@@ -7,8 +7,8 @@ fun isPortuguese(lang: String?): Boolean {
 }
 
 /**
- * Com "Preferir dublado", áudio em português dispensa a legenda em português (como o mpv com
- * --subs-with-matching-audio=no). A pessoa ainda liga a legenda pela engrenagem.
+ * Com "Preferir dublado", o áudio em português tocando dispensa a legenda em português. Vale o
+ * áudio que está tocando, não os que o arquivo tem: o português pode não ter decodificador neste
+ * celular. A pessoa ainda liga a legenda pela engrenagem.
  */
-fun wantSubtitles(dub: Boolean, audioLanguages: List<String?>): Boolean =
-    !dub || audioLanguages.none(::isPortuguese)
+fun wantSubtitles(dub: Boolean, playingAudio: String?): Boolean = !dub || !isPortuguese(playingAudio)

@@ -274,7 +274,7 @@ it('banco ainda sem o tipo "prefs": a preferência fica pendente e a lista conti
   const { remote, db } = fakeRemote()
   const put = remote.put.getMockImplementation()!
   remote.put.mockImplementation(async (kind, data, editedAt) => {
-    if (kind === 'prefs') throw new Error('violates check constraint "user_data_kind_check"')
+    if (kind === 'prefs') throw Object.assign(new Error('violates check constraint "user_data_kind_check"'), { code: '23514' })
     return put(kind, data, editedAt)
   })
   const sync = createSync({ remote, userId: 'u1' })
@@ -284,6 +284,26 @@ it('banco ainda sem o tipo "prefs": a preferência fica pendente e a lista conti
   saveList(localStorage, { '1': entry(1, 1) })
   await sync.flush()
   expect(Object.keys(db.get('list')?.data as object)).toEqual(['1'])
-  expect(sync.status().pending).toBe(1)
+  // o banco recusou o tipo (não é falta de internet): sem aviso de "Sem internet" e sair funciona
+  expect(sync.status().offline).toBe(false)
+  expect(sync.status().pending).toBe(0)
+  expect(await sync.signOut()).toBe(true)
+})
+
+it('tipo recusado volta a ser enviado na próxima vez (o banco pode ter mudado)', async () => {
+  const { remote, db } = fakeRemote()
+  const put = remote.put.getMockImplementation()!
+  let accepts = false
+  remote.put.mockImplementation(async (kind, data, editedAt) => {
+    if (kind === 'prefs' && !accepts) throw Object.assign(new Error('check'), { code: '23514' })
+    return put(kind, data, editedAt)
+  })
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  savePrefs(localStorage, { ptDub: true })
+  await sync.flush()
+  accepts = true
+  await sync.flush()
+  expect(db.get('prefs')?.data).toEqual({ ptDub: true })
   sync.stop()
 })
