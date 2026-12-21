@@ -208,8 +208,9 @@ class PlayerActivity : AppCompatActivity() {
                 .setLabel(info.label)
                 .build()
         }
-        player.setMediaItem(
-            MediaItem.Builder().setUri(opts.url).setSubtitleConfigurations(subs).build(),
+        val item = MediaItem.Builder().setUri(opts.url).setSubtitleConfigurations(subs).build()
+        player.setMediaSource(
+            Loading.mediaSourceFactory(this, opts.url).createMediaSource(item),
             ((opts.start ?: 0.0) * 1000).toLong(),
         )
         player.prepare()
