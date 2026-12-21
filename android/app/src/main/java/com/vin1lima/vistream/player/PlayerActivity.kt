@@ -1,8 +1,12 @@
 package com.vin1lima.vistream.player
 
+import android.Manifest
 import android.app.AlertDialog
 import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -21,11 +25,13 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.vin1lima.vistream.R
 import com.vin1lima.vistream.helper.HelperRuntime
+import com.vin1lima.vistream.helper.HelperService
 
 /** O player do celular: tela cheia, controles do Media3 (faixas, velocidade, ±10 s) e os cartões do app. */
 @OptIn(UnstableApi::class)
@@ -84,7 +90,12 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // deitado; no Android 8.0 tela translúcida não pode fixar a orientação (o sistema dá erro)
+        if (Build.VERSION.SDK_INT != Build.VERSION_CODES.O) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
         setContentView(R.layout.activity_player)
+        askNotifications()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -235,6 +246,24 @@ class PlayerActivity : AppCompatActivity() {
         finish()
     }
 
+    /**
+     * Android 13+: notificação só com permissão. Pede uma vez, no primeiro vídeo, para a pessoa ver
+     * o "ViStream baixando…" quando o download continua com o app no fundo.
+     */
+    private fun askNotifications() {
+        if (Build.VERSION.SDK_INT < 33) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("vistream", MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_NOTIFICATIONS_ASKED, false)) return
+        prefs.edit().putBoolean(KEY_NOTIFICATIONS_ASKED, true).apply()
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) HelperService.refresh(this)
+    }
+
     // ---- dados móveis ----
 
     /**
@@ -276,8 +305,14 @@ class PlayerActivity : AppCompatActivity() {
             PlayerBus.events?.started()
         }
 
+        override fun onTracksChanged(tracks: Tracks) {
+            if (!started) failIfUnplayable(tracks)
+        }
+
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_READY && !started && player.videoFormat == null) {
+                // imagem que o celular não toca também chega aqui sem quadro: não é "só áudio"
+                if (failIfUnplayable(player.currentTracks)) return
                 // só áudio: não há primeiro quadro
                 onRenderedFirstFrame()
             }
@@ -299,11 +334,25 @@ class PlayerActivity : AppCompatActivity() {
                     "A conexão com o vídeo caiu."
                 else -> error.localizedMessage ?: "Não deu para tocar este vídeo."
             }
-            status.visibility = View.GONE
-            errorText.text = message
-            errorCard.visibility = View.VISIBLE
-            PlayerBus.events?.error(message)
+            showError(message)
         }
+    }
+
+    /** Imagem ou som que este celular não decodifica: avisa em vez de tocar preto ou mudo. */
+    private fun failIfUnplayable(tracks: Tracks): Boolean {
+        val all = tracks.groups.flatMap { g -> (0 until g.length).map { TrackSupport(g.type, g.isTrackSupported(it)) } }
+        val message = unplayable(all) ?: return false
+        player.stop()
+        showError(message)
+        return true
+    }
+
+    private fun showError(message: String) {
+        status.visibility = View.GONE
+        errorText.text = message
+        errorCard.visibility = View.VISIBLE
+        // sem 'started': a página troca de versão sozinha, como num torrent travado
+        PlayerBus.events?.error(message)
     }
 
     // ---- próximo episódio ----
@@ -355,6 +404,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        HelperRuntime.playerForeground()
         if (resumeOnStart) player.play()
         resumeOnStart = false
     }
@@ -366,6 +416,8 @@ class PlayerActivity : AppCompatActivity() {
         resumeOnStart = player.playWhenReady
         player.pause()
         sendProgress()
+        // longe do player por 10 min, o torrent pausa (não gasta dados nem bateria à toa)
+        HelperRuntime.playerBackground()
     }
 
     override fun onDestroy() {
@@ -387,5 +439,6 @@ class PlayerActivity : AppCompatActivity() {
         private const val PROGRESS_MS = 15_000L
         private const val UP_NEXT_SECS = 40
         private const val AUTO_NEXT_SECS = 10
+        private const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"
     }
 }

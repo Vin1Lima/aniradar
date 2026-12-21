@@ -102,6 +102,10 @@ class LibtorrentEngine(private val root: File) : Engine {
         return PieceFile(th, ti, fs.fileName(index), fs.fileSize(index), fs.fileOffset(index), file)
     }
 
+    override fun pause() = session.pause()
+
+    override fun resume() = session.resume()
+
     @Synchronized
     override fun remove(hash: String) {
         handle(hash)?.let { session.remove(it, SessionHandle.DELETE_FILES) }

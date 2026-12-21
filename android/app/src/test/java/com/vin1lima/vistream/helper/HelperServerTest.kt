@@ -62,6 +62,14 @@ class FakeEngine(var ready: Boolean = true, var slowMs: Long = 0) : Engine {
         removed += hash
     }
 
+    var paused = false
+    override fun pause() {
+        paused = true
+    }
+    override fun resume() {
+        paused = false
+    }
+
     override fun destroy() {}
 }
 

@@ -36,6 +36,8 @@ private class SlowEngine(private val delayMs: Long) : Engine {
         }
     }
     override fun remove(hash: String) {}
+    override fun pause() {}
+    override fun resume() {}
     override fun destroy() {}
 }
 

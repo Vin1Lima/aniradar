@@ -143,16 +143,19 @@ o app passa sozinho para a próxima. **Versões** mostra a lista com a nota e o 
 As mesmas telas, empacotadas com o [Capacitor](https://capacitorjs.com/) (pasta `android/`), com a
 mesma conta. O celular baixa o torrent ele mesmo (libtorrent, sem precisar do PC) e toca num player
 nativo (Media3): tela cheia deitada, ±10 s, faixas de áudio e legenda e velocidade na engrenagem,
-**Próximo episódio** e o cartão de fim com contagem, como no PC. Fora do Wi-Fi o player pergunta
-antes de usar os dados móveis. O download continua com a tela apagada (aparece a notificação
-"ViStream baixando…"); ao fechar o vídeo ou o app, o torrent é removido e os arquivos apagados.
+**Próximo episódio** e o cartão de fim com contagem, como no PC. Fora do Wi-Fi o app pergunta
+antes de usar os dados móveis, e nada baixa antes da resposta. O download continua com a tela
+apagada (aparece a notificação "ViStream baixando…", se você permitir notificações no primeiro
+vídeo); com o player 10 minutos em segundo plano, o torrent pausa até você voltar. Ao fechar o
+vídeo ou o app, o torrent é removido e os arquivos apagados.
 
 Instalação: na release do GitHub, abra o `ViStream-<versão>.apk` no celular e permita instalar apps
 dessa origem. Dali em diante, o app avisa das versões novas como no PC; o Android pede para confirmar
 a instalação.
 
-Limites: vídeos com áudio AC3/DTS ou em formatos que o celular não decodifica mostram "Este celular
-não consegue tocar o formato deste vídeo" (escolha outra versão em **Versões**).
+Limites: vídeo ou som num formato que o celular não decodifica (comum: HEVC 10 bits em aparelhos
+simples, som DTS) mostra "Este celular não consegue tocar o formato deste vídeo" ou "… o som deste
+vídeo"; sem começar a tocar, o app passa sozinho para outra versão, como num torrent travado.
 
 Para gerar no PC (precisa do JDK 21 e do Android SDK, com `ANDROID_HOME` e `JAVA_HOME`):
 

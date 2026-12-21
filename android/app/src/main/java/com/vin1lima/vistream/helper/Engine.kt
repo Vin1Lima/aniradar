@@ -51,6 +51,11 @@ interface Engine {
 
     fun remove(hash: String)
 
+    /** Para de baixar e de enviar (sem perder o que baixou) até [resume]. */
+    fun pause()
+
+    fun resume()
+
     fun destroy()
 }
 

@@ -8,6 +8,9 @@
 
     <style name="PlayerTheme" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
+        <!-- "translúcida" só para o Android: a tela do app continua visível por baixo (o player cobre
+             tudo de preto) e o Chromium não congela a página, que cuida do próximo episódio -->
+        <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="28" xmlns:tools="http://schemas.android.com/tools">shortEdges</item>
         <item name="colorAccent">@color/vs_accent</item>
     </style>

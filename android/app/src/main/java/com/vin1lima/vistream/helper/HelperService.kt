@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -46,11 +48,31 @@ class HelperService : Service() {
             .setContentIntent(open)
             .setOngoing(true)
             .build()
-        ServiceCompat.startForeground(
-            this, 1, notification,
-            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
-        )
+        try {
+            ServiceCompat.startForeground(
+                this, 1, notification,
+                if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+            )
+        } catch (_: Exception) {
+            // o Android não deixou (ex.: acabou o tempo diário de serviço de download): segue sem
+            // notificação; o download continua enquanto o app estiver aberto
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        running = true
+        // o torrent saiu antes de o serviço ligar: desliga agora (parar antes daria erro no Android)
+        if (!wanted) stopSelf()
         return START_NOT_STICKY
+    }
+
+    /** Android 15+: serviço de download tem limite de horas por dia; ao acabar, sai na hora. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        running = false
+        super.onDestroy()
     }
 
     /** O app foi tirado da lista de recentes: encerra o torrent e apaga a pasta. */
@@ -62,31 +84,71 @@ class HelperService : Service() {
     companion object {
         private const val CHANNEL = "downloads"
 
-        fun start(context: Context) =
-            ContextCompat.startForegroundService(context, Intent(context, HelperService::class.java))
+        /** há torrent baixando (o serviço deve ficar ligado) */
+        @Volatile private var wanted = false
+        /** o serviço já está em primeiro plano (só então pode ser parado de fora) */
+        @Volatile private var running = false
 
-        fun stop(context: Context) = context.stopService(Intent(context, HelperService::class.java))
+        fun start(context: Context) {
+            wanted = true
+            try {
+                ContextCompat.startForegroundService(context, Intent(context, HelperService::class.java))
+            } catch (_: Exception) {
+                // app em segundo plano sem permissão para ligar o serviço: segue sem ele
+            }
+        }
+
+        /** A notificação posta antes da permissão fica escondida: com a permissão, posta de novo. */
+        fun refresh(context: Context) {
+            if (wanted && running) start(context)
+        }
+
+        fun stop(context: Context) {
+            wanted = false
+            if (running) context.stopService(Intent(context, HelperService::class.java))
+        }
     }
 }
 
 /** O ajudante do processo: um servidor, um motor de torrent, ligados na primeira vez que a página pede. */
 object HelperRuntime {
+    /** player no fundo por mais que isto: o torrent pausa (não gasta dados nem bateria à toa) */
+    private const val BACKGROUND_PAUSE_MS = 10 * 60_000L
+
     private var server: HelperServer? = null
     private var engine: Engine? = null
+    @Volatile private var active: ActiveEngine? = null
+
+    private object MainScheduler : Scheduler {
+        private val main = Handler(Looper.getMainLooper())
+        override fun post(delayMs: Long, task: Runnable) {
+            main.postDelayed(task, delayMs)
+        }
+        override fun cancel(task: Runnable) = main.removeCallbacks(task)
+    }
+
+    /** O player foi para o fundo: em 10 min o torrent pausa, se ele não voltar. */
+    fun playerBackground() = active?.playerBackground()
+
+    fun playerForeground() = active?.playerForeground()
 
     @Synchronized
     fun url(context: Context): String {
         val app = context.applicationContext
         val running = server ?: run {
-            val torrents = ActiveEngine(LibtorrentEngine(File(app.cacheDir, "torrents"))) { active ->
-                if (active) HelperService.start(app) else HelperService.stop(app)
-            }
+            val torrents = ActiveEngine(
+                LibtorrentEngine(File(app.cacheDir, "torrents")),
+                onActive = { active -> if (active) HelperService.start(app) else HelperService.stop(app) },
+                scheduler = MainScheduler,
+                backgroundPauseMs = BACKGROUND_PAUSE_MS,
+            )
             val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: ""
             // fora do Wi-Fi, o torrent só entra depois de a pessoa dizer "Assistir" (até 10 min esperando)
             val gate = MobileData.gate(app)
             HelperServer(torrents, ::download, version, allowDownload = { gate.await(10 * 60_000L) }).also {
                 it.start()
                 engine = torrents
+                active = torrents
                 server = it
             }
         }
@@ -104,6 +166,7 @@ object HelperRuntime {
         engine?.destroy()
         server = null
         engine = null
+        active = null
         HelperService.stop(context.applicationContext)
     }
 
@@ -143,23 +206,5 @@ object HelperRuntime {
             }
         }
         throw HelperException(502, "Redirecionamentos demais.")
-    }
-}
-
-/** Avisa quando passa a haver (ou deixa de haver) torrent, para ligar e desligar o serviço. */
-private class ActiveEngine(private val inner: Engine, private val onActive: (Boolean) -> Unit) : Engine by inner {
-    private var current: String? = null
-
-    override fun add(input: TorrentInput): String = inner.add(input).also {
-        if (current == null) onActive(true)
-        current = it
-    }
-
-    override fun remove(hash: String) {
-        inner.remove(hash)
-        if (hash == current) {
-            current = null
-            onActive(false)
-        }
     }
 }
