@@ -1,7 +1,7 @@
 {
   "name": "aniradar",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -64,7 +64,8 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "ViStream"
+      "shortcutName": "ViStream",
+      "artifactName": "ViStream-Setup-${version}.${ext}"
     },
     "publish": [
       {

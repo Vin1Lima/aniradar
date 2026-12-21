@@ -34,6 +34,18 @@ jobs:
           # valores públicos do Supabase (vão dentro do app); a chave secreta nunca entra aqui
           VITE_SUPABASE_URL: https://olilhwxjrmlifhzrwgwz.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_9o1c8wSaN8WG_yookRTpvA_81TENwqm
-      - run: npx electron-builder --win --publish always
+      # gera sem publicar: o electron-builder, enviando os arquivos ao mesmo tempo, criava a mesma
+      # release duas vezes, e o endereço da tag podia cair na que não tem o instalador
+      - run: npx electron-builder --win --publish never
+      - name: Publicar a release (uma só, com os três arquivos)
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" \
+            "release/ViStream-Setup-$v.exe" \
+            "release/ViStream-Setup-$v.exe.blockmap" \
+            release/latest.yml \
+            --title "ViStream $v" \
+            --notes "Instale pelo ViStream-Setup-$v.exe. Quem já tem o app recebe esta versão sozinho."
