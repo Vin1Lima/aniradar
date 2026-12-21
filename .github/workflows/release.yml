@@ -1,0 +1,39 @@
+name: Publicar versão do app
+
+# Ao enviar uma tag v0.2.0 (igual à "version" do package.json), gera o instalador do Windows e
+# publica numa release do GitHub. O app instalado procura ali as versões novas e se atualiza.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Conferir a versão
+        shell: bash
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          if [ "$v" != "$GITHUB_REF_NAME" ]; then
+            echo "A tag $GITHUB_REF_NAME não bate com a versão do package.json ($v)."
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:app
+        env:
+          # valores públicos do Supabase (vão dentro do app); a chave secreta nunca entra aqui
+          VITE_SUPABASE_URL: https://olilhwxjrmlifhzrwgwz.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_9o1c8wSaN8WG_yookRTpvA_81TENwqm
+      - run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

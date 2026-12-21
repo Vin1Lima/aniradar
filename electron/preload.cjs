@@ -19,6 +19,12 @@ contextBridge.exposeInMainWorld('aniradar', {
     show: () => ipcRenderer.invoke('mpv:show'),
     onEvent: (cb) => listen('mpv:event', cb),
   },
+  updates: {
+    state: () => ipcRenderer.invoke('update:state'),
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.invoke('update:install'),
+    onState: (cb) => listen('update:state', cb),
+  },
   // só a janela do player usa
   player: {
     session: () => ipcRenderer.invoke('player:session'),

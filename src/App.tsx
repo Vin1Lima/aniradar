@@ -2,7 +2,11 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-d
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AccountProvider, useAccount } from './lib/account/AccountProvider'
 import LegacyPrompt from './components/LegacyPrompt'
-import Login, { NewPassword } from './pages/Login'
+import UpdateBanner from './components/UpdateBanner'
+import Login, { NewPassword, TermsPrompt } from './pages/Login'
+import Account from './pages/Account'
+import LegalPage from './pages/Legal'
+import { TERMS_VERSION } from './lib/legal'
 import ErrorBoundary from './components/ErrorBoundary'
 import Nav from './components/Nav'
 import AnimeDetail from './pages/AnimeDetail'
@@ -39,6 +43,9 @@ function Pages() {
         <Route path="/buscar" element={<Navigate to="/catalogo" replace />} />
         <Route path="/calendario" element={<Calendar />} />
         <Route path="/torrents" element={<Torrents />} />
+        <Route path="/conta" element={<Account />} />
+        <Route path="/privacidade" element={<LegalPage doc="privacidade" />} />
+        <Route path="/termos" element={<LegalPage doc="termos" />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </ErrorBoundary>
@@ -50,6 +57,7 @@ function Shell() {
     <div className="shell">
       <Nav />
       <main>
+        <UpdateBanner />
         <LegacyPrompt />
         <Pages />
       </main>
@@ -57,10 +65,29 @@ function Shell() {
   )
 }
 
-/** Com contas ligadas, o app só abre para quem entrou. */
+/** Política e Termos abertos pelo endereço, sem conta: precisam ser lidos antes do cadastro. */
+function PublicLegal({ doc }: { doc: 'privacidade' | 'termos' }) {
+  return (
+    <main className="legal-public">
+      <LegalPage
+        doc={doc}
+        back={
+          <a className="link-button" href="#/">
+            Voltar ao ViStream
+          </a>
+        }
+      />
+    </main>
+  )
+}
+
+/** Com contas ligadas, o app só abre para quem entrou e aceitou os termos atuais. */
 function Gate() {
   const acc = useAccount()
+  const { pathname } = useLocation()
   if (!acc.enabled) return <Shell />
+  const legal = pathname === '/privacidade' ? 'privacidade' : pathname === '/termos' ? 'termos' : null
+  if (legal && !acc.account) return <PublicLegal doc={legal} />
   if (acc.recovery) return <NewPassword />
   if (acc.loading) {
     return (
@@ -71,7 +98,10 @@ function Gate() {
       </main>
     )
   }
-  return acc.account ? <Shell /> : <Login />
+  if (!acc.account) return <Login />
+  // sem internet não dá para registrar o aceite; pede na próxima vez que estiver online
+  if (acc.account.termsVersion !== TERMS_VERSION && !acc.account.offline && !legal) return <TermsPrompt />
+  return <Shell />
 }
 
 export default function App({ client }: { client?: SupabaseClient | null }) {

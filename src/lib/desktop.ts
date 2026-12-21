@@ -1,6 +1,7 @@
 // O que o app de desktop (Electron) expõe para a página. No site, `desktop()` é null.
 
 import type { MpvTrack, PlayerCommand, PlayerState } from './playerState'
+import type { UpdateState } from './updateState'
 
 export type { MpvTrack }
 
@@ -71,6 +72,14 @@ export interface DesktopBridge {
     onEvent(cb: (ev: MpvEvent) => void): () => void
   }
   player: PlayerBridge
+  /** só no app instalado de versões com atualização automática */
+  updates?: {
+    state(): Promise<UpdateState>
+    check(): Promise<UpdateState>
+    /** fecha o app, instala a versão baixada e abre de novo */
+    install(): Promise<boolean>
+    onState(cb: (s: UpdateState) => void): () => void
+  }
 }
 
 declare global {

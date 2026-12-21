@@ -14,6 +14,7 @@ import { createHelperServer } from '../helper/server.ts'
 import type { Engine } from '../helper/types.ts'
 import { readEnvFile, startEraiAddon, type RunningAddon } from '../erai-addon/start.ts'
 import { MpvController, findMpv } from './mpv.ts'
+import { installOnQuit, setupUpdates } from './updates.ts'
 import type { MpvEvent, PlayOptions } from './mpv.ts'
 import type { PlayerCommand } from '../src/lib/playerState.ts'
 
@@ -420,6 +421,7 @@ app.whenReady().then(async () => {
   serveApp()
   allowYouTubeEmbeds()
   createWindow()
+  setupUpdates(() => win)
 })
 
 app.on('window-all-closed', () => app.quit())
@@ -427,6 +429,8 @@ app.on('window-all-closed', () => app.quit())
 // ao sair: fecha o mpv, para o download e apaga os arquivos temporários
 let cleaned = false
 app.on('will-quit', (e) => {
+  // versão nova já baixada: o instalador espera o app fechar e troca os arquivos
+  installOnQuit()
   if (cleaned || !engine) return
   e.preventDefault()
   cleaned = true

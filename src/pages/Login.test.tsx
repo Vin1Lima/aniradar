@@ -5,6 +5,9 @@ import { clearCache } from '../api/anilist'
 import App from '../App'
 import { AuthRetryableFetchError } from '@supabase/supabase-js'
 import { fakeSupabase } from '../test/fakeSupabase'
+import { TERMS_VERSION } from '../lib/legal'
+
+const CONSENT = /Li e aceito os/
 
 beforeEach(() => {
   localStorage.clear()
@@ -43,11 +46,18 @@ it('criar conta manda o nome; sair volta para a tela de entrar', async () => {
   // o navegador barra pelo minLength; o app também confere
   expect(auth.signUp).not.toHaveBeenCalled()
   await userEvent.type(screen.getByLabelText('Senha'), 'defgh')
+  // sem marcar o aceite dos termos, não cria
+  await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('marque que leu e aceita')
+  expect(auth.signUp).not.toHaveBeenCalled()
+  const consent = screen.getByRole('checkbox', { name: CONSENT })
+  expect(consent).not.toBeChecked()
+  await userEvent.click(consent)
   await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }))
   expect(auth.signUp).toHaveBeenCalledWith({
     email: 'ana@exemplo.com',
     password: 'abcdefgh',
-    options: { data: { name: 'Ana' } },
+    options: { data: { name: 'Ana', terms_version: TERMS_VERSION, terms_accepted_at: expect.any(String) } },
   })
   expect(await screen.findByText('Ana')).toBeInTheDocument()
 
@@ -63,6 +73,7 @@ it('com confirmação de e-mail ligada, avisa para confirmar', async () => {
   await userEvent.type(screen.getByLabelText('Nome'), 'Ana')
   await userEvent.type(screen.getByLabelText('E-mail'), 'ana@exemplo.com')
   await userEvent.type(screen.getByLabelText('Senha'), 'abcdefgh')
+  await userEvent.click(screen.getByRole('checkbox', { name: CONSENT }))
   await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Confira seu e-mail para ativar a conta e depois entre.')
 })
@@ -142,4 +153,112 @@ it('sem internet e com o acesso vencido, abre com a conta guardada', async () =>
   render(<App client={client} />)
   expect(await screen.findByText('Vini')).toBeInTheDocument()
   expect(screen.queryByRole('form', { name: 'Entrar' })).toBeNull()
+})
+
+it('a Política de privacidade abre por cima do cadastro sem perder o que foi digitado', async () => {
+  const { client } = fakeSupabase()
+  render(<App client={client} />)
+  await userEvent.click(await screen.findByRole('tab', { name: 'Criar conta' }))
+  await userEvent.type(screen.getByLabelText('Nome'), 'Ana')
+  await userEvent.click(screen.getAllByRole('link', { name: 'Política de privacidade' })[0])
+  const sheet = screen.getByRole('dialog', { name: 'Política de privacidade' })
+  expect(sheet).toHaveTextContent('Seus direitos')
+  expect(sheet).toHaveTextContent('Estados Unidos')
+  await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByLabelText('Nome')).toHaveValue('Ana')
+})
+
+it('Política e Termos abrem pelo endereço sem entrar', async () => {
+  window.location.hash = '#/termos'
+  const { client } = fakeSupabase()
+  render(<App client={client} />)
+  expect(await screen.findByRole('heading', { level: 1, name: 'Termos de uso' })).toBeInTheDocument()
+  expect(screen.queryByRole('form', { name: 'Entrar' })).toBeNull()
+})
+
+it('conta sem o aceite dos termos atuais precisa aceitar antes de abrir o app', async () => {
+  const { client, auth } = fakeSupabase({
+    user: { id: 'u1', email: 'vini@exemplo.com', user_metadata: { name: 'Vini' } },
+    noTerms: true,
+  })
+  render(<App client={client} />)
+  const form = await screen.findByRole('form', { name: 'Termos e privacidade' })
+  expect(form).toBeInTheDocument()
+  expect(screen.queryByText('Minha lista')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Marque que leu e aceita')
+  await userEvent.click(screen.getByRole('checkbox', { name: CONSENT }))
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  expect(auth.updateUser).toHaveBeenCalledWith({
+    data: { terms_version: TERMS_VERSION, terms_accepted_at: expect.any(String) },
+  })
+  expect(await screen.findByText('Vini')).toBeInTheDocument()
+  expect(screen.queryByRole('form', { name: 'Termos e privacidade' })).toBeNull()
+})
+
+it('Minha conta: troca o nome, baixa os dados e exclui a conta', async () => {
+  localStorage.setItem('aniradar:list:v1', JSON.stringify({}))
+  const { client, auth } = fakeSupabase({ user: { id: 'u1', email: 'vini@exemplo.com', user_metadata: { name: 'Vini' } } })
+  window.location.hash = '#/conta'
+  const created: Blob[] = []
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => (created.push(b), 'blob:x'), revokeObjectURL: () => {} }))
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  render(<App client={client} />)
+
+  const nameInput = await screen.findByLabelText('Nome')
+  await userEvent.clear(nameInput)
+  await userEvent.type(nameInput, 'Vinicius')
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar nome' }))
+  expect(auth.updateUser).toHaveBeenCalledWith({ data: { name: 'Vinicius' } })
+  expect(await screen.findByRole('status')).toHaveTextContent('Nome salvo.')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Baixar meus dados' }))
+  await waitFor(() => expect(click).toHaveBeenCalled())
+  const json = JSON.parse(await created[0].text())
+  expect(json.conta).toMatchObject({ id: 'u1', email: 'vini@exemplo.com', nome: 'Vinicius', termos_aceitos: TERMS_VERSION })
+  expect(json).toHaveProperty('copia_neste_computador.list')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Excluir minha conta' }))
+  expect(screen.getByText('Isso não tem volta.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Excluir de vez' }))
+  expect(client.rpc).toHaveBeenCalledWith('delete_my_account')
+  expect(await screen.findByRole('form', { name: 'Entrar' })).toBeInTheDocument()
+  expect(localStorage.getItem('aniradar:list:v1')).toBeNull()
+  click.mockRestore()
+})
+
+it('Manter conectado vem marcado; desmarcado, a sessão some ao fechar o app', async () => {
+  const { client, auth } = fakeSupabase()
+  render(<App client={client} />)
+  const box = await screen.findByRole('checkbox', { name: 'Manter conectado' })
+  expect(box).toBeChecked()
+  await userEvent.click(box)
+  await userEvent.type(screen.getByLabelText('E-mail'), 'vini@exemplo.com')
+  await userEvent.type(screen.getByLabelText('Senha'), 'segredo123')
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+  expect(auth.signInWithPassword).toHaveBeenCalled()
+  expect(localStorage.getItem('vistream:remember:v1')).toBe('0')
+})
+
+it('sem Manter conectado, ao abrir de novo sem sessão, apaga a cópia local da conta', async () => {
+  localStorage.setItem('vistream:remember:v1', '0')
+  localStorage.setItem('aniradar:list:v1', JSON.stringify({ x: 1 }))
+  localStorage.setItem('vistream:sync:v1', JSON.stringify({ userId: 'u1', pending: {}, seen: {} }))
+  const { client } = fakeSupabase()
+  render(<App client={client} />)
+  expect(await screen.findByRole('form', { name: 'Entrar' })).toBeInTheDocument()
+  expect(localStorage.getItem('aniradar:list:v1')).toBeNull()
+  expect(localStorage.getItem('vistream:sync:v1')).toBeNull()
+  expect(screen.getByRole('checkbox', { name: 'Manter conectado' })).not.toBeChecked()
+})
+
+it('sem Manter conectado mas com mudanças não enviadas, guarda a cópia local', async () => {
+  localStorage.setItem('vistream:remember:v1', '0')
+  localStorage.setItem('aniradar:list:v1', JSON.stringify({ x: 1 }))
+  localStorage.setItem('vistream:sync:v1', JSON.stringify({ userId: 'u1', pending: { list: 1 }, seen: {} }))
+  const { client } = fakeSupabase()
+  render(<App client={client} />)
+  expect(await screen.findByRole('form', { name: 'Entrar' })).toBeInTheDocument()
+  expect(localStorage.getItem('aniradar:list:v1')).not.toBeNull()
 })

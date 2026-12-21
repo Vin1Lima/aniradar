@@ -1,7 +1,7 @@
 {
   "name": "aniradar",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,10 +13,11 @@
     "erai:tunnel": "node erai-addon/tunnel.ts",
     "build:app": "vite build --mode electron && vite build -c vite.electron.config.ts",
     "app": "npm run build:app && electron .",
-    "dist": "npm run build:app && electron-builder --win"
+    "dist": "npm run build:app && electron-builder --win --publish never"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.121.0",
+    "electron-updater": "6.8.11",
     "webtorrent": "^3.0.21"
   },
   "devDependencies": {
@@ -64,6 +65,14 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "ViStream"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Vin1Lima",
+        "repo": "aniradar",
+        "releaseType": "release"
+      }
+    ]
   }
 }

@@ -1,6 +1,7 @@
 // Cliente do Supabase. Sem as duas variáveis do .env.local, o app funciona como antes, sem contas.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { authStorage } from './remember'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
@@ -13,6 +14,8 @@ export const supabase: SupabaseClient | null =
     ? createClient(url, key, {
         auth: {
           persistSession: true,
+          // segue o "Manter conectado" da tela de entrada
+          storage: authStorage(),
           autoRefreshToken: true,
           // o app usa o # para as páginas: o link de troca de senha é lido à mão (recoveryFromUrl)
           detectSessionInUrl: false,

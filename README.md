@@ -81,6 +81,13 @@ computadores vale a edição mais recente.
 - **Sair** envia o que falta e apaga a cópia local, para a próxima pessoa no computador não ver nada.
 - **Esqueci a senha** manda um link por e-mail; ele abre o ViStream no site, onde a pessoa escolhe a
   senha nova.
+- **LGPD:** o cadastro só sai com a caixa de aceite marcada (Termos de uso, Política de privacidade e
+  18 anos ou mais); a conta guarda a versão e a hora do aceite. Contas sem o aceite da versão atual
+  aceitam antes de abrir o app. A Política e os Termos abrem sem login em `#/privacidade` e
+  `#/termos`. Em **Minha conta** (clique no nome, no menu) a pessoa troca o nome e o e-mail, baixa
+  todos os dados num arquivo e exclui a conta (função `delete_my_account` no banco). O responsável
+  pelos dados e o e-mail de contato ficam em `src/lib/legal.ts`; ao mudar os textos de forma
+  importante, troque `TERMS_VERSION` ali para todo mundo aceitar de novo.
 
 Configuração (uma vez):
 
@@ -95,6 +102,26 @@ Configuração (uma vez):
 4. A confirmação de e-mail está desligada (`supabase/config.jsonc`): o envio de e-mails do Supabase
    gratuito é de poucos por hora. Com um servidor de e-mail (SMTP) configurado no Supabase dá para
    religar e usar o modelo em português de `supabase/templates/recovery.html`.
+
+### Atualizações
+
+O app instalado procura versões novas nas releases do GitHub (8 s depois de abrir e a cada 4 horas),
+baixa em segundo plano e mostra **Reiniciar e atualizar**; se a pessoa só fechar o app, a versão nova
+instala sozinha. Em **Minha conta** aparecem a versão instalada e o botão **Procurar atualização**.
+
+Para publicar uma versão:
+
+1. Troque `"version"` no `package.json` (por exemplo, de `0.2.0` para `0.2.1`) e faça o commit.
+2. Crie e envie a tag igual à versão: `git tag v0.2.1` e `git push origin v0.2.1`.
+3. O GitHub Actions (`.github/workflows/release.yml`) testa, gera o instalador e publica a release.
+   Os apps instalados pegam a versão nova sozinhos.
+
+A primeira versão com atualização automática precisa ser instalada uma vez à mão; dali em diante, não.
+O instalador não é assinado: o Windows pode mostrar o aviso do SmartScreen na instalação manual.
+
+**Manter conectado:** na tela de entrada, vem marcado e o app abre já logado. Desmarcado, a sessão
+some ao fechar o app e, na próxima abertura, a cópia local da conta é apagada (menos mudanças que
+ainda não foram enviadas).
 
 ### Add-ons do Stremio
 

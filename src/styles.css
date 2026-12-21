@@ -612,7 +612,10 @@ main {
 select,
 input[type='text'],
 input[type='search'],
-input[type='number'] {
+input[type='number'],
+input[type='email'],
+input[type='password'],
+input:not([type]) {
   padding: 9px 12px;
   border-radius: 8px;
   border: 1px solid var(--line);
@@ -2220,39 +2223,87 @@ html.player-page #root {
   color: var(--text);
 }
 
+/* Telas de conta (visual D): cartão sóbrio no centro, parede de capas apagada ao fundo */
 .login {
+  position: relative;
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: 32px 20px;
-  background:
-    radial-gradient(60rem 30rem at 85% -10%, rgba(255, 201, 77, 0.09), transparent 60%),
-    var(--bg);
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--bg);
+}
+
+.poster-wall {
+  position: absolute;
+  inset: -12vh -8vw;
+  z-index: -1;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 12px;
+  transform: rotate(-4deg);
+  opacity: 0.11;
+  filter: saturate(0.7);
+  pointer-events: none;
+}
+
+.poster-wall-tile {
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.poster-wall-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .login-card {
-  width: min(400px, 100%);
+  width: min(380px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+  padding: 30px 30px 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.login-head {
+  margin-bottom: 4px;
+  text-align: center;
 }
 
 .login-brand {
-  margin: 0 0 12px;
-  padding: 0;
-  font-size: 2.6rem;
+  margin: 0;
+  font-family: var(--display);
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.login-tagline {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
 }
 
 .login-title {
   margin: 0;
   font-family: var(--display);
-  font-size: 1.9rem;
+  font-size: 1.8rem;
   font-weight: 700;
+  text-align: center;
 }
 
 .login-tabs {
   display: flex;
-  gap: 24px;
+  justify-content: center;
+  gap: 28px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -2264,7 +2315,7 @@ html.player-page #root {
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -2279,13 +2330,66 @@ html.player-page #root {
   flex-direction: column;
   gap: 6px;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 600;
 }
 
 .login-field input {
   width: 100%;
   font-size: 1rem;
+  background: var(--surface);
+}
+
+.login-field input:focus-visible {
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+
+.login-remember {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.login-remember input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.login-consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--text);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.login-consent input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.login-card a {
+  color: var(--accent);
+}
+
+.login-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.login-center {
+  text-align: center;
 }
 
 .login-error,
@@ -2303,13 +2407,196 @@ html.player-page #root {
 }
 
 .login-submit {
-  margin-top: 4px;
+  margin-top: 2px;
   padding-block: 12px;
   font-size: 1rem;
 }
 
-.login-card .link-button {
-  align-self: flex-start;
+.login-card .login-link {
+  align-self: center;
+}
+
+@media (max-width: 520px) {
+  .login {
+    padding: 20px 14px;
+  }
+  .login-card {
+    padding: 24px 20px 18px;
+  }
+  .poster-wall {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+/* Política de privacidade e Termos de uso */
+.legal-public {
+  min-height: 100vh;
+  padding: 32px 20px 60px;
+}
+
+.legal-page {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.legal-doc {
+  max-width: 68ch;
+  line-height: 1.65;
+}
+
+.legal-doc h1 {
+  margin: 12px 0 4px;
+  font-family: var(--display);
+  font-size: 2.4rem;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.legal-doc h2 {
+  margin: 28px 0 6px;
+  font-size: 1.1rem;
+}
+
+.legal-doc p,
+.legal-doc ul {
+  margin: 0 0 10px;
+}
+
+.legal-doc li {
+  margin-bottom: 4px;
+}
+
+.legal-doc a {
+  color: var(--accent);
+}
+
+.legal-updated {
+  color: var(--muted);
+}
+
+.legal-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(5, 10, 15, 0.78);
+}
+
+.legal-sheet-body {
+  width: min(720px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 24px 30px 30px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.legal-sheet-close {
+  float: right;
+  margin-left: 12px;
+}
+
+/* Aviso de atualização do app */
+.update-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.update-banner p {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.update-banner span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.update-banner-quiet {
+  display: block;
+  padding: 8px 14px;
+  border-color: var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.update-actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* Minha conta */
+.account-page {
+  max-width: 720px;
+}
+
+.account-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+
+.account-section h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.account-section p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.account-section .hint a {
+  color: var(--accent);
+}
+
+.account-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  width: 100%;
+  max-width: 560px;
+}
+
+.account-row .login-field {
+  flex: 1;
+}
+
+.account-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.account-msg {
+  margin: 0 0 12px;
+  color: var(--good);
+}
+
+.account-msg-error {
+  color: #ff9d8a;
+}
+
+@media (max-width: 520px) {
+  .account-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 .nav-account {
@@ -2323,6 +2610,9 @@ html.player-page #root {
 }
 
 .nav-account-name {
+  display: block;
+  color: var(--text);
+  text-decoration: none;
   max-width: 100%;
   margin: 0;
   overflow: hidden;

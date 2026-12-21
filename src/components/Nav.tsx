@@ -59,9 +59,9 @@ function AccountMenu() {
   const waiting = acc.sync && acc.sync.pending > 0 && acc.sync.offline
   return (
     <div className="nav-account">
-      <p className="nav-account-name" title={acc.account.email}>
+      <NavLink to="/conta" className="nav-account-name" title={`${acc.account.email}: minha conta`}>
         {acc.account.name}
-      </p>
+      </NavLink>
       {waiting && <p className="nav-account-note">Sem internet: mudanças guardadas neste computador</p>}
       {error && (
         <p className="nav-account-note" role="alert">
