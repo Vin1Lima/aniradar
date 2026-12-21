@@ -1,11 +1,12 @@
-import { HashRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import ErrorBoundary from './components/ErrorBoundary'
 import Nav from './components/Nav'
 import AnimeDetail from './pages/AnimeDetail'
 import Calendar from './pages/Calendar'
+import Catalog from './pages/Catalog'
 import Home from './pages/Home'
 import MyList from './pages/MyList'
-import Search from './pages/Search'
+import Torrents from './pages/Torrents'
 
 function NotFound() {
   return (
@@ -24,8 +25,10 @@ function Pages() {
         <Route path="/" element={<Home />} />
         <Route path="/anime/:id" element={<AnimeDetail />} />
         <Route path="/lista" element={<MyList />} />
-        <Route path="/buscar" element={<Search />} />
+        <Route path="/catalogo" element={<Catalog />} />
+        <Route path="/buscar" element={<Navigate to="/catalogo" replace />} />
         <Route path="/calendario" element={<Calendar />} />
+        <Route path="/torrents" element={<Torrents />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </ErrorBoundary>

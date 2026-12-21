@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AniListError, clearCache, getAiringSchedule, getAnime, searchAnime } from './anilist'
+import { AniListError, clearCache, browseAnime, getAiringSchedule, getAnime } from './anilist'
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -57,13 +57,40 @@ describe('getAiringSchedule', () => {
   })
 })
 
-describe('searchAnime', () => {
-  it('envia só as variáveis preenchidas', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ data: { Page: { media: [] } } }))
-    await searchAnime({ search: 'frieren', genre: '' })
+describe('browseAnime', () => {
+  const page = (media: unknown[], hasNextPage: boolean, total: number) =>
+    jsonResponse({ data: { Page: { pageInfo: { hasNextPage, total }, media } } })
+
+  it('envia só os filtros preenchidos e usa SEARCH_MATCH na busca sem ordem', async () => {
+    fetchMock.mockResolvedValue(page([], false, 0))
+    await browseAnime({ search: ' frieren ', genre: '' }, 1)
     const body = JSON.parse(fetchMock.mock.calls[0][1].body)
-    expect(body.variables.search).toBe('frieren')
-    expect(body.variables.sort).toBe('SEARCH_MATCH')
-    expect('genre' in body.variables).toBe(false)
+    expect(body.variables).toEqual({ page: 1, search: 'frieren', sort: 'SEARCH_MATCH' })
+  })
+
+  it('manda página, formato, situação, ano e ordem e devolve a paginação', async () => {
+    fetchMock.mockResolvedValue(page([{ id: 1 }], true, 4210))
+    const res = await browseAnime(
+      { genre: 'Drama', year: 2009, format: 'TV', status: 'FINISHED', sort: 'SCORE_DESC' },
+      3,
+    )
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(body.variables).toEqual({
+      page: 3,
+      genre: 'Drama',
+      year: 2009,
+      format: 'TV',
+      status: 'FINISHED',
+      sort: 'SCORE_DESC',
+    })
+    expect(body.query).toContain('perPage: 30')
+    expect(body.query).toContain('idMal')
+    expect(res).toEqual({ media: [{ id: 1 }], hasNextPage: true, total: 4210 })
+  })
+
+  it('sem busca e sem ordem usa popularidade', async () => {
+    fetchMock.mockResolvedValue(page([], false, 0))
+    await browseAnime({}, 1)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).variables.sort).toBe('POPULARITY_DESC')
   })
 })

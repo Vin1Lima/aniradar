@@ -1,4 +1,5 @@
 import type { Season } from '../lib/season'
+import type { StreamingEpisode } from '../lib/episodes'
 import type { Airing, Media } from './types'
 
 const ENDPOINT = 'https://graphql.anilist.co'
@@ -57,7 +58,9 @@ export function anilistQuery<T>(query: string, variables: object): Promise<T> {
 
 const MEDIA_FIELDS = `
   id
+  idMal
   title { romaji english native }
+  synonyms
   coverImage { extraLarge large color }
   bannerImage
   description(asHtml: false)
@@ -100,25 +103,96 @@ export async function getAnime(id: number): Promise<Media> {
   return data.Media
 }
 
-export async function searchAnime(opts: {
+export interface AniListEpisodeInfo {
+  official: StreamingEpisode[]
+  aired: { episode: number; airingAt: number }[]
+}
+
+export async function getAniListEpisodeInfo(id: number): Promise<AniListEpisodeInfo> {
+  const data = await anilistQuery<{
+    Media: {
+      streamingEpisodes: StreamingEpisode[] | null
+      airingSchedule: { nodes: { episode: number; airingAt: number }[] } | null
+    }
+  }>(
+    `query ($id: Int) {
+      Media(id: $id, type: ANIME) {
+        streamingEpisodes { title url site thumbnail }
+        airingSchedule(notYetAired: false, perPage: 50) { nodes { episode airingAt } }
+      }
+    }`,
+    { id },
+  )
+  return {
+    official: data.Media.streamingEpisodes ?? [],
+    aired: data.Media.airingSchedule?.nodes ?? [],
+  }
+}
+
+export type SortKey = 'POPULARITY_DESC' | 'SCORE_DESC' | 'START_DATE_DESC' | 'TITLE_ROMAJI'
+
+export const SORTS: { value: SortKey; label: string }[] = [
+  { value: 'POPULARITY_DESC', label: 'Popularidade' },
+  { value: 'SCORE_DESC', label: 'Nota' },
+  { value: 'START_DATE_DESC', label: 'Mais recentes' },
+  { value: 'TITLE_ROMAJI', label: 'Título' },
+]
+
+export const FORMATS = [
+  { value: 'TV', label: 'TV' },
+  { value: 'MOVIE', label: 'Filme' },
+  { value: 'OVA', label: 'OVA' },
+  { value: 'ONA', label: 'ONA' },
+  { value: 'SPECIAL', label: 'Especial' },
+  { value: 'TV_SHORT', label: 'TV curta' },
+]
+
+export const STATUSES = [
+  { value: 'RELEASING', label: 'Em exibição' },
+  { value: 'FINISHED', label: 'Finalizado' },
+  { value: 'NOT_YET_RELEASED', label: 'Ainda não lançado' },
+]
+
+export interface BrowseFilters {
   search?: string
   genre?: string
   year?: number
-}): Promise<Media[]> {
-  const variables: Record<string, unknown> = {}
-  if (opts.search?.trim()) variables.search = opts.search.trim()
-  if (opts.genre) variables.genre = opts.genre
-  if (opts.year) variables.year = opts.year
-  variables.sort = variables.search ? 'SEARCH_MATCH' : 'POPULARITY_DESC'
-  const data = await anilistQuery<{ Page: { media: Media[] } }>(
-    `query ($search: String, $genre: String, $year: Int, $sort: [MediaSort]) {
-      Page(perPage: 30) {
-        media(search: $search, genre: $genre, seasonYear: $year, type: ANIME, sort: $sort, isAdult: false) { ${MEDIA_FIELDS} }
+  format?: string
+  status?: string
+  sort?: SortKey
+}
+
+export interface BrowsePage {
+  media: Media[]
+  hasNextPage: boolean
+  total: number
+}
+
+export async function browseAnime(filters: BrowseFilters, page: number): Promise<BrowsePage> {
+  const variables: Record<string, unknown> = { page }
+  const search = filters.search?.trim()
+  if (search) variables.search = search
+  if (filters.genre) variables.genre = filters.genre
+  if (filters.year) variables.year = filters.year
+  if (filters.format) variables.format = filters.format
+  if (filters.status) variables.status = filters.status
+  variables.sort = filters.sort ?? (search ? 'SEARCH_MATCH' : 'POPULARITY_DESC')
+  const data = await anilistQuery<{
+    Page: { pageInfo: { hasNextPage: boolean; total: number }; media: Media[] }
+  }>(
+    `query ($page: Int, $search: String, $genre: String, $year: Int, $format: MediaFormat, $status: MediaStatus, $sort: [MediaSort]) {
+      Page(page: $page, perPage: 30) {
+        pageInfo { hasNextPage total }
+        media(search: $search, genre: $genre, seasonYear: $year, format: $format, status: $status, type: ANIME, sort: $sort, isAdult: false) { ${MEDIA_FIELDS} }
       }
     }`,
     variables,
   )
-  return data.Page.media
+  return {
+    media: data.Page.media,
+    hasNextPage: data.Page.pageInfo.hasNextPage,
+    total: data.Page.pageInfo.total,
+  }
 }
 
 export async function getAiringSchedule(

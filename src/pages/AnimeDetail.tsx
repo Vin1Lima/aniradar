@@ -2,7 +2,9 @@ import { useParams } from 'react-router-dom'
 import { getAnime } from '../api/anilist'
 import type { Media } from '../api/types'
 import Countdown from '../components/Countdown'
+import EpisodeList from '../components/EpisodeList'
 import ErrorBox from '../components/ErrorBox'
+import MalScore from '../components/MalScore'
 import StatusControls from '../components/StatusControls'
 import VideoPlayer from '../components/VideoPlayer'
 import { seasonLabel } from '../lib/season'
@@ -66,6 +68,8 @@ function Detail({ media }: { media: Media }) {
               <span>{STATUS_PT[media.status] ?? media.status}</span>
             </div>
 
+            {media.idMal != null && <MalScore idMal={media.idMal} />}
+
             {media.nextAiringEpisode && (
               <div className="next-ep">
                 Próximo: Ep {media.nextAiringEpisode.episode} em{' '}
@@ -114,6 +118,9 @@ function Detail({ media }: { media: Media }) {
 
             <h2 className="section-title">Sinopse</h2>
             <p className="synopsis">{cleanDescription(media.description)}</p>
+
+            <h2 className="section-title">Episódios</h2>
+            <EpisodeList media={media} />
           </div>
         </div>
       </div>

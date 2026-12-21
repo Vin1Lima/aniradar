@@ -4,7 +4,8 @@ const LINKS = [
   { to: '/', label: 'Início', icon: '⌂' },
   { to: '/lista', label: 'Minha lista', icon: '☰' },
   { to: '/calendario', label: 'Calendário', icon: '◷' },
-  { to: '/buscar', label: 'Buscar', icon: '⌕' },
+  { to: '/catalogo', label: 'Catálogo', icon: '⌕' },
+  { to: '/torrents', label: 'Torrents', icon: '⇩' },
 ]
 
 export default function Nav() {

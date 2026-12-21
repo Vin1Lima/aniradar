@@ -11,7 +11,11 @@ export interface ExternalLink {
 
 export interface Media {
   id: number
+  /** número do anime no MyAnimeList */
+  idMal: number | null
   title: { romaji: string | null; english: string | null; native: string | null }
+  /** outros nomes do anime (servem para achar o episódio no feed de torrents) */
+  synonyms: string[]
   coverImage: { extraLarge: string; large: string; color: string | null }
   bannerImage: string | null
   description: string | null
