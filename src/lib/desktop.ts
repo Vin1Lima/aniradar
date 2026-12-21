@@ -76,6 +76,8 @@ export interface DesktopBridge {
   updates?: {
     state(): Promise<UpdateState>
     check(): Promise<UpdateState>
+    /** baixa a versão nova; quando termina, instala e reabre o app */
+    download(): Promise<boolean>
     /** fecha o app, instala a versão baixada e abre de novo */
     install(): Promise<boolean>
     onState(cb: (s: UpdateState) => void): () => void

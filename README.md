@@ -105,9 +105,11 @@ Configuração (uma vez):
 
 ### Atualizações
 
-O app instalado procura versões novas nas releases do GitHub (8 s depois de abrir e a cada 4 horas),
-baixa em segundo plano e mostra **Reiniciar e atualizar**; se a pessoa só fechar o app, a versão nova
-instala sozinha. Em **Minha conta** aparecem a versão instalada e o botão **Procurar atualização**.
+O app instalado procura versões novas nas releases do GitHub sempre que abre (e a cada 4 horas). Se
+houver uma, aparece no canto da tela, em qualquer página, o aviso **ViStream X disponível** com
+**Atualizar agora** e **Agora não**. Aceitando, o app baixa a versão nova, mostra o andamento e
+reinicia sozinho nela; **Agora não** pergunta de novo na próxima abertura. Em **Minha conta** aparecem
+a versão instalada e o botão **Procurar atualização**.
 
 Para publicar uma versão:
 

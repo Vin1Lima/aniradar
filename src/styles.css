@@ -2499,38 +2499,49 @@ html.player-page #root {
   margin-left: 12px;
 }
 
-/* Aviso de atualização do app */
-.update-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 20px;
-  margin: 0 0 18px;
-  padding: 14px 18px;
-  border: 1px solid var(--accent);
-  border-radius: 10px;
-  background: var(--surface);
-}
-
-.update-banner p {
-  margin: 0;
+/* Aviso de atualização do app: cartão no canto, em qualquer tela */
+.update-prompt {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  width: min(360px, calc(100vw - 40px));
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
-.update-banner span {
+.update-prompt p {
+  margin: 0;
+}
+
+.update-prompt-title {
+  font-weight: 700;
+}
+
+.update-prompt-text {
   color: var(--muted);
   font-size: 0.9rem;
+  line-height: 1.45;
 }
 
-.update-banner-quiet {
+.update-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.update-progress span {
   display: block;
-  padding: 8px 14px;
-  border-color: var(--line);
-  color: var(--muted);
-  font-size: 0.9rem;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s ease;
 }
 
 .update-actions {

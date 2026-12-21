@@ -2,7 +2,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-d
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AccountProvider, useAccount } from './lib/account/AccountProvider'
 import LegacyPrompt from './components/LegacyPrompt'
-import UpdateBanner from './components/UpdateBanner'
+import UpdatePrompt from './components/UpdateBanner'
 import Login, { NewPassword, TermsPrompt } from './pages/Login'
 import Account from './pages/Account'
 import LegalPage from './pages/Legal'
@@ -57,7 +57,6 @@ function Shell() {
     <div className="shell">
       <Nav />
       <main>
-        <UpdateBanner />
         <LegacyPrompt />
         <Pages />
       </main>
@@ -111,7 +110,15 @@ export default function App({ client }: { client?: SupabaseClient | null }) {
         <Routes>
           {/* janela do player do app de desktop: só os controles, sem o menu e sem pedir login */}
           <Route path="/player" element={<Player />} />
-          <Route path="*" element={<Gate />} />
+          <Route
+            path="*"
+            element={
+              <>
+                <Gate />
+                <UpdatePrompt />
+              </>
+            }
+          />
         </Routes>
       </HashRouter>
     </AccountProvider>

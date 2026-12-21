@@ -1,7 +1,7 @@
 // Estado da atualização automática do app de desktop (compartilhado entre o processo principal e a tela).
 
 export interface UpdateState {
-  status: 'disabled' | 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'error'
+  status: 'disabled' | 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error'
   /** versão instalada */
   current: string
   /** versão nova encontrada */

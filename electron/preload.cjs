@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('aniradar', {
   updates: {
     state: () => ipcRenderer.invoke('update:state'),
     check: () => ipcRenderer.invoke('update:check'),
+    download: () => ipcRenderer.invoke('update:download'),
     install: () => ipcRenderer.invoke('update:install'),
     onState: (cb) => listen('update:state', cb),
   },
