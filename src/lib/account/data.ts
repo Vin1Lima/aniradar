@@ -3,11 +3,12 @@
 import { ADDONS_KEY, isErai, type Addon } from '../addons'
 import { DEFAULT_FEED_KEY, FEEDS_KEY, type SavedFeed } from '../feeds'
 import { STORAGE_KEY as LIST_KEY } from '../list'
+import { PREFS_KEY } from '../prefs'
 import { RESUME_KEY } from '../resume'
 import { applyingRemote } from './writes'
 
-export type SyncKind = 'list' | 'resume' | 'addons' | 'feeds' | 'feed_default'
-export const SYNC_KINDS: SyncKind[] = ['list', 'resume', 'addons', 'feeds', 'feed_default']
+export type SyncKind = 'list' | 'resume' | 'addons' | 'feeds' | 'feed_default' | 'prefs'
+export const SYNC_KINDS: SyncKind[] = ['list', 'resume', 'addons', 'feeds', 'feed_default', 'prefs']
 
 export const SYNC_KEYS: Record<SyncKind, string> = {
   list: LIST_KEY,
@@ -15,6 +16,7 @@ export const SYNC_KEYS: Record<SyncKind, string> = {
   addons: ADDONS_KEY,
   feeds: FEEDS_KEY,
   feed_default: DEFAULT_FEED_KEY,
+  prefs: PREFS_KEY,
 }
 
 export function kindOfKey(key: string | null): SyncKind | null {
@@ -102,6 +104,7 @@ export function mergeKind(kind: SyncKind, local: unknown, account: unknown): unk
     case 'feeds':
       return unionBy<SavedFeed>(local, account, (f) => f.url)
     case 'feed_default':
+    case 'prefs':
       return isEmpty(account) ? (local ?? null) : account
   }
 }

@@ -4,6 +4,7 @@ import { saveList, type ListEntry } from '../list'
 import { saveResume } from '../resume'
 import { SYNC_KEYS, type Defaults, type SyncKind } from './data'
 import type { Remote, RemoteRow } from './remote'
+import { savePrefs } from '../prefs'
 import { createSync, LEGACY_KEY, OWNER_KEY, STATE_KEY } from './sync'
 
 /** Supabase de mentira: guarda as linhas e aceita só edições mais novas, como put_user_data. */
@@ -267,4 +268,22 @@ it('sair mesmo assim, sem internet, limpa o computador', async () => {
   setOffline(true)
   expect(await sync.signOut(true)).toBe(true)
   expect(localStorage.getItem(SYNC_KEYS.list)).toBeNull()
+})
+
+it('banco ainda sem o tipo "prefs": a preferência fica pendente e a lista continua indo para a conta', async () => {
+  const { remote, db } = fakeRemote()
+  const put = remote.put.getMockImplementation()!
+  remote.put.mockImplementation(async (kind, data, editedAt) => {
+    if (kind === 'prefs') throw new Error('violates check constraint "user_data_kind_check"')
+    return put(kind, data, editedAt)
+  })
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  savePrefs(localStorage, { ptDub: true })
+  await sync.flush()
+  saveList(localStorage, { '1': entry(1, 1) })
+  await sync.flush()
+  expect(Object.keys(db.get('list')?.data as object)).toEqual(['1'])
+  expect(sync.status().pending).toBe(1)
+  sync.stop()
 })

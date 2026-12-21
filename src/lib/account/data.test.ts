@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from 'vitest'
 import type { Addon } from '../addons'
 import { ERAI_ADDON } from '../addons'
-import { cleanDefaults, clearKinds, hasLocalData, mergeKind, readKind, SYNC_KEYS, writeKind } from './data'
+import { cleanDefaults, clearKinds, hasLocalData, kindOfKey, mergeKind, readKind, SYNC_KEYS, writeKind } from './data'
 import { noteWrite, onWrite } from './writes'
 
 const addon = (manifestUrl: string, extra: Partial<Addon> = {}): Addon => ({
@@ -104,4 +104,13 @@ it('padrão do dono: sem usuário e senha no endereço e sem repetidos', () => {
     null,
   )
   expect(addons.map((a) => a.manifestUrl)).toEqual(['https://torrentio.strem.fun/manifest.json'])
+})
+
+it('preferências: sincronizam pela chave própria e a conta vale quando tem valor', () => {
+  expect(SYNC_KEYS.prefs).toBe('aniradar:prefs:v1')
+  expect(kindOfKey('aniradar:prefs:v1')).toBe('prefs')
+  expect(mergeKind('prefs', { ptDub: true }, null)).toEqual({ ptDub: true })
+  expect(mergeKind('prefs', { ptDub: true }, {})).toEqual({ ptDub: true })
+  expect(mergeKind('prefs', { ptDub: true }, { ptDub: false })).toEqual({ ptDub: false })
+  expect(mergeKind('prefs', undefined, { ptDub: true })).toEqual({ ptDub: true })
 })
