@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.vin1lima.vistream.R
+import com.vin1lima.vistream.player.MobileData
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -81,7 +82,9 @@ object HelperRuntime {
                 if (active) HelperService.start(app) else HelperService.stop(app)
             }
             val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: ""
-            HelperServer(torrents, ::download, version).also {
+            // fora do Wi-Fi, o torrent só entra depois de a pessoa dizer "Assistir" (até 10 min esperando)
+            val gate = MobileData.gate(app)
+            HelperServer(torrents, ::download, version, allowDownload = { gate.await(10 * 60_000L) }).also {
                 it.start()
                 engine = torrents
                 server = it

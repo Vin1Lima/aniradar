@@ -2,7 +2,6 @@ package com.vin1lima.vistream.player
 
 import android.app.AlertDialog
 import android.content.Context
-import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -58,7 +57,6 @@ class PlayerActivity : AppCompatActivity() {
     private var countdown: Int? = null
     private var byApp = false
     private var resumeOnStart = false
-    private var allowed = false
     private var asking: AlertDialog? = null
 
     private val everySecond = object : Runnable {
@@ -188,7 +186,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     fun play(opts: PlayOptions) {
-        if (!allowed) {
+        if (!MobileData.gate(this).allowedNow()) {
             askMobileData()
             return
         }
@@ -238,15 +236,13 @@ class PlayerActivity : AppCompatActivity() {
 
     // ---- dados móveis ----
 
-    /** Fora do Wi-Fi, pergunta antes de tocar (a escolha "Assistir" pode ficar lembrada). */
-    private fun askMobileData() {
-        if (allowed || asking != null) return
-        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val metered = getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false
-        if (!metered || prefs.getBoolean(KEY_MOBILE_DATA, false)) {
-            allowed = true
-            return
-        }
+    /**
+     * Fora do Wi-Fi, pergunta antes de baixar ou tocar. A resposta vale também para o ajudante, que
+     * segura o torrent até ela (MobileData): nada baixa antes de "Assistir".
+     */
+    fun askMobileData() {
+        val gate = MobileData.gate(this)
+        if (gate.allowedNow() || asking != null) return
         val remember = CheckBox(this).apply {
             text = "Lembrar a escolha"
             setPadding(48, 24, 48, 0)
@@ -258,12 +254,12 @@ class PlayerActivity : AppCompatActivity() {
             .setCancelable(false)
             .setPositiveButton("Assistir") { _, _ ->
                 asking = null
-                allowed = true
-                if (remember.isChecked) prefs.edit().putBoolean(KEY_MOBILE_DATA, true).apply()
+                gate.answer(allow = true, remember = remember.isChecked)
                 (PlayerBus.pending ?: PlayerBus.current)?.let { play(it) }
             }
             .setNegativeButton("Cancelar") { _, _ ->
                 asking = null
+                gate.answer(allow = false, remember = false)
                 finish()
             }
             .show()
@@ -373,7 +369,12 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        asking?.dismiss()
+        // a tela fechou com a pergunta aberta (a página parou o vídeo): o torrent que esperava não entra
+        asking?.let {
+            it.dismiss()
+            asking = null
+            MobileData.gate(this).answer(allow = false, remember = false)
+        }
         if (isFinishing) sendProgress()
         PlayerBus.detach(this, isFinishing)
         player.release()
@@ -385,7 +386,5 @@ class PlayerActivity : AppCompatActivity() {
         private const val PROGRESS_MS = 15_000L
         private const val UP_NEXT_SECS = 40
         private const val AUTO_NEXT_SECS = 10
-        private const val PREFS = "vistream"
-        private const val KEY_MOBILE_DATA = "mobile_data_ok"
     }
 }

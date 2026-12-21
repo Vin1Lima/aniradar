@@ -123,6 +123,17 @@ class HelperServerTest {
         assertEquals(TorrentInput.Magnet("magnet:?xt=urn:btih:$HASH"), engine.added.single())
     }
 
+    // fora do Wi-Fi e com "Cancelar": o torrent nem entra no motor (nada baixa)
+    @Test fun semPermissaoDeDadosNaoAdiciona() {
+        server.stop()
+        server = HelperServer(engine, fetch = { _, _ -> ByteArray(0) }, version = "0.5.0", allowDownload = { false })
+        server.start()
+        val c = request("/torrents", "POST", body = """{"magnet":"magnet:?xt=urn:btih:$HASH"}""")
+        assertEquals(409, c.responseCode)
+        assertEquals("Você escolheu não usar os dados móveis.", JSONObject(c.text()).getString("error"))
+        assertTrue(engine.added.isEmpty())
+    }
+
     @Test fun magnetInvalidoEhRecusado() {
         val c = request("/torrents", "POST", body = """{"magnet":"http://x"}""")
         assertEquals(400, c.responseCode)

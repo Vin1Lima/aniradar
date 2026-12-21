@@ -27,6 +27,8 @@ class HelperServer(
     private val fetch: (url: String, maxBytes: Int) -> ByteArray,
     private val version: String,
     port: Int = 0,
+    /** fora do Wi-Fi, espera a pessoa dizer se pode usar os dados móveis (false = não) */
+    private val allowDownload: () -> Boolean = { true },
 ) : NanoHTTPD("127.0.0.1", port) {
 
     override fun serve(session: IHTTPSession): Response {
@@ -76,6 +78,7 @@ class HelperServer(
                 .apply { addHeader("Cache-Control", "no-store") }
         }
         if (method == Method.POST && path == "/torrents") {
+            if (!allowDownload()) throw HelperException(409, "Você escolheu não usar os dados móveis.")
             val hash = engine.add(readTorrent(session))
             return json(Response.Status.OK, JSONObject().put("infoHash", hash))
         }

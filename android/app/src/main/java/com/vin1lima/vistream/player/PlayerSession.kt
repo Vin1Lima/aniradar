@@ -81,6 +81,19 @@ object PlayerBus {
         }.also { main.postDelayed(it, CLOSE_DELAY_MS) }
     }
 
+    /**
+     * O ajudante quer baixar fora do Wi-Fi: a pergunta aparece no player. Se ele não está aberto (torrent
+     * adicionado na página Torrents), abre para perguntar; se está abrindo, ele pergunta ao aparecer.
+     */
+    fun askMobileData(context: Context) = main.post {
+        val a = activity
+        if (a != null) a.askMobileData()
+        else if (session == null) {
+            session = PlayerSession("Novo torrent")
+            open(context)
+        }
+    }
+
     fun show(context: Context) = main.post {
         if (activity != null) open(context)
     }
