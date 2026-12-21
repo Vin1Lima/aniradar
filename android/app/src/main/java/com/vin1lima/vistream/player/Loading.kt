@@ -1,0 +1,33 @@
+package com.vin1lima.vistream.player
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+
+/**
+ * Como o player busca o vídeo. Do ajudante do celular (torrent) um trecho pode levar minutos para
+ * chegar — a peça ainda está baixando, e o ajudante espera por ela até 10 min —, então o player
+ * espera também, como o mpv no PC, em vez de desistir com "a conexão caiu" depois de 8 s.
+ */
+@OptIn(UnstableApi::class)
+object Loading {
+    private const val HELPER_READ_TIMEOUT_MS = 10 * 60_000
+    private const val HELPER_CONNECT_TIMEOUT_MS = 15_000
+    private const val HELPER_RETRIES = 20
+
+    fun isHelperUrl(url: String): Boolean = url.startsWith("http://127.0.0.1:")
+
+    fun mediaSourceFactory(context: Context, url: String): MediaSource.Factory {
+        if (!isHelperUrl(url)) return DefaultMediaSourceFactory(context)
+        val http = DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(HELPER_CONNECT_TIMEOUT_MS)
+            .setReadTimeoutMs(HELPER_READ_TIMEOUT_MS)
+        return DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http))
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(HELPER_RETRIES))
+    }
+}

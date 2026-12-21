@@ -1,0 +1,240 @@
+package com.vin1lima.vistream.helper
+
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+private const val HASH = "0123456789abcdef0123456789abcdef01234567"
+
+/** Motor de torrent de mentira: um arquivo de vídeo de 1000 bytes, com metadados só se [ready]. */
+class FakeEngine(var ready: Boolean = true, var slowMs: Long = 0) : Engine {
+    val data = ByteArray(1000) { (it % 251).toByte() }
+    /** Arquivo 1: legenda no formato antigo do Windows, como a do Sintel. */
+    val sub = "1\n00:00:01,000 --> 00:00:02,000\nVocê tem sorte\n".toByteArray(charset("windows-1252"))
+    val added = mutableListOf<TorrentInput>()
+    val removed = mutableListOf<String>()
+
+    override fun add(input: TorrentInput): String {
+        added += input
+        return HASH
+    }
+
+    override fun info(hash: String): TorrentStatusInfo? =
+        if (hash != HASH) null
+        else TorrentStatusInfo(
+            infoHash = HASH,
+            name = "Sintel",
+            ready = ready,
+            progress = 0.5,
+            numPeers = 3,
+            downloadSpeed = 2048,
+            uploadSpeed = 0,
+            files = if (ready) listOf(FileInfo(0, "Sintel.mkv", 1000, 0.5, true)) else emptyList(),
+        )
+
+    override fun open(hash: String, index: Int): OpenFile? =
+        if (hash == HASH && index == 1 && ready) object : OpenFile {
+            override val name = "Sintel.pt.srt"
+            override val length = sub.size.toLong()
+            override fun stream(start: Long, end: Long): InputStream =
+                ByteArrayInputStream(sub, start.toInt(), (end - start + 1).toInt())
+        }
+        else if (hash != HASH || index != 0 || !ready) null
+        else object : OpenFile {
+            override val name = "Sintel.mkv"
+            override val length = 1000L
+            override fun stream(start: Long, end: Long): InputStream {
+                // trecho ainda não baixado: o motor demora para entregar, mas entrega
+                if (slowMs > 0) Thread.sleep(slowMs)
+                return ByteArrayInputStream(data, start.toInt(), (end - start + 1).toInt())
+            }
+        }
+
+    override fun remove(hash: String) {
+        removed += hash
+    }
+
+    var paused = false
+    override fun pause() {
+        paused = true
+    }
+    override fun resume() {
+        paused = false
+    }
+
+    override fun destroy() {}
+}
+
+class HelperServerTest {
+    companion object {
+        init {
+            // sem isto o Java não manda o cabeçalho Origin (e o teste não veria a regra de origem)
+            System.setProperty("sun.net.http.allowRestrictedHeaders", "true")
+        }
+    }
+
+    private lateinit var engine: FakeEngine
+    private lateinit var server: HelperServer
+    private val base get() = "http://127.0.0.1:${server.listeningPort}"
+
+    @Before fun liga() {
+        engine = FakeEngine()
+        server = HelperServer(engine, fetch = { url, _ -> "<rss>$url</rss>".toByteArray() }, version = "0.5.0")
+        server.start()
+    }
+
+    @After fun desliga() = server.stop()
+
+    private fun request(
+        path: String,
+        method: String = "GET",
+        origin: String? = "https://localhost",
+        headers: Map<String, String> = emptyMap(),
+        body: String? = null,
+    ): HttpURLConnection {
+        val c = URL(base + path).openConnection() as HttpURLConnection
+        c.requestMethod = method
+        origin?.let { c.setRequestProperty("Origin", it) }
+        headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+        if (body != null) {
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body.toByteArray()) }
+        }
+        return c
+    }
+
+    private fun HttpURLConnection.text(): String =
+        (if (responseCode >= 400) errorStream else inputStream).bufferedReader().use { it.readText() }
+
+    @Test fun status() {
+        val c = request("/status")
+        assertEquals(200, c.responseCode)
+        val json = JSONObject(c.text())
+        assertTrue(json.getBoolean("ok"))
+        assertEquals("aniradar-helper", json.getString("name"))
+        assertEquals("https://localhost", c.getHeaderField("Access-Control-Allow-Origin"))
+    }
+
+    @Test fun adicionaMagnet() {
+        val c = request("/torrents", "POST", body = """{"magnet":"magnet:?xt=urn:btih:$HASH"}""")
+        assertEquals(200, c.responseCode)
+        assertEquals(HASH, JSONObject(c.text()).getString("infoHash"))
+        assertEquals(TorrentInput.Magnet("magnet:?xt=urn:btih:$HASH"), engine.added.single())
+    }
+
+    // fora do Wi-Fi e com "Cancelar": o torrent nem entra no motor (nada baixa)
+    @Test fun semPermissaoDeDadosNaoAdiciona() {
+        server.stop()
+        server = HelperServer(engine, fetch = { _, _ -> ByteArray(0) }, version = "0.5.0", allowDownload = { false })
+        server.start()
+        val c = request("/torrents", "POST", body = """{"magnet":"magnet:?xt=urn:btih:$HASH"}""")
+        assertEquals(409, c.responseCode)
+        assertEquals("Você escolheu não usar os dados móveis.", JSONObject(c.text()).getString("error"))
+        assertTrue(engine.added.isEmpty())
+    }
+
+    @Test fun magnetInvalidoEhRecusado() {
+        val c = request("/torrents", "POST", body = """{"magnet":"http://x"}""")
+        assertEquals(400, c.responseCode)
+        assertEquals("Link magnet inválido.", JSONObject(c.text()).getString("error"))
+    }
+
+    // [RF 1] sem metadados ainda: responde na hora com ready=false
+    @Test fun infoSemMetadadosRespondeRapido() {
+        engine.ready = false
+        val t0 = System.nanoTime()
+        val c = request("/torrents/$HASH")
+        assertEquals(200, c.responseCode)
+        val json = JSONObject(c.text())
+        assertTrue((System.nanoTime() - t0) / 1_000_000 < 1000)
+        assertFalse(json.getBoolean("ready"))
+        assertEquals(0, json.getJSONArray("files").length())
+    }
+
+    @Test fun infoComArquivos() {
+        val json = JSONObject(request("/torrents/$HASH").text())
+        val f = json.getJSONArray("files").getJSONObject(0)
+        assertEquals("Sintel.mkv", f.getString("name"))
+        assertTrue(f.getBoolean("isVideo"))
+        assertEquals(3, json.getInt("numPeers"))
+    }
+
+    @Test fun torrentDesconhecido() = assertEquals(404, request("/torrents/" + "f".repeat(40)).responseCode)
+
+    @Test fun removeTorrent() {
+        assertEquals(200, request("/torrents/$HASH", "DELETE").responseCode)
+        assertEquals(listOf(HASH), engine.removed)
+    }
+
+    @Test fun trechoDoVideo() {
+        val c = request("/stream/$HASH/0", origin = null, headers = mapOf("Range" to "bytes=100-199"))
+        assertEquals(206, c.responseCode)
+        assertEquals("bytes 100-199/1000", c.getHeaderField("Content-Range"))
+        assertEquals("bytes", c.getHeaderField("Accept-Ranges"))
+        assertEquals("video/x-matroska", c.contentType)
+        val got = c.inputStream.use { it.readBytes() }
+        assertEquals(engine.data.copyOfRange(100, 200).toList(), got.toList())
+    }
+
+    // [RF 2] trecho que o torrent ainda não tem: espera e entrega, sem 416 nem fim antes da hora
+    @Test fun trechoAindaNaoBaixadoEspera() {
+        engine.slowMs = 700
+        val c = request("/stream/$HASH/0", origin = null, headers = mapOf("Range" to "bytes=900-"))
+        assertEquals(206, c.responseCode)
+        assertEquals(100, c.inputStream.use { it.readBytes() }.size)
+    }
+
+    @Test fun videoInteiroSemRange() {
+        val c = request("/stream/$HASH/0", origin = null)
+        assertEquals(200, c.responseCode)
+        assertEquals(1000, c.inputStream.use { it.readBytes() }.size)
+    }
+
+    @Test fun trechoForaDoArquivo() =
+        assertEquals(416, request("/stream/$HASH/0", origin = null, headers = mapOf("Range" to "bytes=5000-")).responseCode)
+
+    @Test fun feed() {
+        val c = request("/feed?url=" + java.net.URLEncoder.encode("https://nyaa.si/?page=rss", "UTF-8"))
+        assertEquals(200, c.responseCode)
+        assertEquals("<rss>https://nyaa.si/?page=rss</rss>", c.text())
+    }
+
+    @Test fun feedSoHttp() = assertEquals(400, request("/feed?url=file%3A%2F%2F%2Fetc").responseCode)
+
+    // o player do Android lê legenda como UTF-8: o ajudante converte (o mpv do PC detecta sozinho)
+    @Test fun legendaSaiEmUtf8() {
+        val c = request("/stream/$HASH/1", origin = null)
+        assertEquals(200, c.responseCode)
+        assertTrue(c.contentType, c.contentType.contains("charset=utf-8"))
+        assertTrue(c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }.contains("Você tem sorte"))
+    }
+
+    // a conversão muda o tamanho: com Range a legenda vem inteira, não um pedaço com bytes errados
+    @Test fun legendaComRangeVemInteira() {
+        val c = request("/stream/$HASH/1", origin = null, headers = mapOf("Range" to "bytes=0-9"))
+        assertEquals(200, c.responseCode)
+        assertTrue(c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }.contains("Você tem sorte"))
+    }
+
+    @Test fun origemEstranhaEhRecusada() = assertEquals(403, request("/status", origin = "https://site-malicioso.com").responseCode)
+
+    @Test fun semOrigemSoStatusEStream() {
+        assertEquals(200, request("/status", origin = null).responseCode)
+        assertEquals(403, request("/torrents/$HASH", origin = null).responseCode)
+    }
+
+    @Test fun preflightDoNavegador() {
+        val c = request("/torrents", "OPTIONS", headers = mapOf("Access-Control-Request-Method" to "POST"))
+        assertEquals(204, c.responseCode)
+        assertTrue(c.getHeaderField("Access-Control-Allow-Methods").contains("DELETE"))
+    }
+}

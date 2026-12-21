@@ -68,3 +68,17 @@ it('Minha conta mostra a versão e o botão de atualizar', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Atualizar para a 0.4.0' }))
   expect(updates.download).toHaveBeenCalled()
 })
+
+it('no celular, avisa que o Android pede para confirmar e deixa abrir o instalador de novo', async () => {
+  const { updates, push } = bridge({ status: 'available', current: '0.5.0', version: '0.6.0' })
+  window.aniradar!.platform = 'android'
+  render(<UpdatePrompt />)
+  expect(await screen.findByText(/o Android pede para confirmar a instalação/)).toBeInTheDocument()
+  push({ status: 'downloading', current: '0.5.0', version: '0.6.0', percent: 30 })
+  expect(screen.getByText(/30%\. Quando terminar, o Android pede para confirmar a instalação/)).toBeInTheDocument()
+  push({ status: 'ready', current: '0.5.0', version: '0.6.0', percent: 100 })
+  expect(screen.getByText('ViStream 0.6.0 pronto para instalar')).toBeInTheDocument()
+  expect(screen.queryByText(/reinicia sozinho|abre de novo/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Instalar' }))
+  expect(updates.install).toHaveBeenCalled()
+})

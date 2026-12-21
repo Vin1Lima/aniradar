@@ -11,3 +11,9 @@ erai-addon/.cache
 .env
 .env.local
 .env.*.local
+
+# chave de assinatura do Android: nunca no git (fica em C:\Users\vinic\Android)
+*.jks
+*.keystore
+*.jks.base64.txt
+android/keystore.properties
