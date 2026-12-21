@@ -138,6 +138,12 @@ outro nome (add-ons de anime às vezes devolvem qualquer coisa para um filme) s�
 escolhida não começar a tocar (download parado por 45 s antes de começar, ou 2,5 min sem começar),
 o app passa sozinho para a próxima. **Versões** mostra a lista com a nota e o motivo de cada uma.
 
+**Preferir dublado em português** (página **Conta**, salva na conta): o app põe na frente a versão
+dublada, ou com dois áudios em que um é português, desde que tenha seeds e não seja enorme; o player
+do PC e o do Android começam no áudio em português e não ligam a legenda em português junto. Sem
+versão dublada, **Versões** avisa e o app toca a melhor legendada (anime dublado em português é raro
+nos torrents; a Erai-raws só tem legendado).
+
 ## App para Android
 
 As mesmas telas, empacotadas com o [Capacitor](https://capacitorjs.com/) (pasta `android/`), com a
