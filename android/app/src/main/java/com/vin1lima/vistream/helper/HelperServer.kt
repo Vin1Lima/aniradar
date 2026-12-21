@@ -14,6 +14,8 @@ private const val TORRENT_MAX = 2 * 1024 * 1024
 const val APP_ORIGIN = "https://localhost"
 
 private val TORRENT_PATH = Regex("^/torrents/([0-9a-f]{40})$")
+/** Legendas maiores que isso não são legendas de verdade: vão como arquivo comum. */
+private const val MAX_SUBTITLE = 4L * 1024 * 1024
 private val STREAM_PATH = Regex("^/stream/([0-9a-f]{40})/(\\d+)$")
 
 /**
@@ -96,6 +98,7 @@ class HelperServer(
 
     private fun stream(session: IHTTPSession, hash: String, index: Int): Response {
         val file = engine.open(hash, index) ?: throw HelperException(404, "Arquivo não encontrado.")
+        if (isSubtitleFile(file.name) && file.length <= MAX_SUBTITLE) return subtitle(file)
         val type = videoType(file.name)
         val res = when (val range = parseRange(session.headers["range"], file.length)) {
             RangeResult.Unsatisfiable ->
@@ -112,6 +115,17 @@ class HelperServer(
                 ).apply { addHeader("Content-Range", "bytes ${range.start}-${range.end}/${file.length}") }
         }
         res.addHeader("Accept-Ranges", "bytes")
+        res.addHeader("Cache-Control", "no-store")
+        return res
+    }
+
+    /**
+     * Legenda vai inteira e em UTF-8 (o player do Android não detecta o formato do texto, o mpv do PC
+     * sim). A conversão muda o tamanho, então Range não vale aqui: sempre o arquivo todo.
+     */
+    private fun subtitle(file: OpenFile): Response {
+        val bytes = subtitleUtf8(file.stream(0, file.length - 1).use { it.readBytes() })
+        val res = newFixedLengthResponse(Response.Status.OK, "text/plain; charset=utf-8", bytes.inputStream(), bytes.size.toLong())
         res.addHeader("Cache-Control", "no-store")
         return res
     }

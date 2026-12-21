@@ -2,6 +2,7 @@ package com.vin1lima.vistream.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -22,7 +23,20 @@ private const val LATEST = "https://api.github.com/repos/Vin1Lima/aniradar/relea
  */
 class Updater(private val context: Context, private val emit: (JSObject) -> Unit) {
     private val current = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.0.0"
-    private val work = Executors.newSingleThreadExecutor()
+
+    /**
+     * Só no app de teste (debug): files/updates-url.txt troca o endereço da release, para testar a
+     * atualização com uma release de mentira. O app de release sempre usa o GitHub.
+     */
+    private val latestUrl: String = run {
+        val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val override = File(context.filesDir, "updates-url.txt").takeIf { debuggable && it.isFile }
+        override?.readText()?.trim()?.takeIf { it.startsWith("http") } ?: LATEST
+    }
+    private val work = Executors.newSingleThreadExecutor().apply {
+        // um .apk que ficou de antes já foi instalado (o app abriu de novo) ou foi deixado de lado
+        execute { File(context.cacheDir, "updates").deleteRecursively() }
+    }
 
     private var status = "idle"
     private var version: String? = null
@@ -56,7 +70,7 @@ class Updater(private val context: Context, private val emit: (JSObject) -> Unit
         set { status = "checking"; error = null }
         work.execute {
             try {
-                val release = JSONObject(get(URL(LATEST)))
+                val release = JSONObject(get(URL(latestUrl)))
                 val latest = release.getString("tag_name").removePrefix("v")
                 val list = release.getJSONArray("assets")
                 val assets = (0 until list.length()).map {

@@ -17,6 +17,8 @@ private const val HASH = "0123456789abcdef0123456789abcdef01234567"
 /** Motor de torrent de mentira: um arquivo de vídeo de 1000 bytes, com metadados só se [ready]. */
 class FakeEngine(var ready: Boolean = true, var slowMs: Long = 0) : Engine {
     val data = ByteArray(1000) { (it % 251).toByte() }
+    /** Arquivo 1: legenda no formato antigo do Windows, como a do Sintel. */
+    val sub = "1\n00:00:01,000 --> 00:00:02,000\nVocê tem sorte\n".toByteArray(charset("windows-1252"))
     val added = mutableListOf<TorrentInput>()
     val removed = mutableListOf<String>()
 
@@ -39,7 +41,13 @@ class FakeEngine(var ready: Boolean = true, var slowMs: Long = 0) : Engine {
         )
 
     override fun open(hash: String, index: Int): OpenFile? =
-        if (hash != HASH || index != 0 || !ready) null
+        if (hash == HASH && index == 1 && ready) object : OpenFile {
+            override val name = "Sintel.pt.srt"
+            override val length = sub.size.toLong()
+            override fun stream(start: Long, end: Long): InputStream =
+                ByteArrayInputStream(sub, start.toInt(), (end - start + 1).toInt())
+        }
+        else if (hash != HASH || index != 0 || !ready) null
         else object : OpenFile {
             override val name = "Sintel.mkv"
             override val length = 1000L
@@ -182,6 +190,21 @@ class HelperServerTest {
     }
 
     @Test fun feedSoHttp() = assertEquals(400, request("/feed?url=file%3A%2F%2F%2Fetc").responseCode)
+
+    // o player do Android lê legenda como UTF-8: o ajudante converte (o mpv do PC detecta sozinho)
+    @Test fun legendaSaiEmUtf8() {
+        val c = request("/stream/$HASH/1", origin = null)
+        assertEquals(200, c.responseCode)
+        assertTrue(c.contentType, c.contentType.contains("charset=utf-8"))
+        assertTrue(c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }.contains("Você tem sorte"))
+    }
+
+    // a conversão muda o tamanho: com Range a legenda vem inteira, não um pedaço com bytes errados
+    @Test fun legendaComRangeVemInteira() {
+        val c = request("/stream/$HASH/1", origin = null, headers = mapOf("Range" to "bytes=0-9"))
+        assertEquals(200, c.responseCode)
+        assertTrue(c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }.contains("Você tem sorte"))
+    }
 
     @Test fun origemEstranhaEhRecusada() = assertEquals(403, request("/status", origin = "https://site-malicioso.com").responseCode)
 
