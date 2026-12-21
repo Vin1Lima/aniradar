@@ -20,13 +20,13 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.vin1lima.vistream.R
+import com.vin1lima.vistream.helper.HelperRuntime
 
 /** O player do celular: tela cheia, controles do Media3 (faixas, velocidade, ±10 s) e os cartões do app. */
 @OptIn(UnstableApi::class)
@@ -117,6 +117,10 @@ class PlayerActivity : AppCompatActivity() {
             .setSeekForwardIncrementMs(10_000)
             .build()
         player.setWakeMode(C.WAKE_MODE_NETWORK)
+        // legenda em português liga sozinha quando o vídeo tem uma
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredTextLanguage("pt")
+            .build()
         player.addListener(listener)
         view.player = player
         view.setShowNextButton(false)
@@ -196,8 +200,14 @@ class PlayerActivity : AppCompatActivity() {
         status.visibility = View.VISIBLE
         statusTitle.text = "Carregando o vídeo…"
         val subs = opts.subFiles.map { url ->
+            // o nome do arquivo (no torrent, pelo ajudante) dá o formato e o idioma da legenda
+            val name = helperFile(url)?.let { (hash, index) -> HelperRuntime.fileName(hash, index) }
+                ?: Uri.parse(url).lastPathSegment.orEmpty()
+            val info = subtitleInfo(name)
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
-                .setMimeType(subtitleType(url))
+                .setMimeType(info.mimeType)
+                .setLanguage(info.language)
+                .setLabel(info.label)
                 .build()
         }
         player.setMediaItem(
@@ -377,12 +387,5 @@ class PlayerActivity : AppCompatActivity() {
         private const val AUTO_NEXT_SECS = 10
         private const val PREFS = "vistream"
         private const val KEY_MOBILE_DATA = "mobile_data_ok"
-
-        private fun subtitleType(url: String): String =
-            when (url.substringBefore('?').substringAfterLast('.').lowercase()) {
-                "vtt" -> MimeTypes.TEXT_VTT
-                "ass", "ssa" -> MimeTypes.TEXT_SSA
-                else -> MimeTypes.APPLICATION_SUBRIP
-            }
     }
 }

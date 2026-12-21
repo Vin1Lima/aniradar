@@ -13,6 +13,8 @@ const config: CapacitorConfig = {
     backgroundColor: '#0d1821',
   },
   plugins: {
+    // barras do sistema com ícones claros, sobre o fundo escuro do app
+    SystemBars: { style: 'DARK' },
     // os pedidos da página saem pelo fetch normal; feeds RSS passam pelo ajudante nativo
     CapacitorHttp: { enabled: false },
   },

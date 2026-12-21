@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- atrás das barras do sistema: a cor de fundo do app, não branco -->
+        <item name="android:windowBackground">@color/vs_bg</item>
     </style>
 
 

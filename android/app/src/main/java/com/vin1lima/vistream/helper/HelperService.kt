@@ -13,7 +13,6 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.vin1lima.vistream.MainActivity
 import com.vin1lima.vistream.R
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -35,9 +34,10 @@ class HelperService : Service() {
                 NotificationChannel(CHANNEL, "Downloads de vídeo", NotificationManager.IMPORTANCE_LOW),
             )
         }
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-        )
+        // abre o app como o ícone faz: traz a tarefa como está (com o player por cima, se aberto)
+        val launch = packageManager.getLaunchIntentForPackage(packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        val open = PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE)
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("ViStream baixando…")
@@ -89,6 +89,10 @@ object HelperRuntime {
         }
         return "http://127.0.0.1:${running.listeningPort}"
     }
+
+    /** Nome de um arquivo do torrent (para o player dar nome às legendas). */
+    fun fileName(hash: String, index: Int): String? =
+        runCatching { engine?.info(hash)?.files?.firstOrNull { it.index == index }?.name }.getOrNull()
 
     /** Fecha o servidor, remove o torrent e apaga a pasta (ao fechar o app). */
     @Synchronized
