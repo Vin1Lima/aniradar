@@ -268,9 +268,12 @@ export default function EpisodeList({ media, startAt }: Props) {
       const malP = idMal != null ? getMalEpisodes(idMal, 1, { force }).catch(() => null) : Promise.resolve(null)
       const kitsuP = idMal != null ? getKitsuEpisodes(idMal, 1).catch(() => null) : Promise.resolve(null)
 
-      info.current = await infoP
-      if (my !== run.current) return
-      setOfficial(parseStreamingEpisodes(info.current.official))
+      // links oficiais e datas entram quando chegarem, sem segurar a lista
+      const extras = infoP.then((data) => {
+        if (my !== run.current) return
+        info.current = data
+        setOfficial(parseStreamingEpisodes(data.official))
+      })
 
       const mal = await malP
       if (my !== run.current) return
@@ -281,6 +284,8 @@ export default function EpisodeList({ media, startAt }: Props) {
         if (my !== run.current) return
         if (ok(kitsu)) show(kitsu!, 1, 'kitsu')
         else {
+          await extras
+          if (my !== run.current) return
           const built = fromAniList(1)
           if (ok(built)) show(built, 1, 'anilist')
           else {

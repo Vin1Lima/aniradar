@@ -9,11 +9,16 @@ const CACHE_MS = 10 * 60 * 1000
 // depois de uma falha, os próximos pedidos desistem na hora por este tempo, em vez de cada um
 // esperar o tempo limite inteiro
 const BACKOFF_MS = 10 * 60 * 1000
+// pedidos demais: o limite do Jikan é por minuto
+const RATE_BACKOFF_MS = 60 * 1000
 
 export class JikanError extends Error {
-  constructor(message = 'O MyAnimeList não respondeu agora.') {
-    super(message)
+  /** por quanto tempo não vale a pena pedir de novo (0: o problema é só deste pedido) */
+  pause: number
+  constructor(pause = 0) {
+    super('O MyAnimeList não respondeu agora.')
     this.name = 'JikanError'
+    this.pause = pause
   }
 }
 
@@ -47,7 +52,7 @@ async function request(path: string, force: boolean): Promise<unknown> {
   try {
     return await send(path)
   } catch (err) {
-    downUntil = Date.now() + BACKOFF_MS
+    if (err instanceof JikanError && err.pause > 0) downUntil = Date.now() + err.pause
     throw err
   }
 }
@@ -60,9 +65,10 @@ async function send(path: string): Promise<unknown> {
   try {
     res = await fetch(`${BASE}${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
   } catch {
-    throw new JikanError()
+    throw new JikanError(BACKOFF_MS)
   }
-  if (!res.ok) throw new JikanError()
+  // 404 e parecidos dizem respeito a um anime só; 5xx é o MAL ou o Jikan fora do ar
+  if (!res.ok) throw new JikanError(res.status === 429 ? RATE_BACKOFF_MS : res.status >= 500 ? BACKOFF_MS : 0)
   try {
     return await res.json()
   } catch {

@@ -461,3 +461,13 @@ describe('continuar o anime', () => {
     expect(scroll).toHaveBeenCalled()
   })
 })
+
+it('os episódios aparecem sem esperar os extras do AniList, que entram depois', async () => {
+  let extras!: (v: AniListEpisodeInfo) => void
+  api.getAniListEpisodeInfo.mockReturnValue(new Promise((r) => (extras = r)))
+  api.getMalEpisodes.mockResolvedValue(page([ep(1)]))
+  render(<EpisodeList media={media()} />)
+  expect(await screen.findByText('Episódio 1')).toBeInTheDocument()
+  extras({ official: [{ title: 'Episode 1 - x', url: 'https://www.crunchyroll.com/1', site: 'Crunchyroll', thumbnail: null }], aired: [] })
+  expect(await screen.findByRole('link', { name: /Crunchyroll/ })).toBeInTheDocument()
+})

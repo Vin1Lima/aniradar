@@ -38,6 +38,27 @@ describe('erros', () => {
     expect(err).toBeInstanceOf(AniListError)
     expect(err.kind).toBe('network')
   })
+  it('sem resposta desiste depois de 15 s, em vez de esperar para sempre', async () => {
+    vi.useFakeTimers()
+    try {
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+        const c = new AbortController()
+        setTimeout(() => c.abort(), ms)
+        return c.signal
+      })
+      fetchMock.mockImplementation(
+        (_url, init: RequestInit) =>
+          new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('', 'TimeoutError')))),
+      )
+      const err = getAnime(30).catch((e) => e)
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(timeout).toHaveBeenCalled()
+      expect((await err).kind).toBe('network')
+      timeout.mockRestore()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
   it('errors no corpo vira server', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ data: null, errors: [{ message: 'x' }] }))
     await expect(getAnime(4)).rejects.toMatchObject({ kind: 'server' })

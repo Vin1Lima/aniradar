@@ -4,6 +4,7 @@ import { GENRE_PT, GENRES, getCatalog } from '../api/cinemeta'
 import type { CatalogSort, TitleSummary, TitleType } from '../api/cinemeta'
 import AnimeCard from '../components/AnimeCard'
 import ErrorBox from '../components/ErrorBox'
+import { useKeep, useKept } from '../lib/keepPages'
 
 const SERIES_GENRES = [...GENRES, 'Reality-TV', 'Talk-Show', 'Game-Show']
 
@@ -45,7 +46,10 @@ export default function Titles({ type }: { type: TitleType }) {
   const genre = params.get('genero') ?? ''
   const sortParam = params.get('ordem') ?? ''
   const sort = SORTS.some((s) => s.value === sortParam) ? (sortParam as CatalogSort) : 'top'
-  const [state, setState] = useState<State>(EMPTY)
+  const key = JSON.stringify([sort, genre, search])
+  const restored = useKept<State>(type, key)
+  const [state, setState] = useState<State>(restored ?? EMPTY)
+  useKeep(type, key, state.items.length > 0 ? { ...state, loading: false, error: undefined } : null)
   const requestId = useRef(0)
 
   const setParam = useCallback(
@@ -90,7 +94,13 @@ export default function Titles({ type }: { type: TitleType }) {
     [type, sort, genre, search],
   )
 
-  useEffect(() => load(0), [load])
+  // voltando de um título, a lista já está na tela
+  const ready = useRef(restored ? key : null)
+  useEffect(() => {
+    if (ready.current === key) return
+    ready.current = null
+    load(0)
+  }, [key, load])
 
   const genres = type === 'series' ? SERIES_GENRES : [...GENRES]
 

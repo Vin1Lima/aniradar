@@ -19,6 +19,7 @@ import { continueItems, hideWatched } from '../lib/watched'
 import { getVideoSources } from '../lib/video'
 
 const WEEK = 7 * 24 * 3600
+const AIRING_STEP_MS = 5 * 60 * 1000
 
 /** Uma fileira de filmes ou séries populares; se o catálogo não responder, some sem atrapalhar. */
 function TitleRow({ type, label, more }: { type: TitleType; label: string; more: string }) {
@@ -55,7 +56,8 @@ export default function Home() {
     .map((e) => e.id)
   const idsKey = trackedIds.sort((a, b) => a - b).join(',')
   const airingQ = useAsync(() => {
-    const now = Math.floor(Date.now() / 1000)
+    // de 5 em 5 minutos: voltar para cá logo em seguida usa a resposta que já veio
+    const now = Math.floor(Date.now() / AIRING_STEP_MS) * (AIRING_STEP_MS / 1000)
     return getAiringSchedule(trackedIds, now, now + WEEK)
   }, [idsKey])
 

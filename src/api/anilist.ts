@@ -4,6 +4,7 @@ import type { Airing, Media } from './types'
 
 const ENDPOINT = 'https://graphql.anilist.co'
 const CACHE_MS = 5 * 60 * 1000
+const TIMEOUT_MS = 15_000
 
 export type AniListErrorKind = 'rate-limit' | 'network' | 'server'
 
@@ -24,11 +25,13 @@ export function clearCache() {
 
 async function request<T>(query: string, variables: object): Promise<T> {
   let res: Response
+  const signal = AbortSignal.timeout(TIMEOUT_MS)
   try {
     res = await fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ query, variables }),
+      signal,
     })
   } catch {
     throw new AniListError('Sem conexão', 'network')
@@ -38,6 +41,7 @@ async function request<T>(query: string, variables: object): Promise<T> {
   try {
     body = await res.json()
   } catch {
+    if (signal.aborted) throw new AniListError('Sem conexão', 'network')
     throw new AniListError(`Resposta inválida (${res.status})`, 'server')
   }
   if (!res.ok || body.errors?.length || !body.data) {

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -78,4 +78,26 @@ it('os itens "Assistindo" da Minha lista continuam na linha, depois, sem repetir
 it('sem nada assistido nem na lista, a linha não aparece', () => {
   open()
   expect(screen.queryByText('Continuar assistindo')).toBeNull()
+})
+
+it('voltar à página inicial não consulta de novo os próximos episódios', async () => {
+  saveList(localStorage, { 7: entry({}) })
+  const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+    const airing = String(init.body).includes('airingSchedules')
+    return new Response(JSON.stringify({ data: { Page: airing ? { airingSchedules: [] } : { media: [] } } }))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_800_000_010_000)
+  try {
+    const asked = () => fetchMock.mock.calls.filter(([, init]) => String(init.body).includes('airingSchedules')).length
+    const { unmount } = open()
+    await waitFor(() => expect(asked()).toBe(1))
+    unmount()
+    now.mockReturnValue(1_800_000_040_000)
+    open()
+    await screen.findByText('Continuar assistindo')
+    expect(asked()).toBe(1)
+  } finally {
+    now.mockRestore()
+  }
 })

@@ -5,6 +5,7 @@ import type { BrowseFilters, SortKey } from '../api/anilist'
 import type { Media } from '../api/types'
 import AnimeCard from '../components/AnimeCard'
 import ErrorBox from '../components/ErrorBox'
+import { useKeep, useKept } from '../lib/keepPages'
 import { displayTitle } from '../lib/text'
 
 // o AniList não informa totais acima disso
@@ -59,7 +60,9 @@ export default function Catalog() {
   }
   const key = JSON.stringify(filters)
 
-  const [state, setState] = useState<State>(EMPTY)
+  const restored = useKept<State>('animes', key)
+  const [state, setState] = useState<State>(restored ?? EMPTY)
+  useKeep('animes', key, state.media.length > 0 ? { ...state, loading: false, error: undefined } : null)
   // cada pedido ganha um número; respostas de pedidos antigos são descartadas
   const requestId = useRef(0)
 
@@ -112,7 +115,13 @@ export default function Catalog() {
     [key],
   )
 
-  useEffect(() => load(1), [load])
+  // voltando de um anime, a lista já está na tela
+  const ready = useRef(restored ? key : null)
+  useEffect(() => {
+    if (ready.current === key) return
+    ready.current = null
+    load(1)
+  }, [key, load])
 
   return (
     <div className="page">

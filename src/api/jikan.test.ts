@@ -110,6 +110,26 @@ describe('jikan', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  it('um anime que o MAL não tem (404) não pausa os outros', async () => {
+    fetchMock.mockResolvedValueOnce(json({ message: 'not found' }, 404))
+    await expect(getMalAnime(1)).rejects.toBeInstanceOf(JikanError)
+    fetchMock.mockResolvedValue(json(ANIME))
+    expect((await getMalAnime(2)).malId).toBe(5114)
+  })
+
+  it('pedidos demais (429) pausam só um minuto', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockResolvedValueOnce(json({ message: 'rate' }, 429))
+    await expect(getMalAnime(1)).rejects.toBeInstanceOf(JikanError)
+    await expect(getMalAnime(2)).rejects.toBeInstanceOf(JikanError)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(60_001)
+    fetchMock.mockResolvedValue(json(ANIME))
+    const p = getMalAnime(1)
+    await vi.advanceTimersByTimeAsync(500)
+    expect((await p).malId).toBe(5114)
+  })
+
   it('a pausa acaba depois de 10 minutos', async () => {
     vi.useFakeTimers()
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))

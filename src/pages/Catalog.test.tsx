@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeMedia } from '../test/fixtures'
 import type { BrowseFilters, BrowsePage } from '../api/anilist'
 
@@ -13,6 +13,7 @@ vi.mock('../api/anilist', async (orig) => ({
 }))
 
 import App from '../App'
+import { clearKept } from '../lib/keepPages'
 import Catalog from './Catalog'
 
 let location = ''
@@ -38,6 +39,7 @@ const anime = (id: number, name: string) =>
 
 beforeEach(() => {
   browse.mockReset()
+  clearKept()
 })
 
 it('mostra os resultados, o total e carrega mais páginas', async () => {
@@ -122,4 +124,62 @@ it('/buscar leva ao catálogo', async () => {
   expect(await screen.findByRole('heading', { name: 'Animes' })).toBeInTheDocument()
   expect(window.location.hash).toBe('#/catalogo')
   window.location.hash = ''
+})
+
+describe('voltar de um anime', () => {
+  let go: (to: string | number) => void
+  function Go() {
+    const navigate = useNavigate()
+    go = (to) => (typeof to === 'number' ? navigate(to) : navigate(to))
+    return null
+  }
+  const open = () =>
+    render(
+      <MemoryRouter initialEntries={['/catalogo?genero=Drama']}>
+        <Go />
+        <Routes>
+          <Route path="/catalogo" element={<Catalog />} />
+          <Route path="/anime/:id" element={<p>Página do anime</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  const scrollTo = vi.fn()
+  beforeEach(() => {
+    scrollTo.mockReset()
+    vi.stubGlobal('scrollTo', scrollTo)
+    browse.mockImplementation(async (_f, page) => ({ media: [anime(page, `Pág ${page}`)], hasNextPage: true, total: 90 }))
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+  })
+
+  const twoPagesThenAnime = async () => {
+    open()
+    await screen.findByText('Pág 1')
+    await userEvent.click(screen.getByRole('button', { name: 'Carregar mais' }))
+    await screen.findByText('Pág 2')
+    Object.defineProperty(window, 'scrollY', { value: 1800, configurable: true })
+    act(() => go('/anime/2'))
+    expect(screen.getByText('Página do anime')).toBeInTheDocument()
+  }
+
+  it('mostra as páginas já carregadas, na mesma altura, sem consultar de novo', async () => {
+    await twoPagesThenAnime()
+    act(() => go(-1))
+    expect(screen.getByText('Pág 1')).toBeInTheDocument()
+    expect(screen.getByText('Pág 2')).toBeInTheDocument()
+    expect(scrollTo).toHaveBeenCalledWith(0, 1800)
+    expect(browse).toHaveBeenCalledTimes(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Carregar mais' }))
+    expect(await screen.findByText('Pág 3')).toBeInTheDocument()
+  })
+
+  it('pelo menu, ou com outro filtro, começa do início', async () => {
+    await twoPagesThenAnime()
+    act(() => go('/catalogo?genero=Drama'))
+    expect(await screen.findByText('Pág 1')).toBeInTheDocument()
+    expect(screen.queryByText('Pág 2')).toBeNull()
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
 })
