@@ -5,6 +5,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
@@ -19,6 +20,16 @@ object Loading {
     private const val HELPER_READ_TIMEOUT_MS = 10 * 60_000
     private const val HELPER_CONNECT_TIMEOUT_MS = 15_000
     private const val HELPER_RETRIES = 20
+
+    /** Quanto vídeo o player junta: começa com pouco (1,5 s) e guarda mais enquanto toca. */
+    data class Buffer(val minMs: Int, val maxMs: Int, val playMs: Int, val rebufferMs: Int)
+
+    val BUFFER = Buffer(minMs = 15_000, maxMs = 60_000, playMs = 1_500, rebufferMs = 3_000)
+
+    fun loadControl(): DefaultLoadControl =
+        DefaultLoadControl.Builder()
+            .setBufferDurationsMs(BUFFER.minMs, BUFFER.maxMs, BUFFER.playMs, BUFFER.rebufferMs)
+            .build()
 
     fun isHelperUrl(url: String): Boolean = url.startsWith("http://127.0.0.1:")
 

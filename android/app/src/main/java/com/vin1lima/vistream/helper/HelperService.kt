@@ -137,7 +137,7 @@ object HelperRuntime {
         val app = context.applicationContext
         val running = server ?: run {
             val torrents = ActiveEngine(
-                LibtorrentEngine(File(app.cacheDir, "torrents")),
+                LibtorrentEngine(File(app.cacheDir, "torrents"), StateStore(File(app.filesDir, "torrent-state.bin"))),
                 onActive = { active -> if (active) HelperService.start(app) else HelperService.stop(app) },
                 scheduler = MainScheduler,
                 backgroundPauseMs = BACKGROUND_PAUSE_MS,
@@ -154,6 +154,9 @@ object HelperRuntime {
         }
         return "http://127.0.0.1:${running.listeningPort}"
     }
+
+    /** Como está um torrent (pessoas, velocidade) — para o cartão de carregamento do player. */
+    fun info(hash: String): TorrentStatusInfo? = runCatching { engine?.info(hash) }.getOrNull()
 
     /** Nome de um arquivo do torrent (para o player dar nome às legendas). */
     fun fileName(hash: String, index: Int): String? =

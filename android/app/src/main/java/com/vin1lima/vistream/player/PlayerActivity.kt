@@ -10,10 +10,14 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.RadioButton
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
@@ -25,6 +29,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -33,7 +38,7 @@ import com.vin1lima.vistream.R
 import com.vin1lima.vistream.helper.HelperRuntime
 import com.vin1lima.vistream.helper.HelperService
 
-/** O player do celular: tela cheia, controles do Media3 (faixas, velocidade, ±10 s) e os cartões do app. */
+/** O player do celular: tela cheia, controles do Media3 (±10 s), o painel "Áudio e legenda" e os cartões do app. */
 @OptIn(UnstableApi::class)
 class PlayerActivity : AppCompatActivity() {
     private lateinit var player: ExoPlayer
@@ -45,6 +50,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var nextButton: Button
     private lateinit var status: View
     private lateinit var statusTitle: TextView
+    private lateinit var statusDetail: TextView
     private lateinit var upNext: View
     private lateinit var upNextTitle: TextView
     private lateinit var endCard: View
@@ -54,6 +60,11 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var endCancel: Button
     private lateinit var errorCard: View
     private lateinit var errorText: TextView
+    private lateinit var tracksPanel: View
+    private lateinit var tracksCard: View
+    private lateinit var tracksAudio: LinearLayout
+    private lateinit var tracksText: LinearLayout
+    private lateinit var tracksSpeed: LinearLayout
 
     private val handler = Handler(Looper.getMainLooper())
     private var session: PlayerSession? = null
@@ -66,10 +77,13 @@ class PlayerActivity : AppCompatActivity() {
     private var byApp = false
     private var resumeOnStart = false
     private var asking: AlertDialog? = null
+    /** quando o vídeo atual foi pedido (para a linha de carregamento do torrent) */
+    private var playStartedAt = 0L
 
     private val everySecond = object : Runnable {
         override fun run() {
             updateUpNext()
+            updateLoadingDetail()
             countdown?.let { c ->
                 if (c <= 1) {
                     countdown = null
@@ -82,6 +96,9 @@ class PlayerActivity : AppCompatActivity() {
             handler.postDelayed(this, 1000)
         }
     }
+
+    /** o painel de faixas fecha sozinho depois de [TRACKS_IDLE_MS] sem toque */
+    private val closeTracks = Runnable { hideTracks() }
 
     private val everyProgress = object : Runnable {
         override fun run() {
@@ -113,6 +130,7 @@ class PlayerActivity : AppCompatActivity() {
         nextButton = findViewById(R.id.player_next)
         status = findViewById(R.id.player_status)
         statusTitle = findViewById(R.id.player_status_title)
+        statusDetail = findViewById(R.id.player_status_detail)
         upNext = findViewById(R.id.player_upnext)
         upNextTitle = findViewById(R.id.player_upnext_title)
         endCard = findViewById(R.id.player_end)
@@ -122,8 +140,14 @@ class PlayerActivity : AppCompatActivity() {
         endCancel = findViewById(R.id.player_end_cancel)
         errorCard = findViewById(R.id.player_error)
         errorText = findViewById(R.id.player_error_text)
+        tracksPanel = findViewById(R.id.player_tracks_panel)
+        tracksCard = findViewById(R.id.player_tracks_card)
+        tracksAudio = findViewById(R.id.player_tracks_audio)
+        tracksText = findViewById(R.id.player_tracks_text)
+        tracksSpeed = findViewById(R.id.player_tracks_speed)
 
         player = ExoPlayer.Builder(this)
+            .setLoadControl(Loading.loadControl())
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()
@@ -136,11 +160,18 @@ class PlayerActivity : AppCompatActivity() {
         view.player = player
         view.setShowNextButton(false)
         view.setShowPreviousButton(false)
-        view.setShowSubtitleButton(true)
+        // áudio, legenda e velocidade ficam no painel do app: sem o CC e a engrenagem do Media3
+        view.setShowSubtitleButton(false)
+        hideSettingsButton()
         view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         view.setControllerVisibilityListener(
-            PlayerView.ControllerVisibilityListener { visibility -> top.visibility = visibility },
+            PlayerView.ControllerVisibilityListener { visibility ->
+                top.visibility = visibility
+                hideSettingsButton()
+            },
         )
+        findViewById<View>(R.id.player_tracks_button).setOnClickListener { showTracks() }
+        tracksPanel.setOnClickListener { hideTracks() }
 
         nextButton.setOnClickListener { goNext() }
         findViewById<Button>(R.id.player_upnext_watch).setOnClickListener { goNext() }
@@ -163,7 +194,9 @@ class PlayerActivity : AppCompatActivity() {
         findViewById<Button>(R.id.player_end_back).setOnClickListener { finish() }
         findViewById<Button>(R.id.player_error_back).setOnClickListener { finish() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = finish()
+            override fun handleOnBackPressed() {
+                if (tracksPanel.visibility == View.VISIBLE) hideTracks() else finish()
+            }
         })
 
         PlayerBus.attach(this)
@@ -205,7 +238,9 @@ class PlayerActivity : AppCompatActivity() {
         }
         PlayerBus.consumed(opts)
         playing = opts
+        playStartedAt = SystemClock.elapsedRealtime()
         started = false
+        hideTracks()
         errorCard.visibility = View.GONE
         endCard.visibility = View.GONE
         status.visibility = View.VISIBLE
@@ -223,12 +258,15 @@ class PlayerActivity : AppCompatActivity() {
         }
         val item = MediaItem.Builder().setUri(opts.url).setSubtitleConfigurations(subs).build()
         languagesChecked = false
-        // legenda em português liga sozinha; com "Preferir dublado", começa no áudio em português
+        // legenda em português liga sozinha; com "Preferir dublado", começa no áudio em português.
+        // O que foi escolhido no painel vale só para o vídeo anterior.
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguages(*(if (opts.dub) arrayOf("pt", "pob") else emptyArray()))
             .setPreferredTextLanguage("pt")
             .setIgnoredTextSelectionFlags(0)
-            .apply { if (opts.dub) clearOverridesOfType(C.TRACK_TYPE_AUDIO) }
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .build()
         player.setMediaSource(
             Loading.mediaSourceFactory(this, opts.url).createMediaSource(item),
@@ -318,6 +356,7 @@ class PlayerActivity : AppCompatActivity() {
         override fun onTracksChanged(tracks: Tracks) {
             if (!started) failIfUnplayable(tracks)
             checkLanguages(tracks)
+            if (tracksPanel.visibility == View.VISIBLE) renderTracks()
         }
 
         override fun onPlaybackStateChanged(state: Int) {
@@ -347,6 +386,118 @@ class PlayerActivity : AppCompatActivity() {
             }
             showError(message)
         }
+    }
+
+    // ---- painel "Áudio e legenda" ----
+
+    private fun showTracks() {
+        tracksCard.layoutParams = tracksCard.layoutParams.apply { width = (view.width * TRACKS_WIDTH).toInt() }
+        renderTracks()
+        tracksPanel.visibility = View.VISIBLE
+        touchTracks()
+    }
+
+    private fun hideTracks() {
+        handler.removeCallbacks(closeTracks)
+        tracksPanel.visibility = View.GONE
+    }
+
+    /** cada toque reinicia a contagem para fechar */
+    private fun touchTracks() {
+        handler.removeCallbacks(closeTracks)
+        handler.postDelayed(closeTracks, TRACKS_IDLE_MS)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (::tracksPanel.isInitialized && tracksPanel.visibility == View.VISIBLE) touchTracks()
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun trackOptions(type: Int): List<TrackOption> =
+        player.currentTracks.groups.withIndex().filter { it.value.type == type }.flatMap { (index, group) ->
+            (0 until group.length).map { i ->
+                val f = group.getTrackFormat(i)
+                TrackOption(
+                    group = index,
+                    track = i,
+                    language = f.language,
+                    label = f.label,
+                    channels = f.channelCount,
+                    forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0,
+                    supported = group.isTrackSupported(i),
+                    selected = group.isTrackSelected(i),
+                )
+            }
+        }
+
+    private fun renderTracks() {
+        val textOff = C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes
+        fillTracks(tracksAudio, audioRows(trackOptions(C.TRACK_TYPE_AUDIO)))
+        fillTracks(tracksText, textRows(trackOptions(C.TRACK_TYPE_TEXT), textOff))
+        tracksSpeed.removeAllViews()
+        val current = player.playbackParameters.speed
+        SPEEDS.forEachIndexed { i, s ->
+            tracksSpeed.addView(
+                TextView(this, null, 0, R.style.PlayerSpeed).apply {
+                    text = speedText(s)
+                    val on = s == current
+                    backgroundTintList = getColorStateList(if (on) R.color.vs_accent else R.color.vs_surface2)
+                    setTextColor(getColor(if (on) R.color.vs_bg else R.color.vs_text))
+                    setOnClickListener { setSpeed(s) }
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (i > 0) marginStart = (6 * resources.displayMetrics.density).toInt()
+                },
+            )
+        }
+    }
+
+    private fun fillTracks(column: LinearLayout, rows: List<TrackRow>) {
+        column.removeAllViews()
+        for (row in rows) {
+            column.addView(
+                RadioButton(this, null, 0, R.style.PlayerTrackRow).apply {
+                    text = row.text
+                    tag = row.key
+                    isChecked = row.selected
+                    isEnabled = row.enabled
+                    if (!row.enabled) alpha = 0.5f
+                    setOnClickListener { clicked ->
+                        // marca na hora; a lista é refeita quando o player troca a faixa
+                        for (i in 0 until column.childCount) (column.getChildAt(i) as RadioButton).isChecked = column.getChildAt(i) === clicked
+                        choose(row)
+                    }
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+            )
+        }
+    }
+
+    /** Troca a faixa sem parar o vídeo: só muda a escolha de faixas (nada de prepare, stop ou pause). */
+    fun choose(row: TrackRow) {
+        touchTracks()
+        if (!row.enabled) return
+        val params = player.trackSelectionParameters.buildUpon()
+        if (row.group < 0) {
+            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        } else {
+            val group = player.currentTracks.groups.getOrNull(row.group) ?: return
+            if (row.track !in 0 until group.length) return
+            params.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, row.track))
+            if (group.type == C.TRACK_TYPE_TEXT) params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+        }
+        player.trackSelectionParameters = params.build()
+    }
+
+    fun setSpeed(s: Float) {
+        touchTracks()
+        player.setPlaybackSpeed(s)
+        if (tracksPanel.visibility == View.VISIBLE) renderTracks()
+    }
+
+    /** A engrenagem do Media3 não tem opção para sumir: esconde à mão (o controle às vezes a mostra de novo). */
+    private fun hideSettingsButton() {
+        view.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
     }
 
     /** Com áudio em português tocando e "Preferir dublado", a legenda não liga sozinha (só a forçada). */
@@ -380,6 +531,19 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     // ---- próximo episódio ----
+
+    /** Enquanto carrega um vídeo do torrent: pessoas conectadas e velocidade, a cada segundo. */
+    private fun updateLoadingDetail() {
+        val info = whileLoading(status.visibility == View.VISIBLE) {
+            playing?.url?.let { helperFile(it)?.first }?.let { HelperRuntime.info(it) }
+        }
+        if (info == null) {
+            statusDetail.visibility = View.GONE
+            return
+        }
+        statusDetail.text = loadingLine(info.ready, info.numPeers, info.downloadSpeed, SystemClock.elapsedRealtime() - playStartedAt)
+        statusDetail.visibility = View.VISIBLE
+    }
 
     private fun hasNext() = !session?.next.isNullOrEmpty()
 
@@ -461,6 +625,8 @@ class PlayerActivity : AppCompatActivity() {
 
     companion object {
         private const val PROGRESS_MS = 15_000L
+        private const val TRACKS_IDLE_MS = 8_000L
+        private const val TRACKS_WIDTH = 0.6f
         private const val UP_NEXT_SECS = 40
         private const val AUTO_NEXT_SECS = 10
         private const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"

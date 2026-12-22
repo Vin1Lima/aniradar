@@ -148,8 +148,12 @@ nos torrents; a Erai-raws só tem legendado).
 
 As mesmas telas, empacotadas com o [Capacitor](https://capacitorjs.com/) (pasta `android/`), com a
 mesma conta. O celular baixa o torrent ele mesmo (libtorrent, sem precisar do PC) e toca num player
-nativo (Media3): tela cheia deitada, ±10 s, faixas de áudio e legenda e velocidade na engrenagem,
-**Próximo episódio** e o cartão de fim com contagem, como no PC. Fora do Wi-Fi o app pergunta
+nativo (Media3): tela cheia deitada, ±10 s, **Próximo episódio** e o cartão de fim com contagem,
+como no PC. O botão **Áudio e legenda**, no alto do player, abre um painel com as duas listas lado a
+lado e a velocidade embaixo; um toque troca a faixa sem parar o vídeo, e a escolha vale só para o
+vídeo atual. Enquanto carrega, o player mostra quantas pessoas estão compartilhando o arquivo e a
+velocidade. O torrent guarda o que aprendeu da rede entre uma abertura e outra, liga junto com o app
+e pede primeiro o começo do vídeo e o índice no fim do arquivo, para a imagem aparecer antes. Fora do Wi-Fi o app pergunta
 antes de usar os dados móveis, e nada baixa antes da resposta. O download continua com a tela
 apagada (aparece a notificação "ViStream baixando…", se você permitir notificações no primeiro
 vídeo); com o player 10 minutos em segundo plano, o torrent pausa até você voltar. Ao fechar o
