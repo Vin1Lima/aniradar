@@ -10,8 +10,10 @@ import com.vin1lima.vistream.player.PlayOptions
 import com.vin1lima.vistream.player.PlayerBus
 import com.vin1lima.vistream.player.PlayerEvents
 import com.vin1lima.vistream.player.PlayerSession
+import com.vin1lima.vistream.player.SkipData
 import com.vin1lima.vistream.player.SubStyle
 import com.vin1lima.vistream.player.isWebUrl
+import com.vin1lima.vistream.player.skipPart
 import com.vin1lima.vistream.player.subStyle
 import com.vin1lima.vistream.update.Updater
 import org.json.JSONObject
@@ -100,6 +102,19 @@ class ViStreamPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun parts(call: PluginCall) {
+        val list = call.getArray("parts")
+        val parts = (0 until minOf(list?.length() ?: 0, MAX_PARTS)).mapNotNull { i ->
+            val p = list?.optJSONObject(i) ?: return@mapNotNull null
+            // sem fim (null) vai até o fim do vídeo; fim que não é número não serve
+            val end = if (p.isNull("end")) null else p.optDouble("end")
+            skipPart(p.optString("kind"), p.optDouble("start"), end, p.optDouble("length"), p.optBoolean("scene"))
+        }
+        PlayerBus.parts(SkipData(call.getString("title") ?: "", parts, call.getBoolean("auto") ?: false))
+        call.resolve()
+    }
+
+    @PluginMethod
     fun stop(call: PluginCall) {
         PlayerBus.stop()
         call.resolve()
@@ -126,5 +141,9 @@ class ViStreamPlugin : Plugin() {
     override fun handleOnResume() {
         super.handleOnResume()
         updater.resume()
+    }
+
+    private companion object {
+        const val MAX_PARTS = 20
     }
 }

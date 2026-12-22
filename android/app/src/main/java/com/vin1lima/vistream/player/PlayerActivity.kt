@@ -38,6 +38,7 @@ import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.extractor.metadata.Chapter
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
@@ -60,6 +61,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var status: View
     private lateinit var statusTitle: TextView
     private lateinit var statusDetail: TextView
+    private lateinit var skipButton: Button
     private lateinit var upNext: View
     private lateinit var upNextTitle: TextView
     private lateinit var endCard: View
@@ -83,6 +85,13 @@ class PlayerActivity : AppCompatActivity() {
     private var started = false
     private var dismissed = false
     private var countdown: Int? = null
+    /** capítulos do arquivo aberto */
+    private var chapters: List<ChapterMark> = emptyList()
+    /** trechos já pulados sozinhos neste vídeo: dá para voltar e ver */
+    private val autoSkipped = mutableSetOf<FittedPart>()
+    /** o último pulado sozinho, enquanto o botão oferece voltar */
+    private var undo: FittedPart? = null
+    private var undoUntil = 0L
     private var byApp = false
     private var resumeOnStart = false
     private var asking: AlertDialog? = null
@@ -94,6 +103,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private val everySecond = object : Runnable {
         override fun run() {
+            updateSkip()
             updateUpNext()
             updateLoadingDetail()
             updateScreen()
@@ -144,6 +154,7 @@ class PlayerActivity : AppCompatActivity() {
         status = findViewById(R.id.player_status)
         statusTitle = findViewById(R.id.player_status_title)
         statusDetail = findViewById(R.id.player_status_detail)
+        skipButton = findViewById(R.id.player_skip)
         upNext = findViewById(R.id.player_upnext)
         upNextTitle = findViewById(R.id.player_upnext_title)
         endCard = findViewById(R.id.player_end)
@@ -235,6 +246,9 @@ class PlayerActivity : AppCompatActivity() {
             started = false
             dismissed = false
             countdown = null
+            autoSkipped.clear()
+            undo = null
+            skipButton.visibility = View.GONE
             endCard.visibility = View.GONE
             errorCard.visibility = View.GONE
             upNext.visibility = View.GONE
@@ -263,6 +277,7 @@ class PlayerActivity : AppCompatActivity() {
         playing = opts
         playStartedAt = SystemClock.elapsedRealtime()
         started = false
+        chapters = emptyList()
         styleSubtitles(opts.sub)
         hideTracks()
         errorCard.visibility = View.GONE
@@ -421,6 +436,7 @@ class PlayerActivity : AppCompatActivity() {
         override fun onTracksChanged(tracks: Tracks) {
             if (!started) failIfUnplayable(tracks)
             checkLanguages(tracks)
+            chapters = chaptersOf(tracks)
             if (tracksPanel.visibility == View.VISIBLE) renderTracks()
         }
 
@@ -595,6 +611,51 @@ class PlayerActivity : AppCompatActivity() {
         PlayerBus.events?.error(message)
     }
 
+    // ---- pular abertura, recapitulação e créditos ----
+
+    /** Cada faixa do arquivo traz os capítulos dele. */
+    private fun chaptersOf(tracks: Tracks): List<ChapterMark> =
+        tracks.groups.asSequence()
+            .flatMap { g -> (0 until g.length).asSequence().map { g.getTrackFormat(it).metadata } }
+            .filterNotNull()
+            .map { m -> (0 until m.length()).mapNotNull { m.get(it) as? Chapter }.filter { !it.isHidden } }
+            .firstOrNull { it.isNotEmpty() }
+            .orEmpty()
+            .map { ChapterMark(it.title?.value, it.startTimeMs / 1000.0) }
+
+    private fun duration() = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.let { it / 1000.0 }
+
+    private fun currentPart(): FittedPart? {
+        if (!started || player.playbackState == Player.STATE_ENDED || errorCard.visibility == View.VISIBLE) return null
+        val duration = duration()
+        val online = PlayerBus.skip?.takeIf { it.title == session?.title }?.parts.orEmpty()
+        return partAt(fitParts(chapterParts(chapters, duration), online, duration), player.currentPosition / 1000.0)
+    }
+
+    /** Créditos que vão até o fim: em vez de pular, o próximo episódio é oferecido mais cedo. */
+    private fun creditsEnd(part: FittedPart?) = part?.kind == SkipKind.CREDITS && part.reachesEnd(duration() ?: 0.0)
+
+    private fun updateSkip() {
+        val part = currentPart()
+        if (part != null && part.exact && part.kind != SkipKind.CREDITS && PlayerBus.skip?.auto == true && autoSkipped.add(part)) {
+            seekTo(part.end)
+            undo = part
+            undoUntil = SystemClock.elapsedRealtime() + UNDO_MS
+        }
+        val back = undo?.takeIf { SystemClock.elapsedRealtime() < undoUntil }
+        val target = back ?: part?.takeIf { !creditsEnd(it) && !nextOffered(it) }
+        skipButton.visibility = if (target == null) View.GONE else View.VISIBLE
+        if (target == null) return
+        skipButton.text = if (back != null) target.kind.undo else target.kind.label
+        skipButton.setOnClickListener {
+            undo = null
+            seekTo(if (back != null) target.start else target.end)
+            skipButton.visibility = View.GONE
+        }
+    }
+
+    private fun seekTo(seconds: Double) = player.seekTo((seconds * 1000).toLong())
+
     // ---- próximo episódio ----
 
     private fun visible() = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
@@ -646,15 +707,22 @@ class PlayerActivity : AppCompatActivity() {
         countdown = null
         endCard.visibility = View.GONE
         upNext.visibility = View.GONE
-        sendProgress()
+        // passar para o próximo (nos créditos, por exemplo) conta o episódio como visto
+        val opts = playing
+        val duration = duration()
+        if (started && opts != null && duration != null) PlayerBus.events?.progress(resumeKey(opts), duration, duration)
         PlayerBus.events?.next()
     }
 
+    private fun nextOffered(part: FittedPart?): Boolean {
+        val duration = duration() ?: return false
+        val remaining = duration - player.currentPosition / 1000.0
+        return hasNext() && started && !dismissed && player.playbackState != Player.STATE_ENDED &&
+            (remaining <= UP_NEXT_SECS || creditsEnd(part))
+    }
+
     private fun updateUpNext() {
-        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
-        val remaining = (duration - player.currentPosition) / 1000
-        val show = hasNext() && started && !dismissed && duration > 0 &&
-            player.playbackState != Player.STATE_ENDED && remaining <= UP_NEXT_SECS
+        val show = nextOffered(currentPart())
         upNextTitle.text = session?.next.orEmpty()
         upNext.visibility = if (show) View.VISIBLE else View.GONE
     }
@@ -677,10 +745,11 @@ class PlayerActivity : AppCompatActivity() {
         val opts = playing ?: return
         if (!started) return
         val time = player.currentPosition / 1000.0
-        val duration = player.duration.takeIf { it != C.TIME_UNSET }?.let { it / 1000.0 }
         PlayerBus.savePosition(time)
-        PlayerBus.events?.progress(opts.resumeKey ?: session?.resumeKey ?: opts.title, time, duration)
+        PlayerBus.events?.progress(resumeKey(opts), time, duration())
     }
+
+    private fun resumeKey(opts: PlayOptions) = opts.resumeKey ?: session?.resumeKey ?: opts.title
 
     // ---- ciclo de vida ----
 
@@ -723,6 +792,7 @@ class PlayerActivity : AppCompatActivity() {
         private const val TRACKS_IDLE_MS = 8_000L
         private const val TRACKS_WIDTH = 0.6f
         private const val UP_NEXT_SECS = 40
+        private const val UNDO_MS = 5_000L
         private const val AUTO_NEXT_SECS = 10
         private const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"
     }

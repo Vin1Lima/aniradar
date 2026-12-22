@@ -54,6 +54,9 @@ object PlayerBus {
     /** o vídeo que está tocando, com a última posição (se a tela for recriada, volta daqui) */
     internal var current: PlayOptions? = null
         private set
+    /** trechos de pular; só valem para o vídeo com o mesmo título */
+    internal var skip: SkipData? = null
+        private set
     private var activity: PlayerActivity? = null
     private var closing: Runnable? = null
 
@@ -70,6 +73,9 @@ object PlayerBus {
         activity?.play(opts) ?: open(context)
     }
 
+    /** Chegam depois do pedido de tocar (a busca não atrasa o vídeo); a tela olha a cada segundo. */
+    fun parts(data: SkipData) = main.post { skip = data }
+
     /** Fechado pela página: some sem avisar 'closed' (como o mpv no PC). */
     fun stop() = main.post {
         val a = activity ?: return@post
@@ -78,6 +84,7 @@ object PlayerBus {
         closing = Runnable {
             closing = null
             session = null
+            skip = null
             pending = null
             current = null
             activity = null
@@ -134,6 +141,7 @@ object PlayerBus {
         activity = null
         if (finishing) {
             session = null
+            skip = null
             pending = null
             current = null
         }

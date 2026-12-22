@@ -167,6 +167,17 @@
             android:textSize="18sp" />
     </LinearLayout>
 
+    <!-- pular abertura, recapitulação ou créditos (nunca junto com o aviso do próximo) -->
+    <Button
+        android:id="@+id/player_skip"
+        style="@style/PlayerButton.Primary"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="24dp"
+        android:layout_marginBottom="96dp"
+        android:visibility="gone" />
+
     <!-- fim do vídeo -->
     <LinearLayout
         android:id="@+id/player_end"
