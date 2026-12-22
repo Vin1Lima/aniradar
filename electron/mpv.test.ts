@@ -299,6 +299,22 @@ describe('MpvController', () => {
       expect(sent(socket)).toContainEqual(['set_property', 'sub-scale', 1])
     })
 
+    it('trocar o "estilo próprio" no meio escolhe a mesma legenda de novo: o mpv perde a fala que está na tela', () => {
+      const { ctl, socket } = setup()
+      ctl.play('mpv', { url: 'u', title: 't' })
+      socket.emit('connect')
+      socket.emit('data', line({ event: 'property-change', name: 'track-list', data: [{ id: 4, type: 'sub', selected: true }] }))
+      const sids = () => socket.written.map((w) => JSON.parse(w).command as unknown[]).filter((c) => c[1] === 'sid').map((c) => c[2])
+      ctl.command({ type: 'sub-style', style: { size: 'large' } })
+      expect(sids()).toEqual([])
+      ctl.command({ type: 'sub-style', style: { size: 'large', force: true } })
+      expect(sids()).toEqual(['no', 4])
+      ctl.command({ type: 'sub-style', style: { force: true } })
+      expect(sids()).toEqual(['no', 4])
+      ctl.command({ type: 'sub-style', style: {} })
+      expect(sids()).toEqual(['no', 4, 'no', 4])
+    })
+
     it('reaberto depois de travar, mantém a aparência', () => {
       const { ctl, socket, spawnFn } = setup()
       ctl.play('mpv', { url: 'u', title: 't', wid: '9' })

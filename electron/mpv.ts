@@ -402,7 +402,14 @@ export class MpvController {
   command(cmd: PlayerCommand) {
     if (cmd?.type === 'sub-style') {
       const sub = cleanSubStyle(cmd.style)
+      const before = this.opened?.opts.sub
       this.styleSubs(sub)
+      // mudar o sub-ass-override recomeça a legenda e perde a fala que está na tela: escolhida de novo, ela volta
+      const sid = this.state.tracks.find((t) => t.type === 'sub' && t.selected)?.id
+      if (sid !== undefined && before?.force !== sub.force) {
+        this.write(['set_property', 'sid', 'no'])
+        this.write(['set_property', 'sid', sid])
+      }
       // se o mpv travar e for reaberto, a escolha continua
       if (this.opened) this.opened.opts = { ...this.opened.opts, sub }
       return
