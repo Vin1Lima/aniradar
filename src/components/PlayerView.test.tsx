@@ -100,6 +100,20 @@ it('menu de áudio e legendas troca faixa, atraso e velocidade', async () => {
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+it('aparência da legenda: aparece com legenda ligada e avisa a escolha', async () => {
+  const onSubStyle = vi.fn()
+  const { rerender, ...props } = setup({ subStyle: { color: 'yellow' }, onSubStyle })
+  await userEvent.click(screen.getByRole('button', { name: 'Áudio e legendas' }))
+  expect(screen.getByRole('button', { name: 'Amarela' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(screen.getByRole('button', { name: 'Grande' }))
+  expect(onSubStyle).toHaveBeenCalledWith({ color: 'yellow', size: 'large' })
+  await userEvent.click(screen.getByRole('button', { name: 'Branca' }))
+  expect(onSubStyle).toHaveBeenLastCalledWith({})
+  const off = { ...playing, tracks: playing.tracks.map((t) => (t.type === 'sub' ? { ...t, selected: false } : t)) }
+  rerender(<PlayerView {...props} state={off} />)
+  expect(screen.queryByRole('button', { name: 'Grande' })).toBeNull()
+})
+
 it('enquanto carrega mostra peers e velocidade do torrent', () => {
   const { rerender, ...p } = setup({ state: INITIAL_STATE, torrent: torrent(false) })
   expect(screen.getByRole('status')).toHaveTextContent('Procurando peers…')

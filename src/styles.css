@@ -2096,7 +2096,7 @@ html.player-page #root {
   gap: 2px;
 }
 
-.vp-speeds {
+.vp-wide {
   grid-column: 1 / -1;
   margin-top: 8px;
 }
@@ -2188,7 +2188,76 @@ html.player-page #root {
   font-weight: 650;
 }
 
+/* aparência da legenda: no menu do player e em Minha conta */
+.sub-options {
+  display: grid;
+  gap: 8px;
+}
+
+.sub-group {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.9rem;
+}
+
+.sub-group > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sub-hint {
+  max-width: 56ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.sub-settings {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  max-width: 640px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.sub-settings legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font-weight: 600;
+}
+
+/* um "quadro de vídeo" claro em cima e escuro embaixo, para comparar as escolhas */
+.sub-sample {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 150px;
+  padding: 0 12px 10px;
+  border-radius: var(--radius);
+  background: linear-gradient(#8fb3c9, #4b6b57 60%, #2c3f38);
+  text-align: center;
+}
+
+.sub-sample.sub-raised {
+  padding-bottom: 28px;
+}
+
+.sub-sample span {
+  padding: 2px 8px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000;
+}
+
 @media (max-width: 640px) {
+  .sub-group {
+    grid-template-columns: 1fr;
+  }
   .vp-stats,
   .vp-controls > .vp-btn[aria-label*='10 segundos'] {
     display: none;

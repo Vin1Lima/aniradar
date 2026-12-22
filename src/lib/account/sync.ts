@@ -288,9 +288,11 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
       }),
     )
     if (typeof window === 'undefined') return
-    // a janela do player grava a posição do vídeo; outras abas do site só repetiriam o que já veio
+    // a janela do player grava a posição do vídeo e a aparência da legenda; outras abas do site só repetiriam o que já veio
     const onStorage = (e: StorageEvent) => {
-      if (e.key === SYNC_KEYS.resume && e.newValue != null && !isApplyingRemote()) markPending('resume')
+      if (e.newValue == null || isApplyingRemote()) return
+      if (e.key === SYNC_KEYS.resume) markPending('resume')
+      if (e.key === SYNC_KEYS.prefs) markPending('prefs')
     }
     const onHide = () => {
       if (document.visibilityState === 'hidden') void flush()

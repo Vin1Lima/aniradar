@@ -6,6 +6,8 @@ import net from 'node:net'
 import path from 'node:path'
 import { applyProperty, INITIAL_STATE, markStarted, mpvCommand, OBSERVED } from '../src/lib/playerState.ts'
 import type { MpvTrack, PlayerCommand, PlayerState } from '../src/lib/playerState.ts'
+import { cleanSubStyle, mpvSubProps } from '../src/lib/subStyle.ts'
+import type { SubStyle } from '../src/lib/subStyle.ts'
 
 export { parseTracks } from '../src/lib/playerState.ts'
 
@@ -28,6 +30,8 @@ export interface PlayOptions {
   logFile?: string
   /** "Preferir dublado": começa no áudio em português */
   dub?: boolean
+  /** aparência da legenda; ausente ou {}: a do mpv */
+  sub?: SubStyle
   /** como a pessoa deixou no vídeo anterior */
   sound?: Pick<PlayerState, 'volume' | 'muted' | 'speed'>
   /** reabrindo depois de travar: as faixas e a pausa como estavam */
@@ -262,6 +266,8 @@ export class MpvController {
       }
       this.socket = socket
       OBSERVED.forEach((name, i) => this.write(['observe_property', i + 1, name]))
+      const sub = this.opened?.opts.sub
+      if (sub && Object.keys(sub).length) this.styleSubs(sub)
     })
     socket.on('data', (chunk: string) => {
       buffer += chunk
@@ -387,8 +393,20 @@ export class MpvController {
     this.socket?.write(JSON.stringify({ command, request_id }) + '\n')
   }
 
+  /** Pelo canal, e não como argumento: um mpv antigo que não conheça algum ajuste só o ignora, em vez de não abrir. */
+  private styleSubs(sub: SubStyle) {
+    for (const [name, value] of mpvSubProps(sub)) this.write(['set_property', name, value])
+  }
+
   /** Pedido da tela do player (pausar, avançar, trocar faixa…). Pedido inválido é ignorado. */
   command(cmd: PlayerCommand) {
+    if (cmd?.type === 'sub-style') {
+      const sub = cleanSubStyle(cmd.style)
+      this.styleSubs(sub)
+      // se o mpv travar e for reaberto, a escolha continua
+      if (this.opened) this.opened.opts = { ...this.opened.opts, sub }
+      return
+    }
     const c = mpvCommand(cmd)
     if (c) this.write(c)
   }

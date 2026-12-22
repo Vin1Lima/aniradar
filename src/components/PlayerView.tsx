@@ -6,6 +6,8 @@ import { formatBytes } from '../lib/feed'
 import type { TorrentInfo } from '../lib/helper'
 import { formatTime, MAX_VOLUME, SPEEDS } from '../lib/playerState'
 import type { PlayerCommand, PlayerState, TimeRange } from '../lib/playerState'
+import type { SubStyle } from '../lib/subStyle'
+import SubStyleOptions from './SubStyleOptions'
 
 /** Some com os controles depois deste tempo parado (vídeo tocando). */
 export const IDLE_MS = 2800
@@ -34,6 +36,9 @@ interface Props {
   error: string | null
   /** o vídeo começou daqui (continuar de onde parou) */
   resumedFrom?: number
+  /** aparência da legenda; sem onSubStyle o menu não oferece */
+  subStyle?: SubStyle
+  onSubStyle?: (style: SubStyle) => void
   onCommand: (cmd: PlayerCommand) => void
   onWindow: (action: PlayerWindowAction) => void
   onClose: () => void
@@ -217,7 +222,7 @@ function SeekBar({
 }
 
 /* ---------- áudio, legendas, atraso e velocidade ---------- */
-function TracksMenu({ state, onCommand }: { state: PlayerState; onCommand: (c: PlayerCommand) => void }) {
+function TracksMenu({ state, subStyle, onSubStyle, onCommand }: Pick<Props, 'state' | 'subStyle' | 'onSubStyle' | 'onCommand'>) {
   const audio = state.tracks.filter((t) => t.type === 'audio')
   const subs = state.tracks.filter((t) => t.type === 'sub')
   const subOn = subs.some((t) => t.selected)
@@ -277,7 +282,13 @@ function TracksMenu({ state, onCommand }: { state: PlayerState; onCommand: (c: P
           </div>
         )}
       </section>
-      <section className="vp-speeds">
+      {subOn && onSubStyle && (
+        <section className="vp-wide">
+          <h3>Aparência da legenda</h3>
+          <SubStyleOptions value={subStyle ?? {}} onChange={onSubStyle} />
+        </section>
+      )}
+      <section className="vp-wide vp-speeds">
         <h3>Velocidade</h3>
         <div>
           {SPEEDS.map((s) => (
@@ -331,6 +342,8 @@ export default function PlayerView({
   window: win,
   error,
   resumedFrom,
+  subStyle,
+  onSubStyle,
   onCommand,
   onWindow,
   onClose,
@@ -599,7 +612,7 @@ export default function PlayerView({
         </p>
       )}
 
-      {menu && <TracksMenu state={state} onCommand={onCommand} />}
+      {menu && <TracksMenu state={state} subStyle={subStyle} onSubStyle={onSubStyle} onCommand={onCommand} />}
 
       <footer className={`vp-bottom${show ? '' : ' vp-hidden'}`}>
         <SeekBar

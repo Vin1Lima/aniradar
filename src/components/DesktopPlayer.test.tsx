@@ -191,6 +191,16 @@ it('com "Preferir dublado" ligado, pede ao player o áudio em português', async
   await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalledWith(expect.objectContaining({ dub: true })))
 })
 
+it('manda ao player a aparência da legenda, só quando há escolha', async () => {
+  const { unmount } = render(<DesktopPlayer title="Ep 6" url="https://cdn.test/ep6.mkv" onStop={() => {}} />)
+  await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalled())
+  expect(bridge.mpv.play).toHaveBeenCalledWith(expect.not.objectContaining({ sub: expect.anything() }))
+  unmount()
+  localStorage.setItem('aniradar:prefs:v1', JSON.stringify({ sub: { size: 'large' } }))
+  render(<DesktopPlayer title="Ep 7" url="https://cdn.test/ep7.mkv" onStop={() => {}} />)
+  await waitFor(() => expect(bridge.mpv.play).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Ep 7', sub: { size: 'large' } })))
+})
+
 it('desligado, o player não recebe pedido de áudio', async () => {
   render(<DesktopPlayer title="Ep 5" url="https://cdn.test/ep5.mkv" onStop={() => {}} />)
   await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalled())

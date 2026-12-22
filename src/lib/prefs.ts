@@ -1,12 +1,16 @@
 // Preferências de quem assiste, guardadas neste aparelho e na conta (tipo "prefs").
 import { useCallback, useSyncExternalStore } from 'react'
 import { noteWrite } from './account/writes'
+import { cleanSubStyle } from './subStyle'
+import type { SubStyle } from './subStyle'
 
 export const PREFS_KEY = 'aniradar:prefs:v1'
 
 export interface Prefs {
   /** escolher a versão dublada em português e começar no áudio em português */
   ptDub?: boolean
+  /** aparência da legenda; ausente: a de sempre */
+  sub?: SubStyle
 }
 
 const EMPTY: Prefs = {}
@@ -16,11 +20,19 @@ export function readPrefs(storage: Storage): Prefs {
     const raw = storage.getItem(PREFS_KEY)
     const data: unknown = raw ? JSON.parse(raw) : null
     if (!data || typeof data !== 'object' || Array.isArray(data)) return EMPTY
-    const ptDub = (data as Record<string, unknown>).ptDub
-    return typeof ptDub === 'boolean' ? { ptDub } : EMPTY
+    // o que esta versão não conhece fica: a conta pode vir de um app mais novo
+    const { ptDub, sub, ...rest } = data as Record<string, unknown>
+    return withSubStyle({ ...rest, ...(typeof ptDub === 'boolean' ? { ptDub } : {}) }, cleanSubStyle(sub))
   } catch {
     return EMPTY
   }
+}
+
+/** Troca a aparência da legenda; sem nenhuma escolha, o campo some. */
+export function withSubStyle(prefs: Prefs, style: SubStyle): Prefs {
+  const next = { ...prefs }
+  delete next.sub
+  return Object.keys(style).length ? { ...next, sub: style } : next
 }
 
 /** Grava, avisa a sincronização da conta e as telas abertas. */

@@ -191,8 +191,10 @@ export default function DesktopPlayer({
     // o mesmo episódio em outra versão continua do mesmo ponto: a chave é o título
     const start = resumePosition(title)
     // com "Preferir dublado", o player começa no áudio em português
-    const dub = readPrefs(localStorage).ptDub ? { dub: true } : {}
-    bridge.mpv.play({ ...target, title, infoHash, resumeKey: title, ...(start ? { start } : {}), ...dub }).catch((err: unknown) => {
+    const prefs = readPrefs(localStorage)
+    const dub = prefs.ptDub ? { dub: true } : {}
+    const sub = prefs.sub ? { sub: prefs.sub } : {}
+    bridge.mpv.play({ ...target, title, infoHash, resumeKey: title, ...(start ? { start } : {}), ...dub, ...sub }).catch((err: unknown) => {
       fail(err instanceof Error ? err.message : `Não consegui abrir o ${playerName}.`)
     })
   }, [bridge, fail, infoHash, launched, mpv, noVideo, picked, playerName, title, url])

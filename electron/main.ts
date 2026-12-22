@@ -18,6 +18,7 @@ import { allowPermission, isAppUrl, playableUrl } from './guard.ts'
 import { installOnQuit, setupUpdates } from './updates.ts'
 import type { MpvEvent, PlayOptions } from './mpv.ts'
 import type { PlayerCommand } from '../src/lib/playerState.ts'
+import { cleanSubStyle } from '../src/lib/subStyle.ts'
 
 const SCHEME = 'app'
 const APP_ORIGIN = `${SCHEME}://aniradar`
@@ -375,6 +376,7 @@ handle('mpv:play', async (_e, opts: PlayOptions & PlayerSession) => {
     start,
     logFile: path.join(app.getPath('userData'), 'mpv.log'),
     dub: opts.dub === true,
+    sub: cleanSubStyle(opts.sub),
   })
 })
 handle('mpv:stop', () => {

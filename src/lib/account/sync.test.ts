@@ -119,6 +119,9 @@ it('gravação da janela do player (evento storage) também vai para a conta', a
   expect(sync.status().pending).toBe(0)
   window.dispatchEvent(new StorageEvent('storage', { key: SYNC_KEYS.resume, newValue: '{}' }))
   expect(sync.status().pending).toBe(1)
+  // a aparência da legenda também se muda no player
+  window.dispatchEvent(new StorageEvent('storage', { key: SYNC_KEYS.prefs, newValue: '{}' }))
+  expect(sync.status().pending).toBe(2)
   sync.stop()
 })
 

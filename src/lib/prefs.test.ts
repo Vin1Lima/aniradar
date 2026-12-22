@@ -21,6 +21,19 @@ it('guarda e lê a preferência de dublado', () => {
   expect(readPrefs(localStorage)).toEqual({ ptDub: true })
 })
 
+it('guarda a aparência da legenda; valor estranho vindo da conta vira o padrão', () => {
+  savePrefs(localStorage, { ptDub: true, sub: { size: 'large' } })
+  expect(readPrefs(localStorage)).toEqual({ ptDub: true, sub: { size: 'large' } })
+  localStorage.setItem(PREFS_KEY, JSON.stringify({ sub: { size: 'x' }, ptDub: 'sim' }))
+  expect(readPrefs(localStorage)).toEqual({})
+})
+
+it('opção que esta versão não conhece sobrevive a ler e gravar', () => {
+  localStorage.setItem(PREFS_KEY, JSON.stringify({ novidade: 7 }))
+  savePrefs(localStorage, { ...readPrefs(localStorage), ptDub: true })
+  expect(JSON.parse(localStorage.getItem(PREFS_KEY)!)).toEqual({ novidade: 7, ptDub: true })
+})
+
 it('ao guardar, avisa as telas abertas e a sincronização da conta', () => {
   const seen = vi.fn()
   const onStorage = (e: StorageEvent) => seen(e.key)

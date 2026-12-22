@@ -272,6 +272,47 @@ describe('MpvController', () => {
     expect(ctl.current.started).toBe(true)
   })
 
+  describe('aparência da legenda', () => {
+    const sent = (socket: FakeSocket) => socket.written.map((w) => JSON.parse(w).command as unknown[]).filter((c) => String(c[1]).startsWith('sub-'))
+
+    it('sem escolha, não mexe em nada', () => {
+      const { ctl, socket, spawnFn } = setup()
+      ctl.play('mpv', { url: 'u', title: 't', sub: {} })
+      socket.emit('connect')
+      expect(sent(socket)).toEqual([])
+      expect((spawnFn.mock.calls as unknown as [string, string[]][])[0][1].some((a) => /^--sub-(scale|color|pos)/.test(a))).toBe(false)
+    })
+
+    it('abre com a aparência escolhida', () => {
+      const { ctl, socket } = setup()
+      ctl.play('mpv', { url: 'u', title: 't', sub: { size: 'large' } })
+      socket.emit('connect')
+      expect(sent(socket)).toContainEqual(['set_property', 'sub-scale', 1.3])
+    })
+
+    it('mudar no meio manda as propriedades, só com valores que existem', () => {
+      const { ctl, socket } = setup()
+      ctl.play('mpv', { url: 'u', title: 't' })
+      socket.emit('connect')
+      ctl.command({ type: 'sub-style', style: { color: 'yellow', size: 'x; quit' } as never })
+      expect(sent(socket)).toContainEqual(['set_property', 'sub-color', '#FFFFE94A'])
+      expect(sent(socket)).toContainEqual(['set_property', 'sub-scale', 1])
+    })
+
+    it('reaberto depois de travar, mantém a aparência', () => {
+      const { ctl, socket, spawnFn } = setup()
+      ctl.play('mpv', { url: 'u', title: 't', wid: '9' })
+      socket.emit('connect')
+      socket.emit('data', line({ event: 'playback-restart' }))
+      ctl.command({ type: 'sub-style', style: { raised: true } })
+      vi.advanceTimersByTime(CHECK_MS * 4)
+      expect(spawnFn).toHaveBeenCalledTimes(2)
+      socket.written = []
+      socket.emit('connect')
+      expect(sent(socket)).toContainEqual(['set_property', 'sub-pos', 88])
+    })
+  })
+
   describe('o mpv parou de responder no meio do vídeo', () => {
     const opts = { url: 'u1', title: 'Ep 1', wid: '9', dub: true, subFiles: ['s1'] }
     const playing = () => {

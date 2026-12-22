@@ -6,7 +6,9 @@ import { torrentInfo } from '../lib/helper'
 import type { TorrentInfo } from '../lib/helper'
 import { INITIAL_STATE } from '../lib/playerState'
 import type { PlayerCommand, PlayerState } from '../lib/playerState'
+import { usePrefs, withSubStyle } from '../lib/prefs'
 import { saveResume } from '../lib/resume'
+import type { SubStyle } from '../lib/subStyle'
 
 const POLL_MS = 1000
 const SAVE_MS = 5000
@@ -19,6 +21,7 @@ export default function Player() {
   const [win, setWin] = useState<PlayerWindowState>({ fullscreen: false, maximized: false })
   const [error, setError] = useState<string | null>(null)
   const [torrent, setTorrent] = useState<TorrentInfo | null>(null)
+  const [prefs, savePrefs] = usePrefs()
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -98,6 +101,10 @@ export default function Player() {
   }, [resumeKey])
 
   const onCommand = useCallback((cmd: PlayerCommand) => void bridge?.command(cmd), [bridge])
+  const onSubStyle = (style: SubStyle) => {
+    savePrefs(withSubStyle(prefs, style))
+    onCommand({ type: 'sub-style', style })
+  }
   const onNext = useCallback(() => {
     // o episódio que acabou conta como visto: a posição salva some (a próxima vez começa do zero)
     const s = stateRef.current
@@ -132,6 +139,8 @@ export default function Player() {
       window={win}
       error={error}
       resumedFrom={session?.start}
+      subStyle={prefs.sub}
+      onSubStyle={onSubStyle}
       onCommand={onCommand}
       onWindow={onWindow}
       onClose={onClose}

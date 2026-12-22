@@ -57,6 +57,18 @@ it('mostra o vídeo aberto, manda comandos e guarda a posição ao fechar', asyn
   expect(resumePosition('Duna')).toBe(754)
 })
 
+it('mudar a legenda no player vale na hora e fica guardado, sem apagar o resto', async () => {
+  localStorage.setItem('aniradar:prefs:v1', JSON.stringify({ ptDub: true }))
+  render(<Player />)
+  await screen.findByRole('heading', { name: 'Duna' })
+  act(() => pushState({ ...INITIAL_STATE, started: true, tracks: [{ id: 1, type: 'sub', selected: true, external: false }] }))
+  await userEvent.click(screen.getByRole('button', { name: 'Áudio e legendas' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Grande' }))
+  expect(player.command).toHaveBeenCalledWith({ type: 'sub-style', style: { size: 'large' } })
+  expect(JSON.parse(localStorage.getItem('aniradar:prefs:v1')!)).toEqual({ ptDub: true, sub: { size: 'large' } })
+  expect(screen.getByRole('button', { name: 'Grande' })).toHaveAttribute('aria-pressed', 'true')
+})
+
 it('outra versão começa do zero na tela', async () => {
   render(<Player />)
   await screen.findByRole('heading', { name: 'Duna' })

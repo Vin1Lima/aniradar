@@ -1,5 +1,6 @@
 // Estado do player (vindo do mpv) e comandos que a tela manda. Usado pelo processo do
 // Electron, que conversa com o mpv, e pela tela do player, que só desenha e pede coisas.
+import type { SubStyle } from './subStyle.ts'
 
 export interface MpvTrack {
   id: number
@@ -161,6 +162,8 @@ export type PlayerCommand =
   | { type: 'track'; kind: 'audio' | 'sub'; id: number | null }
   | { type: 'speed'; value: number }
   | { type: 'sub-delay'; value: number }
+  /** são vários ajustes do mpv: quem trata é o MpvController */
+  | { type: 'sub-style'; style: SubStyle }
 
 export const MAX_VOLUME = 130
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2]
