@@ -65,3 +65,11 @@ export function saveResume(
   }
   write(storage, all)
 }
+
+/** Quantos segundos faltam no vídeo parado no meio; undefined sem posição ou sem duração. */
+export function resumeLeft(key: string, storage: Storage = localStorage): number | undefined {
+  const time = resumePosition(key, storage)
+  const duration = read(storage)[key]?.duration
+  if (time === undefined || typeof duration !== 'number' || !(duration > time)) return undefined
+  return duration - time
+}
