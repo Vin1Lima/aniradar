@@ -1,5 +1,6 @@
 package com.vin1lima.vistream.helper
 
+import org.libtorrent4j.AnnounceEntry
 import org.libtorrent4j.Priority
 import org.libtorrent4j.SessionHandle
 import org.libtorrent4j.SessionManager
@@ -9,6 +10,7 @@ import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TorrentFlags
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
+import org.libtorrent4j.swig.settings_pack
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -25,8 +27,7 @@ class LibtorrentEngine(private val root: File) : Engine {
     init {
         root.deleteRecursively()
         root.mkdirs()
-        val settings = SettingsPack().connectionsLimit(200).activeDownloads(1)
-        session.start(SessionParams(settings))
+        session.start(SessionParams(streamSettings()))
     }
 
     private fun handle(hash: String): TorrentHandle? =
@@ -44,10 +45,17 @@ class LibtorrentEngine(private val root: File) : Engine {
         if (handle(hash) == null) {
             val dir = File(root, hash).apply { mkdirs() }
             when (input) {
-                is TorrentInput.Magnet -> session.download(input.uri, dir, TorrentFlags.SEQUENTIAL_DOWNLOAD)
+                is TorrentInput.Magnet ->
+                    session.download(StreamTuning.withTrackers(input.uri), dir, TorrentFlags.SEQUENTIAL_DOWNLOAD)
                 is TorrentInput.Bytes -> session.download(TorrentInfo.bdecode(input.data), dir)
             }
-            handle(hash)?.setFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD)
+            handle(hash)?.let { th ->
+                th.setFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD)
+                if (input is TorrentInput.Bytes) {
+                    val have = th.trackers().map { it.url() }.toSet()
+                    StreamTuning.PUBLIC_TRACKERS.filter { it !in have }.forEach { th.addTracker(AnnounceEntry(it)) }
+                }
+            }
         }
         current = hash
         return hash
@@ -98,6 +106,15 @@ class LibtorrentEngine(private val root: File) : Engine {
             }
         }
         th.prioritizeFiles(priorities)
+        // o começo e o fim primeiro: o player lê o início e, em .mkv/.mp4, o índice que fica no fim
+        val size = fs.fileSize(index)
+        if (size > 0) {
+            val first = (fs.fileOffset(index) / ti.pieceLength()).toInt()
+            val last = ((fs.fileOffset(index) + size - 1) / ti.pieceLength()).toInt()
+            StreamTuning.edgePieces(first, last, ti.pieceLength()).forEachIndexed { i, pc ->
+                if (!th.havePiece(pc)) th.setPieceDeadline(pc, i * 200)
+            }
+        }
         val file = File(th.savePath(), fs.filePath(index))
         return PieceFile(th, ti, fs.fileName(index), fs.fileSize(index), fs.fileOffset(index), file)
     }
@@ -142,7 +159,8 @@ class LibtorrentEngine(private val root: File) : Engine {
                 val piece = pieceAt(p)
                 if (th.havePiece(piece)) return
                 val last = pieceAt(end)
-                for ((i, pc) in (piece..minOf(piece + AHEAD, last)).withIndex()) th.setPieceDeadline(pc, i * 300)
+                val ahead = StreamTuning.aheadPieces(ti.pieceLength(), th.status().downloadRate().toLong())
+                for ((i, pc) in (piece..minOf(piece + ahead, last)).withIndex()) th.setPieceDeadline(pc, i * 300)
                 val giveUp = System.currentTimeMillis() + WAIT_MS
                 while (!th.havePiece(piece)) {
                     if (closed) throw IOException("fechado")
@@ -178,7 +196,20 @@ class LibtorrentEngine(private val root: File) : Engine {
     }
 
     companion object {
-        private const val AHEAD = 8
+        /** A configuração da libtorrent para assistir enquanto baixa (ver [StreamTuning]). */
+        fun streamSettings(): SettingsPack {
+            val pack = SettingsPack().activeDownloads(1)
+            for ((name, value) in StreamTuning.INT_SETTINGS) {
+                val key = settings_pack.int_types::class.java.getField(name).get(null) as settings_pack.int_types
+                pack.setInteger(key.swigValue(), value)
+            }
+            for ((name, value) in StreamTuning.BOOL_SETTINGS) {
+                val key = settings_pack.bool_types::class.java.getField(name).get(null) as settings_pack.bool_types
+                pack.setBoolean(key.swigValue(), value)
+            }
+            return pack
+        }
+
         private const val WAIT_MS = 10 * 60 * 1000L
 
         /** Info hash de um magnet (hex de 40 ou base32 de 32 caracteres), em hex minúsculo. */
