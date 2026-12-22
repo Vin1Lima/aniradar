@@ -1,5 +1,11 @@
 # ViStream
 
+<p>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.8.0/ViStream-Setup-0.8.0.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
+  &nbsp;
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.8.0/ViStream-0.8.0.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
+</p>
+
 Animes, filmes e séries num lugar só, sem anúncios. Acompanhe os animes que você está vendo, veja
 quando sai o próximo episódio, navegue pelos filmes e séries em alta e assista: o app escolhe
 sozinho a melhor versão de cada vídeo (antes se chamava AniRadar).
