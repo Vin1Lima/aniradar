@@ -19,7 +19,9 @@ sozinho a melhor versão de cada vídeo (antes se chamava AniRadar).
 - **Calendário**: os episódios da semana dos animes que você acompanha.
 - **Torrents**: lê um feed XML (RSS/Atom), um link magnet ou um arquivo `.torrent` que você informar e toca o vídeo no app, com a ajuda de um programa local (veja abaixo).
 
-A lista fica salva no próprio navegador (`localStorage`). Não há conta, servidor nem rastreamento.
+A lista fica salva na sua conta (com login, guardada no Supabase) e numa cópia no aparelho, então você
+encontra tudo no PC, no celular e no site (veja [Contas](#contas)). Não há publicidade nem cookies de
+rastreamento.
 Também dá para instalar como aplicativo (PWA) no PC e no celular.
 
 ## Rodando
