@@ -287,6 +287,11 @@ export function NewPassword() {
         </>
       ) : (
         <>
+          {!broken && acc.recovery?.email && (
+            <p className="login-info">
+              Conta: <strong>{acc.recovery.email}</strong>
+            </p>
+          )}
           {!broken && (
             <label className="login-field">
               Senha nova

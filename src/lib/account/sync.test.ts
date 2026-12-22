@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { addAddon } from '../addons'
-import { saveList, type ListEntry } from '../list'
+import { loadList, saveList, type ListEntry } from '../list'
 import { saveResume } from '../resume'
 import { SYNC_KEYS, type Defaults, type SyncKind } from './data'
 import type { Remote, RemoteRow } from './remote'
@@ -122,33 +122,77 @@ it('gravação da janela do player (evento storage) também vai para a conta', a
   sync.stop()
 })
 
-it('envio recusado (outro computador mudou depois): fica a versão do servidor', async () => {
+it('outro aparelho mudou a conta: junta por item em vez de um apagar o outro', async () => {
   const { remote, db } = fakeRemote()
   const sync = createSync({ remote, userId: 'u1' })
   await sync.start()
   saveList(localStorage, { '1': entry(1, 1) })
+  // hora do servidor até à frente da nossa: o relógio não decide quem perde a lista
   db.set('list', { kind: 'list', data: { '9': entry(9, 1) }, updated_at: '2026-12-21T13:00:00Z' })
   await sync.flush()
-  expect(Object.keys(listJson())).toEqual(['9'])
+  expect(Object.keys(listJson()).sort()).toEqual(['1', '9'])
+  expect(Object.keys(db.get('list')!.data as object).sort()).toEqual(['1', '9'])
   expect(sync.status().pending).toBe(0)
   sync.stop()
 })
 
-it('baixar não passa por cima do que ainda não foi enviado', async () => {
+it('sem internet nos dois lados: ao voltar, ficam as mudanças de ambos', async () => {
   const { remote, db, setOffline } = fakeRemote()
   const sync = createSync({ remote, userId: 'u1' })
   await sync.start()
   setOffline(true)
   saveList(localStorage, { '1': entry(1, 1) })
+  saveResume('Ep 1', 300, 1400)
   await sync.flush()
-  expect(sync.status()).toMatchObject({ pending: 1, offline: true })
+  expect(sync.status()).toMatchObject({ pending: 2, offline: true })
   setOffline(false)
   db.set('list', { kind: 'list', data: { '9': entry(9, 1) }, updated_at: '2026-12-21T11:00:00Z' })
+  db.set('resume', { kind: 'resume', data: { 'Ep 2': { time: 60, duration: 1400, at: 1 } }, updated_at: '2026-12-21T11:00:00Z' })
   await sync.pull()
-  expect(Object.keys(listJson())).toEqual(['1'])
-  // voltou a internet: a edição local (mais nova) vence
+  // baixar não passa por cima do que ainda não foi enviado
+  expect(listJson()).toHaveProperty('1')
   expect(await sync.flush()).toBe(true)
-  expect(Object.keys(db.get('list')!.data as object)).toEqual(['1'])
+  expect(Object.keys(db.get('list')!.data as object).sort()).toEqual(['1', '9'])
+  expect(Object.keys(db.get('resume')!.data as object).sort()).toEqual(['Ep 1', 'Ep 2'])
+  sync.stop()
+})
+
+it('tirar da lista num aparelho não volta quando o outro envia', async () => {
+  const both = { '1': entry(1, 1), '2': entry(2, 1) }
+  const { remote, db } = fakeRemote([{ kind: 'list', data: both, updated_at: '2026-12-20T00:00:00Z' }])
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  saveList(localStorage, { '2': entry(2, 1) }) // tirou o 1
+  await sync.flush()
+  expect(Object.keys(loadList(localStorage))).toEqual(['2'])
+  // o outro aparelho ainda tinha o 1 e mandou a lista dele por cima
+  db.set('list', { kind: 'list', data: { ...both, '3': entry(3, 1) }, updated_at: '2026-12-21T12:30:00Z' })
+  saveList(localStorage, { ...loadList(localStorage), '4': entry(4, 1) })
+  await sync.flush()
+  expect(Object.keys(loadList(localStorage)).sort()).toEqual(['2', '3', '4'])
+  sync.stop()
+})
+
+it('nos add-ons, que não têm hora por item, fica a edição mais nova', async () => {
+  const { remote, db } = fakeRemote()
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  addAddon(localStorage, { id: 'a', name: 'A', manifestUrl: 'https://a.example/manifest.json', base: 'https://a.example' })
+  const other = [{ id: 'b', name: 'B', manifestUrl: 'https://b.example/manifest.json', base: 'https://b.example' }]
+  db.set('addons', { kind: 'addons', data: other, updated_at: '2026-12-21T13:00:00Z' })
+  await sync.flush()
+  expect(JSON.parse(localStorage.getItem(SYNC_KEYS.addons)!)).toEqual(other)
+  expect(sync.status().pending).toBe(0)
+  sync.stop()
+})
+
+it('a internet voltou: envia e também baixa', async () => {
+  const { remote, db } = fakeRemote()
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  db.set('list', { kind: 'list', data: { '9': entry(9, 1) }, updated_at: '2026-12-21T12:10:00Z' })
+  window.dispatchEvent(new Event('online'))
+  await vi.waitFor(() => expect(listJson()).toHaveProperty('9'))
   sync.stop()
 })
 
@@ -243,20 +287,23 @@ it('posição do vídeo gravada a cada 5 s vai a cada 15 s enquanto toca', async
   sync.stop()
 })
 
-it('envio recusado não apaga uma edição feita enquanto ele ia', async () => {
+it('edição feita durante o envio não se perde', async () => {
   const { remote, db } = fakeRemote()
   const sync = createSync({ remote, userId: 'u1' })
   await sync.start()
-  db.set('list', { kind: 'list', data: { '9': entry(9, 1) }, updated_at: '2026-12-21T13:00:00Z' })
   remote.put.mockImplementationOnce(async () => {
+    // outro aparelho gravou bem na hora, e aqui houve mais uma edição
+    db.set('list', { kind: 'list', data: { '9': entry(9, 1) }, updated_at: '2026-12-21T13:00:00Z' })
     vi.setSystemTime(new Date('2026-12-21T12:00:05Z'))
-    saveList(localStorage, { '5': entry(5, 1) }) // nova edição durante o envio
+    saveList(localStorage, { ...loadList(localStorage), '5': entry(5, 1) })
     return false
   })
   saveList(localStorage, { '1': entry(1, 1) })
   await sync.flush()
-  expect(Object.keys(listJson())).toEqual(['5'])
-  expect(sync.status().pending).toBe(1)
+  await sync.flush()
+  expect(Object.keys(loadList(localStorage)).sort()).toEqual(['1', '5', '9'])
+  expect(Object.keys(db.get('list')!.data as object).sort()).toEqual(['1', '5', '9'])
+  expect(sync.status().pending).toBe(0)
   sync.stop()
 })
 
@@ -284,10 +331,12 @@ it('banco ainda sem o tipo "prefs": a preferência fica pendente e a lista conti
   saveList(localStorage, { '1': entry(1, 1) })
   await sync.flush()
   expect(Object.keys(db.get('list')?.data as object)).toEqual(['1'])
-  // o banco recusou o tipo (não é falta de internet): sem aviso de "Sem internet" e sair funciona
-  expect(sync.status().offline).toBe(false)
-  expect(sync.status().pending).toBe(0)
-  expect(await sync.signOut()).toBe(true)
+  // o banco recusou o tipo (não é falta de internet): sem aviso de "Sem internet"
+  expect(sync.status()).toMatchObject({ offline: false, pending: 0, rejected: ['prefs'] })
+  // sair apagaria o que a conta não aceitou: só confirmando
+  expect(await sync.signOut()).toBe(false)
+  expect(localStorage.getItem(SYNC_KEYS.prefs)).not.toBeNull()
+  expect(await sync.signOut(true)).toBe(true)
 })
 
 it('tipo recusado volta a ser enviado na próxima vez (o banco pode ter mudado)', async () => {

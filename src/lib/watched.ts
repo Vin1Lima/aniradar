@@ -8,7 +8,7 @@ export const WATCHED_KEY = 'aniradar:watched:v1'
 /** quantos títulos assistidos aparecem na linha */
 export const CONTINUE_MAX = 20
 /** quantos ficam guardados (os escondidos contam, para o × valer nos outros aparelhos) */
-const MAX_ENTRIES = 200
+export const MAX_ENTRIES = 200
 
 /** O anime (número do AniList) ou a série ("tt…" do IMDb) que está tocando. */
 export interface WatchedShow {
@@ -83,6 +83,9 @@ function save(storage: Storage, all: WatchedMap) {
   if (typeof window !== 'undefined') window.dispatchEvent(new StorageEvent('storage', { key: WATCHED_KEY }))
 }
 
+/** A hora da mudança, sempre depois da anterior (que pode ter vindo de um aparelho adiantado). */
+const after = (previous: Watched | undefined, now: number) => Math.max(now, (previous?.at ?? -Infinity) + 1)
+
 /** Um episódio começou a tocar: o título vai para o começo da linha, com esse episódio. */
 export function recordWatched(
   show: WatchedShow,
@@ -93,7 +96,7 @@ export function recordWatched(
 ) {
   const all = loadWatched(storage)
   const { id, title, cover } = show
-  all[String(id)] = { id, ...(show.kind ? { kind: show.kind } : {}), title, cover, episode, resumeKey, at: now }
+  all[String(id)] = { id, ...(show.kind ? { kind: show.kind } : {}), title, cover, episode, resumeKey, at: after(all[String(id)], now) }
   save(storage, all)
 }
 
@@ -102,7 +105,7 @@ export function hideWatched(id: number | string, storage: Storage = localStorage
   const all = loadWatched(storage)
   const item = all[String(id)]
   if (!item) return
-  all[String(id)] = { ...item, hidden: true, at: now }
+  all[String(id)] = { ...item, hidden: true, at: after(item, now) }
   save(storage, all)
 }
 

@@ -2,10 +2,10 @@
 
 import { ADDONS_KEY, isErai, type Addon } from '../addons'
 import { DEFAULT_FEED_KEY, FEEDS_KEY, type SavedFeed } from '../feeds'
-import { STORAGE_KEY as LIST_KEY } from '../list'
+import { isRemoved, STORAGE_KEY as LIST_KEY } from '../list'
 import { PREFS_KEY } from '../prefs'
-import { RESUME_KEY } from '../resume'
-import { WATCHED_KEY } from '../watched'
+import { MAX_ENTRIES as RESUME_MAX, RESUME_KEY } from '../resume'
+import { MAX_ENTRIES as WATCHED_MAX, WATCHED_KEY } from '../watched'
 import { applyingRemote } from './writes'
 
 export type SyncKind = 'list' | 'resume' | 'addons' | 'feeds' | 'feed_default' | 'prefs' | 'watched'
@@ -63,12 +63,39 @@ export function clearKinds(storage: Storage): void {
 const isEmpty = (v: unknown) =>
   v == null || v === '' || (Array.isArray(v) ? v.length === 0 : typeof v === 'object' && Object.keys(v).length === 0)
 
-export function hasLocalData(storage: Storage): boolean {
-  return SYNC_KINDS.some((k) => !isEmpty(readKind(storage, k)))
-}
-
 type Stamped = Record<string, unknown>
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** Só marcas de itens tirados (lista) ou de vídeos terminados (posições) não são dados. */
+const isOnlyMarks = (kind: SyncKind, v: unknown) =>
+  isRecord(v) &&
+  ((kind === 'list' && Object.values(v).every(isRemoved)) ||
+    (kind === 'resume' && Object.values(v).every((p) => isRecord(p) && p.time === 0)))
+
+export function hasLocalData(storage: Storage): boolean {
+  return SYNC_KINDS.some((k) => {
+    const v = readKind(storage, k)
+    return !isEmpty(v) && !isOnlyMarks(k, v)
+  })
+}
+
+/** Tipos em que cada item tem a sua hora: dá para juntar dois aparelhos sem perder nada. */
+export const mergesByItem = (kind: SyncKind) => kind === 'list' || kind === 'resume' || kind === 'watched'
+
+/** Os mesmos itens, em qualquer ordem. */
+export function sameItems(a: unknown, b: unknown): boolean {
+  if (!isRecord(a) || !isRecord(b)) return JSON.stringify(a) === JSON.stringify(b)
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((k) => k in b && sameItems(a[k], b[k]))
+}
+
+/** Os `max` itens mais recentes (o limite que cada tipo guarda). */
+function newest(all: Stamped, max: number): Stamped {
+  const entries = Object.entries(all)
+  if (entries.length <= max) return all
+  const at = (v: unknown) => (isRecord(v) && typeof v.at === 'number' ? v.at : 0)
+  return Object.fromEntries(entries.sort(([, a], [, b]) => at(b) - at(a)).slice(0, max))
+}
 
 /** Por chave, fica a versão com o carimbo de hora maior. */
 function newestPerKey(a: unknown, b: unknown, stamp: string): Stamped {
@@ -100,8 +127,9 @@ export function mergeKind(kind: SyncKind, local: unknown, account: unknown): unk
     case 'list':
       return newestPerKey(local, account, 'updatedAt')
     case 'resume':
+      return newest(newestPerKey(local, account, 'at'), RESUME_MAX)
     case 'watched':
-      return newestPerKey(local, account, 'at')
+      return newest(newestPerKey(local, account, 'at'), WATCHED_MAX)
     case 'addons':
       return unionBy<Addon>(local, account, (a) => a.manifestUrl)
     case 'feeds':

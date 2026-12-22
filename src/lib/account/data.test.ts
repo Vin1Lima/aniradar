@@ -143,3 +143,19 @@ it('padrão para todos: feeds e add-ons com senha ou chave no endereço ficam de
     'https://addon.exemplo/stremio/v1/manifest.json',
   ])
 })
+
+it('posições e assistidos juntos não passam do limite guardado', () => {
+  const many = (from: number, n: number) =>
+    Object.fromEntries(Array.from({ length: n }, (_, i) => [`v${from + i}`, { time: 60, duration: 100, at: from + i }]))
+  const merged = mergeKind('resume', many(0, 250), many(250, 250)) as object
+  expect(Object.keys(merged)).toHaveLength(300)
+  expect(merged).toHaveProperty('v499')
+  expect(merged).not.toHaveProperty('v199')
+  expect(Object.keys(mergeKind('watched', many(0, 150), many(150, 150)) as object)).toHaveLength(200)
+})
+
+it('só com marcas de itens tirados não há dados para levar para a conta', () => {
+  localStorage.setItem(SYNC_KEYS.list, JSON.stringify({ '1': { id: 1, deleted: true, updatedAt: 1 } }))
+  localStorage.setItem(SYNC_KEYS.resume, JSON.stringify({ a: { time: 0, duration: null, at: 1 } }))
+  expect(hasLocalData(localStorage)).toBe(false)
+})

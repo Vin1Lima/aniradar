@@ -9,13 +9,15 @@ import {
   hasLocalData,
   kindOfKey,
   mergeKind,
+  mergesByItem,
   readKind,
+  sameItems,
   SYNC_KEYS,
   SYNC_KINDS,
   writeKind,
   type SyncKind,
 } from './data'
-import type { Remote } from './remote'
+import type { Remote, RemoteRow } from './remote'
 import { isApplyingRemote, onWrite } from './writes'
 
 export const STATE_KEY = 'vistream:sync:v1'
@@ -33,6 +35,8 @@ export interface SyncStatus {
   /** tipos ainda não enviados */
   pending: number
   offline: boolean
+  /** tipos que a conta não aceitou (banco mais antigo que o app, ou dados demais) */
+  rejected: SyncKind[]
   /** há dados de antes das contas neste computador */
   legacy: boolean
 }
@@ -44,6 +48,9 @@ interface State {
   /** a cópia local já foi igualada à conta pelo menos uma vez */
   synced: boolean
 }
+
+/** quantas vezes juntar de novo quando outro aparelho grava bem na hora do envio */
+const MERGE_TRIES = 3
 
 const DEFAULT_KINDS: SyncKind[] = ['addons', 'feeds', 'feed_default']
 const time = (iso: string | undefined) => (iso ? Date.parse(iso) : -Infinity)
@@ -84,14 +91,15 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
     }
   }
 
-  /** Tipos que o banco recusou no último envio (versão do banco mais velha que o app). */
+  /** Tipos que o banco recusou no último envio. */
   const rejected = new Set<SyncKind>()
-  /** O que falta mandar e o banco aceita: um tipo recusado não prende o "Sair" nem vira pendência. */
+  /** O que falta mandar e o banco aceita: um tipo recusado não vira pendência. */
   const waiting = () => (Object.keys(state.pending) as SyncKind[]).filter((k) => !rejected.has(k)).length
 
   const status = (): SyncStatus => ({
     pending: waiting(),
     offline,
+    rejected: [...rejected],
     // só depois de baixar a conta: juntar antes disso apagaria o que ela tem
     legacy: state.synced && storage.getItem(LEGACY_KEY) != null,
   })
@@ -162,6 +170,34 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
     })
   }
 
+  /**
+   * Lista, posições e assistidos: junta com o que está na conta, item por item, e envia o resultado.
+   * Assim dois aparelhos que mudaram coisas diferentes ficam com as duas mudanças.
+   */
+  async function sendMerged(kind: SyncKind, rows: RemoteRow[]) {
+    for (let i = 0; i < MERGE_TRIES && !stopped; i++) {
+      const editedAt = state.pending[kind]
+      if (!editedAt) return
+      const row = (i === 0 ? rows : await remote.fetchAll()).find((r) => r.kind === kind)
+      if (stopped) return
+      const local = readKind(storage, kind)
+      const merged = row ? mergeKind(kind, local, row.data) : local
+      if (row && !sameItems(merged, local)) writeKind(storage, kind, merged)
+      let done = merged === undefined || (!!row && sameItems(merged, row.data))
+      if (!done) {
+        // a junção já tem o que está no servidor: vale mesmo que o relógio daqui esteja atrasado
+        const at = row ? new Date(Math.max(time(editedAt), time(row.updated_at) + 1)).toISOString() : editedAt
+        done = await remote.put(kind, merged, at)
+      }
+      if (!done) continue
+      if (state.pending[kind] === editedAt) delete state.pending[kind]
+      // o servidor guarda a hora dele (limita relógio adiantado): o próximo download a registra
+      delete state.seen[kind]
+      saveState()
+      return
+    }
+  }
+
   function flush(): Promise<boolean> {
     return queue(async () => {
       timers.forEach((t) => clearTimeout(t))
@@ -172,9 +208,19 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
       try {
         // nunca envia sem ter baixado a conta antes: o envio substitui o tipo inteiro
         if (!state.synced) await pullNow()
+        const rows = SYNC_KINDS.some((k) => state.pending[k] && mergesByItem(k)) ? await remote.fetchAll() : []
         for (const kind of SYNC_KINDS) {
           const editedAt = state.pending[kind]
           if (!editedAt || stopped) continue
+          if (mergesByItem(kind)) {
+            try {
+              await sendMerged(kind, rows)
+            } catch (err) {
+              if (!isRejection(err)) throw err
+              rejected.add(kind)
+            }
+            continue
+          }
           const local = readKind(storage, kind)
           const data = local ?? (kind === 'feed_default' ? '' : undefined)
           let ok: boolean
@@ -244,7 +290,7 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
       void flush()
       void pull()
     }
-    const onOnline = () => void flush()
+    const onOnline = onFocus
     window.addEventListener('storage', onStorage)
     document.addEventListener('visibilitychange', onHide)
     window.addEventListener('focus', onFocus)
@@ -319,12 +365,12 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
   }
 
   /**
-   * Envia o que falta e apaga a cópia local. false: não deu para enviar, nada foi apagado.
+   * Envia o que falta e apaga a cópia local. false: não deu para enviar tudo, nada foi apagado.
    * `force` sai mesmo assim, perdendo o que não foi enviado.
    */
   async function signOut(force = false): Promise<boolean> {
     const done = await flush()
-    if (!done && !force) return false
+    if ((!done || rejected.size > 0) && !force) return false
     stop()
     clearKinds(storage)
     storage.removeItem(STATE_KEY)

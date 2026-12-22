@@ -20,6 +20,24 @@ export interface Account {
   offline: boolean
 }
 
+/** Troca de senha pelo link do e-mail. */
+export interface RecoveryState {
+  error: string | null
+  /** de quem é a conta do link */
+  email: string | null
+}
+
+/** O e-mail que está no token (só para mostrar; quem confere é o Supabase). */
+function tokenEmail(token: string): string | null {
+  try {
+    const body = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const { email } = JSON.parse(atob(body)) as { email?: unknown }
+    return typeof email === 'string' ? email : null
+  } catch {
+    return null
+  }
+}
+
 export interface AccountApi {
   /** há Supabase configurado: o app pede login */
   enabled: boolean
@@ -27,7 +45,7 @@ export interface AccountApi {
   account: Account | null
   sync: SyncStatus | null
   /** veio de um link de troca de senha: a página de senha nova manda */
-  recovery: { error: string | null } | null
+  recovery: RecoveryState | null
   /** remember: "Manter conectado" (abre já logado da próxima vez) */
   signIn(email: string, password: string, remember?: boolean): Promise<string | null>
   signUp(name: string, email: string, password: string, remember?: boolean): Promise<'ok' | 'confirm' | { error: string }>
@@ -114,9 +132,14 @@ export function AccountProvider({ children, client = supabase }: { children: Rea
   const [status, setStatus] = useState<SyncStatus | null>(null)
   const [legacyDismissed, setLegacyDismissed] = useState(false)
   const [recoveryLink] = useState<Recovery | null>(() => (client ? recoveryFromUrl() : null))
-  const [recovery, setRecovery] = useState<{ error: string | null } | null>(() =>
-    recoveryLink ? { error: 'error' in recoveryLink ? recoveryLink.error : null } : null,
+  const [recovery, setRecovery] = useState<RecoveryState | null>(() =>
+    !recoveryLink
+      ? null
+      : 'error' in recoveryLink
+        ? { error: recoveryLink.error, email: null }
+        : { error: null, email: tokenEmail(recoveryLink.access_token) },
   )
+  const linkUsed = useRef(false)
   const syncRef = useRef<Sync | null>(null)
 
   useEffect(() => {
@@ -128,10 +151,6 @@ export function AccountProvider({ children, client = supabase }: { children: Rea
       if (s || event === 'SIGNED_OUT') setOfflineUser(null)
     })
     void (async () => {
-      if (recoveryLink && 'access_token' in recoveryLink) {
-        const { error } = await client.auth.setSession(recoveryLink)
-        if (error && alive) setRecovery({ error: 'Este link não vale mais. Peça outro em "Esqueci a senha".' })
-      }
       const { data: got, error } = await client.auth.getSession()
       if (!alive) return
       setSession(got.session)
@@ -143,7 +162,7 @@ export function AccountProvider({ children, client = supabase }: { children: Rea
       alive = false
       data.subscription.unsubscribe()
     }
-  }, [client, recoveryLink])
+  }, [client])
 
   const user = session?.user ?? offlineUser
   const userId = user?.id
@@ -205,10 +224,20 @@ export function AccountProvider({ children, client = supabase }: { children: Rea
     async (password: string) => {
       if (!client) return null
       if (password.length < MIN_PASSWORD) return `A senha precisa de pelo menos ${MIN_PASSWORD} caracteres.`
+      // só agora o link do e-mail entra na conta: abrir um link não pode trocar de conta sozinho
+      if (recoveryLink && 'access_token' in recoveryLink && !linkUsed.current) {
+        const { error } = await client.auth.setSession(recoveryLink)
+        if (error) {
+          return isAuthRetryableFetchError(error)
+            ? authMessage(error)
+            : 'Este link não vale mais. Peça outro em "Esqueci a senha".'
+        }
+        linkUsed.current = true
+      }
       const { error } = await client.auth.updateUser({ password })
       return error ? authMessage(error) : null
     },
-    [client],
+    [client, recoveryLink],
   )
 
   const signOut = useCallback(
@@ -216,7 +245,10 @@ export function AccountProvider({ children, client = supabase }: { children: Rea
       if (!client) return null
       const sync = syncRef.current
       if (sync && !(await sync.signOut(force))) {
-        return 'Sem internet: suas mudanças ainda não foram enviadas. Conecte e tente de novo.'
+        const { offline, rejected } = sync.status()
+        return !offline && rejected.length > 0
+          ? 'A conta não aceitou parte dos seus dados. Sair agora apaga essa parte deste aparelho.'
+          : 'Sem internet: suas mudanças ainda não foram enviadas. Conecte e tente de novo.'
       }
       // só neste computador: as outras sessões da conta continuam
       await client.auth.signOut({ scope: 'local' })

@@ -146,3 +146,30 @@ describe('filmes e séries na lista', () => {
     expect(entryLink(series)).toBe('/titulo/series/tt0903747')
   })
 })
+
+describe('itens tirados da lista', () => {
+  const raw = () => JSON.parse(localStorage.getItem('aniradar:list:v1')!) as Record<string, Record<string, unknown>>
+  beforeEach(() => localStorage.clear())
+
+  it('ficam marcados no armazenamento, sem aparecer na lista', () => {
+    saveList(localStorage, { 1: entry() }, 1000)
+    saveList(localStorage, removeEntry(loadList(localStorage), 1), 2000)
+    expect(loadList(localStorage)).toEqual({})
+    expect(raw()['1']).toEqual({ id: 1, deleted: true, updatedAt: 2000 })
+    // a marca sobrevive a outras gravações
+    saveList(localStorage, {}, 3000)
+    expect(raw()['1'].updatedAt).toBe(2000)
+  })
+
+  it('voltar para a lista vale mais que a marca, mesmo com o relógio atrasado', () => {
+    localStorage.setItem('aniradar:list:v1', JSON.stringify({ 1: { id: 1, deleted: true, updatedAt: 9000 } }))
+    saveList(localStorage, { 1: { ...entry(), updatedAt: 5000 } }, 5000)
+    expect(loadList(localStorage)['1'].updatedAt).toBe(9001)
+  })
+
+  it('marcas com mais de 90 dias saem', () => {
+    localStorage.setItem('aniradar:list:v1', JSON.stringify({ 1: { id: 1, deleted: true, updatedAt: 0 } }))
+    saveList(localStorage, {}, 91 * 24 * 3600_000)
+    expect(raw()).toEqual({})
+  })
+})

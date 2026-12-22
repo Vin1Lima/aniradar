@@ -7,7 +7,7 @@ export const RESUME_KEY = 'aniradar:resume:v1'
 export const MIN_RESUME = 30
 /** Perto do fim conta como visto: a próxima vez começa do início. */
 export const END_MARGIN = 0.95
-const MAX_ENTRIES = 300
+export const MAX_ENTRIES = 300
 
 interface Point {
   time: number
@@ -43,7 +43,10 @@ export function resumePosition(key: string, storage: Storage = localStorage): nu
   return p.time
 }
 
-/** Guarda a posição; no começo ou perto do fim apaga (a próxima vez começa do zero). */
+/**
+ * Guarda a posição. No começo ou perto do fim ela volta a zero (a próxima vez começa do início), com
+ * a hora: assim os outros aparelhos também sabem que este vídeo terminou.
+ */
 export function saveResume(
   key: string,
   time: number,
@@ -53,10 +56,10 @@ export function saveResume(
 ) {
   const all = read(storage)
   if (time < MIN_RESUME || nearEnd(time, duration)) {
-    if (!(key in all)) return
-    delete all[key]
+    if (!all[key] || all[key].time === 0) return
+    all[key] = { time: 0, duration: null, at: Math.max(now, (all[key].at || 0) + 1) }
   } else {
-    all[key] = { time, duration, at: now }
+    all[key] = { time, duration, at: Math.max(now, (all[key]?.at || 0) + 1) }
     const keys = Object.keys(all)
     if (keys.length > MAX_ENTRIES) {
       keys.sort((a, b) => all[a].at - all[b].at)

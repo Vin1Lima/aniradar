@@ -23,3 +23,13 @@ it('dado estragado não quebra', () => {
   saveResume('Duna', 100, null)
   expect(resumePosition('Duna')).toBe(100)
 })
+
+it('terminar o vídeo fica anotado com a hora, para valer nos outros aparelhos', () => {
+  saveResume('Ep 1', 754, 1400, localStorage, 1000)
+  saveResume('Ep 1', 1390, 1400, localStorage, 2000)
+  const raw = () => JSON.parse(localStorage.getItem('aniradar:resume:v1')!)
+  expect(raw()['Ep 1']).toEqual({ time: 0, duration: null, at: 2000 })
+  // e não é regravado a cada 5 s até o fim
+  saveResume('Ep 1', 1395, 1400, localStorage, 7000)
+  expect(raw()['Ep 1'].at).toBe(2000)
+})

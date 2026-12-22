@@ -104,14 +104,19 @@ it('esqueci a senha manda o link para o e-mail', async () => {
 })
 
 it('o link do e-mail abre a página de senha nova', async () => {
-  window.location.hash = '#access_token=AT&refresh_token=RT&type=recovery&expires_in=3600'
+  // o meio do token diz de quem é a conta
+  const token = `x.${btoa(JSON.stringify({ email: 'vini@exemplo.com' }))}.y`
+  window.location.hash = `#access_token=${token}&refresh_token=RT&type=recovery&expires_in=3600`
   const { client, auth } = fakeSupabase({ user: { id: 'u1', email: 'vini@exemplo.com', user_metadata: {} } })
   render(<App client={client} />)
   expect(await screen.findByRole('form', { name: 'Senha nova' })).toBeInTheDocument()
   expect(window.location.hash).toBe('#/nova-senha')
-  await waitFor(() => expect(auth.setSession).toHaveBeenCalledWith({ access_token: 'AT', refresh_token: 'RT' }))
+  // abrir o link não troca de conta sozinho: só ao confirmar, sabendo qual é
+  expect(screen.getByText('vini@exemplo.com')).toBeInTheDocument()
+  expect(auth.setSession).not.toHaveBeenCalled()
   await userEvent.type(screen.getByLabelText('Senha nova', { selector: 'input' }), 'novasenha1')
   await userEvent.click(screen.getByRole('button', { name: 'Trocar a senha' }))
+  expect(auth.setSession).toHaveBeenCalledWith({ access_token: token, refresh_token: 'RT' })
   expect(auth.updateUser).toHaveBeenCalledWith({ password: 'novasenha1' })
   expect(await screen.findByRole('status')).toHaveTextContent('Senha trocada.')
 })
@@ -276,4 +281,15 @@ it('sem Manter conectado mas com mudanças não enviadas, guarda a cópia local'
   render(<App client={client} />)
   expect(await screen.findByRole('form', { name: 'Entrar' })).toBeInTheDocument()
   expect(localStorage.getItem('aniradar:list:v1')).not.toBeNull()
+})
+
+it('link de senha que já não vale: avisa ao confirmar e não troca nada', async () => {
+  window.location.hash = '#access_token=AT&refresh_token=RT&type=recovery'
+  const { client, auth } = fakeSupabase()
+  auth.setSession.mockResolvedValueOnce({ error: { message: 'expired' } } as never)
+  render(<App client={client} />)
+  await userEvent.type(await screen.findByLabelText('Senha nova', { selector: 'input' }), 'novasenha1')
+  await userEvent.click(screen.getByRole('button', { name: 'Trocar a senha' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Este link não vale mais.')
+  expect(auth.updateUser).not.toHaveBeenCalled()
 })
