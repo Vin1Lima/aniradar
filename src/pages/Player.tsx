@@ -41,7 +41,8 @@ export default function Player() {
       bridge.onSession((s) => {
         // outra versão (troca automática) ou outro episódio
         setSession(s)
-        setState(INITIAL_STATE)
+        // o volume e a velocidade continuam como estavam
+        setState(({ volume, muted, speed }) => ({ ...INITIAL_STATE, volume, muted, speed }))
         setError(null)
         setTorrent(null)
       }),

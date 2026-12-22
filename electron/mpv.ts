@@ -28,6 +28,8 @@ export interface PlayOptions {
   logFile?: string
   /** "Preferir dublado": começa no áudio em português */
   dub?: boolean
+  /** como a pessoa deixou no vídeo anterior */
+  sound?: Pick<PlayerState, 'volume' | 'muted' | 'speed'>
 }
 
 /** Idiomas de legenda preferidos quando o arquivo traz várias. */
@@ -47,6 +49,16 @@ const STREAM_ARGS = [
   '--network-timeout=120',
   '--stream-lavf-o=reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=10',
 ]
+
+/** Só o que mudou do normal. */
+function soundArgs(s: PlayOptions['sound']): string[] {
+  if (!s) return []
+  return [
+    ...(s.volume !== INITIAL_STATE.volume ? [`--volume=${s.volume}`] : []),
+    ...(s.muted ? ['--mute=yes'] : []),
+    ...(s.speed !== INITIAL_STATE.speed ? [`--speed=${s.speed}`] : []),
+  ]
+}
 
 export function mpvArgs(opts: PlayOptions, pipe: string): string[] {
   const embedded = opts.wid
@@ -76,6 +88,7 @@ export function mpvArgs(opts: PlayOptions, pipe: string): string[] {
     // a legenda se decide ao ver as faixas (dubSubtitle): opção de linha de comando não sabe o áudio
     ...(opts.dub ? [`--alang=${DUB_LANGS}`] : []),
     ...start,
+    ...soundArgs(opts.sound),
     ...(opts.logFile ? [`--log-file=${opts.logFile}`] : []),
     ...(opts.subFiles ?? []).map((s) => `--sub-file=${s}`),
     '--',
@@ -167,7 +180,9 @@ export class MpvController {
   play(mpvPath: string, opts: PlayOptions) {
     this.stop()
     const my = ++this.run
-    this.state = INITIAL_STATE
+    const { volume, muted, speed } = this.state
+    const sound = { volume, muted, speed }
+    this.state = { ...INITIAL_STATE, ...sound }
     this.started = false
     this.failed = false
     this.dub = opts.dub === true
@@ -175,7 +190,7 @@ export class MpvController {
     const pipe = `\\\\.\\pipe\\aniradar-mpv-${process.pid}-${my}`
     let proc: ChildProcess
     try {
-      proc = this.spawnFn(mpvPath, mpvArgs(opts, pipe))
+      proc = this.spawnFn(mpvPath, mpvArgs({ ...opts, sound }, pipe))
     } catch (err) {
       this.fail(`Não consegui abrir o mpv: ${(err as Error).message}`)
       return
@@ -287,6 +302,11 @@ export class MpvController {
   command(cmd: PlayerCommand) {
     const c = mpvCommand(cmd)
     if (c) this.write(c)
+  }
+
+  /** O player fechou: o próximo vídeo começa na velocidade normal (o volume fica). */
+  resetSpeed() {
+    this.state = { ...this.state, speed: INITIAL_STATE.speed }
   }
 
   get current(): PlayerState {

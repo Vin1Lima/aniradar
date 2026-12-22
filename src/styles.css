@@ -2718,3 +2718,14 @@ html.player-page #root {
   align-items: center;
   gap: 12px;
 }
+
+/* só para leitor de tela */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

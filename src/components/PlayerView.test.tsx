@@ -105,7 +105,7 @@ it('enquanto carrega mostra peers e velocidade do torrent', () => {
   expect(screen.getByRole('status')).toHaveTextContent('Procurando peers…')
   rerender(<PlayerView {...p} state={{ ...playing, buffering: true, bufferPercent: 42 }} torrent={torrent(true)} />)
   expect(screen.getByRole('status')).toHaveTextContent('Carregando… 42%')
-  expect(screen.getByRole('status')).toHaveTextContent('12 peers · 3 MB/s')
+  expect(document.querySelector('.vp-center-detail')).toHaveTextContent('12 peers · 3 MB/s')
 })
 
 it('continuar de onde parou dá para desfazer', async () => {
@@ -191,4 +191,24 @@ it('no fim conta e passa sozinho para o próximo; dá para cancelar', () => {
 it('procurando a versão do próximo', () => {
   setup({ state: INITIAL_STATE, searching: true })
   expect(screen.getByRole('status')).toHaveTextContent('Procurando a melhor versão…')
+})
+
+it('o leitor de tela ouve o que mudou, não a porcentagem e a velocidade a cada segundo', () => {
+  const { rerender, ...p } = setup({ state: { ...playing, buffering: true, bufferPercent: 42 }, torrent: torrent(true) })
+  const spoken = () => {
+    const el = screen.getByRole('status').cloneNode(true) as HTMLElement
+    el.querySelectorAll('[aria-hidden]').forEach((x) => x.remove())
+    return el.textContent
+  }
+  expect(spoken()).toBe('Carregando…')
+  rerender(<PlayerView {...p} next="Ep 3" onNext={() => {}} state={{ ...playing, ended: true }} />)
+  expect(spoken()).toBe('Próximo: Ep 3. Começa em 10 segundos.')
+})
+
+it('atalhos continuam valendo depois de mexer no volume', () => {
+  const { onCommand } = setup()
+  const slider = screen.getByLabelText('Volume')
+  slider.focus()
+  fireEvent.keyDown(slider, { key: ' ' })
+  expect(onCommand).toHaveBeenCalledWith({ type: 'toggle-pause' })
 })

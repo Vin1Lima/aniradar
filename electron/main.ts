@@ -211,6 +211,7 @@ function openPlayer(): BrowserWindow {
     closingByApp = false
     playerSession = null
     mpv.stop()
+    mpv.resetSpeed()
     // fechado pelo usuário (botão, Alt+F4): o app para o torrent e volta a aparecer
     if (!byApp) win?.webContents.send('mpv:event', { type: 'closed' } satisfies MpvEvent)
     if (win) {

@@ -301,20 +301,23 @@ function loadingText(
   state: PlayerState,
   torrent: TorrentInfo | null,
   searching = false,
-): { title: string; detail?: string } {
+): { title: string; percent?: string; detail?: string } {
   if (searching && !torrent) return { title: 'Procurando a melhor versão…' }
   const stats = torrent?.ready
     ? `${torrent.numPeers} ${torrent.numPeers === 1 ? 'peer' : 'peers'} · ${formatBytes(torrent.downloadSpeed)}/s`
     : undefined
   if (torrent && !torrent.ready) return { title: 'Procurando peers…', detail: 'Buscando quem tem este vídeo' }
   if (state.buffering && state.bufferPercent != null) {
-    return { title: `Carregando… ${Math.round(state.bufferPercent)}%`, detail: stats }
+    return { title: 'Carregando…', percent: `${Math.round(state.bufferPercent)}%`, detail: stats }
   }
   return { title: state.started ? 'Carregando…' : 'Abrindo o vídeo…', detail: stats }
 }
 
 const editable = (el: EventTarget | null) =>
-  el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))
+  el instanceof HTMLElement &&
+  // a barra de volume fica com o foco depois de usada, mas ninguém digita nela
+  !(el instanceof HTMLInputElement && el.type === 'range') &&
+  (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))
 
 export default function PlayerView({
   title,
@@ -471,9 +474,13 @@ export default function PlayerView({
       <div className="vp-surface" onClick={onSurfaceClick} aria-hidden="true" />
 
       {loading && (
-        <div className="vp-center" role="status">
+        <div className="vp-center">
           <span className="vp-bulb" aria-hidden="true" />
-          <p className="vp-center-title">{lt.title}</p>
+          {/* o leitor de tela ouve só a mudança de etapa, não a porcentagem e a velocidade a cada segundo */}
+          <p className="vp-center-title" role="status">
+            {lt.title}
+            {lt.percent && <span aria-hidden="true"> {lt.percent}</span>}
+          </p>
           {lt.detail && <p className="vp-center-detail">{lt.detail}</p>}
         </div>
       )}
@@ -494,7 +501,12 @@ export default function PlayerView({
           {hasNext && (
             <p className="vp-center-detail" role="status">
               Próximo: {next}
-              {countdown != null && ` · começa em ${countdown} s`}
+              {countdown != null && (
+                <>
+                  <span aria-hidden="true"> · começa em {countdown} s</span>
+                  <span className="sr-only">. Começa em {AUTO_NEXT_SECS} segundos.</span>
+                </>
+              )}
             </p>
           )}
           <div className="vp-card-actions">

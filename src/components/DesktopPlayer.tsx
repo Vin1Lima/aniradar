@@ -241,7 +241,7 @@ export default function DesktopPlayer({
       )}
 
       <div className="torrent-bar">
-        <span role="status">
+        <span>
           <strong>{title}</strong>
           {info?.ready && !lost && (
             <>

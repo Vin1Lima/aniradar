@@ -254,6 +254,25 @@ describe('MpvController', () => {
     expect(events.at(-1)).toEqual({ type: 'error', message: 'O mpv fechou antes de o vídeo começar.' })
   })
 
+  it('volume, mudo e velocidade seguem para o próximo vídeo', () => {
+    const { socket, spawnFn, ctl } = setup()
+    ctl.play('mpv', { url: 'u1', title: 'Ep 1' })
+    expect(spawnFn).toHaveBeenLastCalledWith('mpv', expect.not.arrayContaining([expect.stringMatching(/^--(volume|mute|speed)=/)]))
+    socket.emit('connect')
+    socket.emit('data', line({ event: 'property-change', name: 'volume', data: 45 }))
+    socket.emit('data', line({ event: 'property-change', name: 'mute', data: true }))
+    socket.emit('data', line({ event: 'property-change', name: 'speed', data: 1.5 }))
+    socket.emit('data', line({ event: 'property-change', name: 'time-pos', data: 700 }))
+    ctl.play('mpv', { url: 'u2', title: 'Ep 2' })
+    expect(spawnFn).toHaveBeenLastCalledWith('mpv', expect.arrayContaining(['--volume=45', '--mute=yes', '--speed=1.5']))
+    expect(ctl.current).toMatchObject({ volume: 45, muted: true, speed: 1.5, time: 0 })
+    // fechou o player: outro filme começa na velocidade normal, com o mesmo volume
+    ctl.stop()
+    ctl.resetSpeed()
+    ctl.play('mpv', { url: 'u3', title: 'Duna' })
+    expect(ctl.current).toMatchObject({ volume: 45, speed: 1 })
+  })
+
   it('parar não manda "closed" do mpv antigo', () => {
     const events: MpvEvent[] = []
     const proc = new FakeProc()

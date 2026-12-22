@@ -123,7 +123,7 @@ export default function TorrentPlayer({ infoHash, fallbackLink, initialFile, onS
       )}
 
       <div className="torrent-bar">
-        <span role="status">
+        <span>
           {info?.name ? <strong>{info.name}</strong> : null}
           {info?.ready && !lost && (
             <>
