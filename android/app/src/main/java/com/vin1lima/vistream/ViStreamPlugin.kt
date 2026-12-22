@@ -10,7 +10,9 @@ import com.vin1lima.vistream.player.PlayOptions
 import com.vin1lima.vistream.player.PlayerBus
 import com.vin1lima.vistream.player.PlayerEvents
 import com.vin1lima.vistream.player.PlayerSession
+import com.vin1lima.vistream.player.SubStyle
 import com.vin1lima.vistream.player.isWebUrl
+import com.vin1lima.vistream.player.subStyle
 import com.vin1lima.vistream.update.Updater
 import org.json.JSONObject
 
@@ -83,6 +85,15 @@ class ViStreamPlugin : Plugin() {
                 resumeKey = call.getString("resumeKey"),
                 start = call.getDouble("start"),
                 dub = call.getBoolean("dub") ?: false,
+                sub = call.getObject("sub")?.let {
+                    subStyle(
+                        it.getString("size"),
+                        it.getString("color"),
+                        it.getString("back"),
+                        raised = it.optBoolean("raised"),
+                        force = it.optBoolean("force"),
+                    )
+                } ?: SubStyle(),
             ),
         )
         call.resolve()

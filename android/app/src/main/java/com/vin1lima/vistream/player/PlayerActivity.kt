@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -33,9 +34,13 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.text.Cue
+import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import com.vin1lima.vistream.R
 import com.vin1lima.vistream.helper.HelperRuntime
 import com.vin1lima.vistream.helper.HelperService
@@ -172,6 +177,8 @@ class PlayerActivity : AppCompatActivity() {
             .build()
         player.addListener(listener)
         view.player = player
+        // depois do PlayerView, que desenha as falas como vieram
+        player.addListener(raiseCues)
         view.setShowNextButton(false)
         view.setShowPreviousButton(false)
         // áudio, legenda e velocidade ficam no painel do app: sem o CC e a engrenagem do Media3
@@ -256,6 +263,7 @@ class PlayerActivity : AppCompatActivity() {
         playing = opts
         playStartedAt = SystemClock.elapsedRealtime()
         started = false
+        styleSubtitles(opts.sub)
         hideTracks()
         errorCard.visibility = View.GONE
         endCard.visibility = View.GONE
@@ -294,6 +302,44 @@ class PlayerActivity : AppCompatActivity() {
         resumeOnStart = !visible()
         handler.removeCallbacks(everyProgress)
         handler.postDelayed(everyProgress, PROGRESS_MS)
+    }
+
+    /** Sempre todos os ajustes: o vídeo seguinte volta ao normal se a pessoa desfez a escolha. */
+    private fun styleSubtitles(s: SubStyle) {
+        val subs = view.subtitleView ?: return
+        if (s.size == 1f) subs.setUserDefaultTextSize()
+        else subs.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * s.size)
+        subs.setBottomPaddingFraction(if (s.raised) RAISED_PADDING else SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)
+        if (s.painted) {
+            subs.setStyle(
+                CaptionStyleCompat(
+                    s.color ?: Color.WHITE,
+                    s.back ?: Color.TRANSPARENT,
+                    Color.TRANSPARENT,
+                    if (s.back == null) CaptionStyleCompat.EDGE_TYPE_OUTLINE else CaptionStyleCompat.EDGE_TYPE_NONE,
+                    Color.BLACK,
+                    null,
+                ),
+            )
+        } else {
+            subs.setUserDefaultStyle()
+        }
+        subs.setApplyEmbeddedStyles(!s.force)
+        // o tamanho escolhido vale em toda legenda, como no PC
+        subs.setApplyEmbeddedFontSizes(!s.force && s.size == 1f)
+    }
+
+    private val raiseCues = object : Player.Listener {
+        override fun onCues(cueGroup: CueGroup) {
+            val s = playing?.sub ?: return
+            if (!s.raised || !s.force) return
+            view.subtitleView?.setCues(
+                cueGroup.cues.map { cue ->
+                    if (cue.lineType != Cue.LINE_TYPE_FRACTION) cue
+                    else cue.buildUpon().setLine(raisedLine(cue.line, cue.lineAnchor == Cue.ANCHOR_TYPE_END), Cue.LINE_TYPE_FRACTION).build()
+                },
+            )
+        }
     }
 
     /** A página fechou o vídeo (troca de episódio ou Parar): para já, a tela fecha logo depois. */

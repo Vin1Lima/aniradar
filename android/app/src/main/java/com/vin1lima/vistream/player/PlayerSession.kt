@@ -24,6 +24,8 @@ data class PlayOptions(
     val start: Double? = null,
     /** "Preferir dublado": começa no áudio em português */
     val dub: Boolean = false,
+    /** aparência da legenda */
+    val sub: SubStyle = SubStyle(),
 )
 
 /** Eventos do player para a página (o plugin os repassa como 'mpv' e 'progress'). */
