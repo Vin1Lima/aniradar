@@ -10,7 +10,8 @@ export interface RemoteRow {
 }
 
 export interface Remote {
-  fetchAll(): Promise<RemoteRow[]>
+  /** as linhas da conta (só dos tipos pedidos, se vierem) */
+  fetchAll(kinds?: SyncKind[]): Promise<RemoteRow[]>
   /** grava se a edição for mais nova que a do servidor; false se o servidor tinha uma mais nova */
   put(kind: SyncKind, data: unknown, editedAt: string): Promise<boolean>
   isOwner(): Promise<boolean>
@@ -20,8 +21,9 @@ export interface Remote {
 
 export function supabaseRemote(client: SupabaseClient, userId: string): Remote {
   return {
-    async fetchAll() {
-      const { data, error } = await client.from('user_data').select('kind, data, updated_at').eq('user_id', userId)
+    async fetchAll(kinds) {
+      const all = client.from('user_data').select('kind, data, updated_at').eq('user_id', userId)
+      const { data, error } = await (kinds ? all.in('kind', kinds) : all)
       if (error) throw error
       return (data ?? []) as RemoteRow[]
     },

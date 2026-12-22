@@ -192,3 +192,33 @@ describe('cancelar', () => {
     expect(helper.removeTorrent).not.toHaveBeenCalledWith(hash(2))
   })
 })
+
+describe('pedir o próximo enquanto outra versão abre', () => {
+  const nextOf = (gather: () => Promise<Gathered>) => (t: PlayTarget) =>
+    t.key === '1' ? { target: target(2), gather } : null
+
+  it('o próximo sem versões: nada fica preso e a versão antiga não abre', async () => {
+    const { result } = renderHook(() => useAutoPlay())
+    await act(() => result.current.autoPlay(target(1), async () => found(1, 2), nextOf(async () => found())))
+    const slow = later<string>()
+    helper.addTorrent.mockReturnValueOnce(slow.promise)
+    act(() => result.current.onStall())
+    expect(result.current.starting).toBe(true)
+    await act(async () => result.current.playNext())
+    await act(async () => slow.resolve(hash(2)))
+    expect(result.current.starting).toBe(false)
+    expect(result.current.searching).toBeNull()
+    expect(result.current.active).toBeNull()
+  })
+
+  it('durante a busca do próximo, o vídeo antigo que trava não a cancela', async () => {
+    const search = later<Gathered>()
+    const { result } = renderHook(() => useAutoPlay())
+    await act(() => result.current.autoPlay(target(1), async () => found(1, 2), nextOf(() => search.promise)))
+    act(() => result.current.playNext())
+    act(() => result.current.onStall())
+    await act(async () => search.resolve(found(3)))
+    await waitFor(() => expect(result.current.active?.infoHash).toBe(hash(3)))
+    expect(result.current.session?.target.key).toBe('2')
+  })
+})

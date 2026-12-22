@@ -5,4 +5,4 @@ import { afterEach } from 'vitest'
 afterEach(() => cleanup())
 
 // o jsdom não rola a página
-window.scrollTo = () => {}
+if (typeof window !== 'undefined') window.scrollTo = () => {}

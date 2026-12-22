@@ -254,6 +254,20 @@ describe('MpvController', () => {
     expect(events.at(-1)).toEqual({ type: 'error', message: 'O mpv fechou antes de o vídeo começar.' })
   })
 
+  it('depois de parar não sobra nada do vídeo que passou: o próximo não abre no fim nem no meio', () => {
+    const { socket, ctl } = setup()
+    ctl.play('mpv', { url: 'u1', title: 'Ep 5' })
+    socket.emit('connect')
+    socket.emit('data', line({ event: 'property-change', name: 'volume', data: 45 }))
+    socket.emit('data', line({ event: 'property-change', name: 'duration', data: 1440 }))
+    socket.emit('data', line({ event: 'property-change', name: 'time-pos', data: 1440 }))
+    socket.emit('data', line({ event: 'playback-restart' }))
+    socket.emit('data', line({ event: 'property-change', name: 'eof-reached', data: true }))
+    expect(ctl.current).toMatchObject({ started: true, ended: true })
+    ctl.stop()
+    expect(ctl.current).toMatchObject({ started: false, ended: false, time: 0, duration: null, volume: 45 })
+  })
+
   it('volume, mudo e velocidade seguem para o próximo vídeo', () => {
     const { socket, spawnFn, ctl } = setup()
     ctl.play('mpv', { url: 'u1', title: 'Ep 1' })

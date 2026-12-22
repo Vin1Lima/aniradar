@@ -292,4 +292,7 @@ it('link de senha que já não vale: avisa ao confirmar e não troca nada', asyn
   await userEvent.click(screen.getByRole('button', { name: 'Trocar a senha' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Este link não vale mais.')
   expect(auth.updateUser).not.toHaveBeenCalled()
+  // e dá para sair daqui e pedir outro
+  await userEvent.click(screen.getByRole('button', { name: 'Voltar para entrar' }))
+  expect(await screen.findByRole('form', { name: 'Entrar' })).toBeInTheDocument()
 })

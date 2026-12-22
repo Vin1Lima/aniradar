@@ -18,7 +18,9 @@ import { gatherVersions } from '../lib/sources'
 import { displayTitle } from '../lib/text'
 import { useAutoPlay } from '../lib/useAutoPlay'
 import type { NextOf, PlayTarget } from '../lib/useAutoPlay'
+import { useList } from '../lib/useList'
 import { useWatched } from '../lib/useWatched'
+import { currentEpisode } from '../lib/watched'
 import { fromFeed, sortVersions } from '../lib/versions'
 import type { Version } from '../lib/versions'
 import Countdown from './Countdown'
@@ -215,9 +217,12 @@ export default function EpisodeList({ media, startAt }: Props) {
 
   // o episódio em que a pessoa está: o último que tocou ou, sem registro aqui, o do link
   const watched = useWatched()[String(media.id)]
-  const hereNumber = Number(watched?.episode ?? startAt ?? NaN)
+  const inList = useList().list[String(media.id)]
+  const hereNumber = Number((watched && currentEpisode(watched, inList)) ?? startAt ?? NaN)
   const here = !movie && Number.isInteger(hereNumber) && hereNumber > 0 ? hereNumber : null
-  const finished = !!watched && isFinished(watched.resumeKey)
+  // a lista já passou do último que tocou: o de agora ainda não começou
+  const started = !watched || watched.episode === String(here)
+  const finished = !!watched && started && isFinished(watched.resumeKey)
   // o mesmo episódio ou, se ele terminou, o seguinte
   const upNext = here === null ? null : finished ? nextOf(target(here)) : { target: target(here), gather: gather(here) }
   const canContinue =
@@ -346,7 +351,7 @@ export default function EpisodeList({ media, startAt }: Props) {
           >
             {play.searching === upNext.target.key
               ? 'Procurando…'
-              : `▶ ${finished ? 'Assistir' : 'Continuar'} Ep ${upNext.target.key}`}
+              : `▶ ${finished || !started ? 'Assistir' : 'Continuar'} Ep ${upNext.target.key}`}
           </button>
         </div>
       )}

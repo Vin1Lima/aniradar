@@ -189,6 +189,9 @@ export function useAutoPlay(show?: WatchedShow) {
    */
   async function autoPlay(target: PlayTarget, gather: () => Promise<Gathered>, nextOf?: NextOf, fromPlayer = false) {
     const my = ++run.current
+    // uma versão ainda abrindo (troca automática) não pode aparecer no meio desta busca
+    torrent.cancel()
+    setBusy(false)
     nextOfRef.current = nextOf ?? null
     // pedido do player (próximo episódio): ele fica aberto mostrando a busca
     if (fromPlayer) void desktop()?.mpv.prepare({ title: target.title, resumeKey: target.title, searching: true })
@@ -239,8 +242,8 @@ export function useAutoPlay(show?: WatchedShow) {
 
   /** A versão não começou a tocar (parou de baixar ou o player deu erro): tenta a próxima da fila. */
   function onStall(reason?: string) {
-    // já trocando: o aviso é do player que está saindo
-    if (!session || startingRef.current) return
+    // já trocando, ou procurando o próximo: o aviso é do player que está saindo
+    if (!session || startingRef.current || searching !== null) return
     const { queue, index } = session
     if (queue.length === 1) {
       giveUp(session, `Essa versão não começou a tocar. Escolha outra na lista.${reason ? ` (${reason})` : ''}`)

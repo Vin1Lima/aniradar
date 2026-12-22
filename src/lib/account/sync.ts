@@ -121,6 +121,10 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
     emit()
     // a posição do vídeo é gravada a cada 5 s enquanto toca: envia a cada 15 s, sem adiar
     if (kind === 'resume' && timers.has(kind)) return
+    schedule(kind)
+  }
+
+  function schedule(kind: SyncKind) {
     clearTimeout(timers.get(kind))
     timers.set(
       kind,
@@ -174,19 +178,20 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
    * Lista, posições e assistidos: junta com o que está na conta, item por item, e envia o resultado.
    * Assim dois aparelhos que mudaram coisas diferentes ficam com as duas mudanças.
    */
-  async function sendMerged(kind: SyncKind, rows: RemoteRow[]) {
+  async function sendMerged(kind: SyncKind) {
     for (let i = 0; i < MERGE_TRIES && !stopped; i++) {
       const editedAt = state.pending[kind]
       if (!editedAt) return
-      const row = (i === 0 ? rows : await remote.fetchAll()).find((r) => r.kind === kind)
+      const row = (await remote.fetchAll([kind])).find((r: RemoteRow) => r.kind === kind)
       if (stopped) return
       const local = readKind(storage, kind)
       const merged = row ? mergeKind(kind, local, row.data) : local
       if (row && !sameItems(merged, local)) writeKind(storage, kind, merged)
       let done = merged === undefined || (!!row && sameItems(merged, row.data))
       if (!done) {
-        // a junção já tem o que está no servidor: vale mesmo que o relógio daqui esteja atrasado
-        const at = row ? new Date(Math.max(time(editedAt), time(row.updated_at) + 1)).toISOString() : editedAt
+        // só um instante depois da linha que foi juntada: se outro aparelho gravou nesse meio tempo, o
+        // servidor recusa e a junção recomeça com o que ele mandou (a hora daqui passaria por cima)
+        const at = row ? new Date(time(row.updated_at) + 1).toISOString() : editedAt
         done = await remote.put(kind, merged, at)
       }
       if (!done) continue
@@ -208,13 +213,12 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
       try {
         // nunca envia sem ter baixado a conta antes: o envio substitui o tipo inteiro
         if (!state.synced) await pullNow()
-        const rows = SYNC_KINDS.some((k) => state.pending[k] && mergesByItem(k)) ? await remote.fetchAll() : []
         for (const kind of SYNC_KINDS) {
           const editedAt = state.pending[kind]
           if (!editedAt || stopped) continue
           if (mergesByItem(kind)) {
             try {
-              await sendMerged(kind, rows)
+              await sendMerged(kind)
             } catch (err) {
               if (!isRejection(err)) throw err
               rejected.add(kind)
@@ -249,6 +253,12 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
         offline = true
       }
       if (defaultsChanged && owner) await publishDefaults()
+      // outro aparelho gravou na frente em todas as tentativas: tenta de novo daqui a pouco
+      if (!offline && !stopped) {
+        for (const kind of SYNC_KINDS) {
+          if (state.pending[kind] && !rejected.has(kind) && !timers.has(kind)) schedule(kind)
+        }
+      }
       emit()
       return waiting() === 0
     })

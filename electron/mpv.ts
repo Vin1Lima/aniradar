@@ -182,7 +182,6 @@ export class MpvController {
     const my = ++this.run
     const { volume, muted, speed } = this.state
     const sound = { volume, muted, speed }
-    this.state = { ...INITIAL_STATE, ...sound }
     this.started = false
     this.failed = false
     this.dub = opts.dub === true
@@ -315,6 +314,9 @@ export class MpvController {
 
   stop() {
     this.run++
+    // o próximo player lê este estado ao abrir: do vídeo que passou só ficam o som e a velocidade
+    const { volume, muted, speed } = this.state
+    this.state = { ...INITIAL_STATE, volume, muted, speed }
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
     const proc = this.proc

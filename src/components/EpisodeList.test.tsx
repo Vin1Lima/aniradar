@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AniListEpisodeInfo } from '../api/anilist'
@@ -45,7 +45,8 @@ vi.mock('../lib/addons', async (orig) => {
 
 import { saveResume } from '../lib/resume'
 import { clearSourcesCache } from '../lib/sources'
-import { recordWatched } from '../lib/watched'
+import { loadList, saveList } from '../lib/list'
+import { continueItems, loadWatched, recordWatched } from '../lib/watched'
 import EpisodeList from './EpisodeList'
 import MalScore from './MalScore'
 
@@ -458,7 +459,8 @@ describe('continuar o anime', () => {
     api.getMalEpisodes.mockResolvedValue(page([ep(1), ep(2)]))
     render(<EpisodeList media={titled()} startAt="2" />)
     expect(await screen.findByRole('button', { name: '▶ Continuar Ep 2' })).toBeInTheDocument()
-    expect(scroll).toHaveBeenCalled()
+    // o efeito roda logo depois de o botão aparecer
+    await waitFor(() => expect(scroll).toHaveBeenCalled())
   })
 })
 
@@ -470,4 +472,19 @@ it('os episódios aparecem sem esperar os extras do AniList, que entram depois',
   expect(await screen.findByText('Episódio 1')).toBeInTheDocument()
   extras({ official: [{ title: 'Episode 1 - x', url: 'https://www.crunchyroll.com/1', site: 'Crunchyroll', thumbnail: null }], aired: [] })
   expect(await screen.findByRole('link', { name: /Crunchyroll/ })).toBeInTheDocument()
+})
+
+it('o +1 na lista depois do último episódio: a página oferece o mesmo que o cartão', async () => {
+  localStorage.setItem('aniradar:feeds:default:v1', 'https://feeds.test/rss?q={q}')
+  helper.loadFeedXml.mockResolvedValue(FEED)
+  api.getMalEpisodes.mockResolvedValue(page([ep(1), ep(2)]))
+  recordWatched({ id: 1, title: 'Frieren', cover: '' }, '1', 'k', localStorage, 1000)
+  const now = Date.now()
+  saveList(localStorage, {
+    1: { id: 1, title: 'Frieren', cover: '', status: 'WATCHING', progress: 1, score: null, totalEpisodes: 28, updatedAt: now },
+  })
+  expect(continueItems(loadWatched(), loadList(localStorage), () => undefined)[0].to).toBe('/anime/1?ep=2')
+  render(<EpisodeList media={titled()} startAt="2" />)
+  expect(await screen.findByRole('button', { name: '▶ Assistir Ep 2' })).toBeInTheDocument()
+  expect((await screen.findByText('Episódio 2')).closest('li')).toHaveAttribute('aria-current', 'true')
 })

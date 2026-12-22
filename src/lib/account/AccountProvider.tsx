@@ -228,9 +228,11 @@ export function AccountProvider({ children, client = supabase }: { children: Rea
       if (recoveryLink && 'access_token' in recoveryLink && !linkUsed.current) {
         const { error } = await client.auth.setSession(recoveryLink)
         if (error) {
-          return isAuthRetryableFetchError(error)
-            ? authMessage(error)
-            : 'Este link não vale mais. Peça outro em "Esqueci a senha".'
+          if (isAuthRetryableFetchError(error)) return authMessage(error)
+          const message = 'Este link não vale mais. Peça outro em "Esqueci a senha".'
+          // sem isso a tela só ofereceria tentar o mesmo link de novo
+          setRecovery({ error: message, email: null })
+          return message
         }
         linkUsed.current = true
       }
@@ -246,9 +248,10 @@ export function AccountProvider({ children, client = supabase }: { children: Rea
       const sync = syncRef.current
       if (sync && !(await sync.signOut(force))) {
         const { offline, rejected } = sync.status()
-        return !offline && rejected.length > 0
+        if (offline) return 'Sem internet: suas mudanças ainda não foram enviadas. Conecte e tente de novo.'
+        return rejected.length > 0
           ? 'A conta não aceitou parte dos seus dados. Sair agora apaga essa parte deste aparelho.'
-          : 'Sem internet: suas mudanças ainda não foram enviadas. Conecte e tente de novo.'
+          : 'Suas mudanças ainda estão sendo enviadas. Tente de novo em instantes.'
       }
       // só neste computador: as outras sessões da conta continuam
       await client.auth.signOut({ scope: 'local' })

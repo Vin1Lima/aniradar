@@ -12,9 +12,9 @@ function fakeRemote(rows: RemoteRow[] = [], owner = false) {
   const db = new Map(rows.map((r) => [r.kind, r]))
   let offline = false
   const remote = {
-    fetchAll: vi.fn(async () => {
+    fetchAll: vi.fn(async (kinds?: SyncKind[]) => {
       if (offline) throw new Error('rede')
-      return [...db.values()]
+      return [...db.values()].filter((r) => !kinds || kinds.includes(r.kind))
     }),
     put: vi.fn(async (kind: SyncKind, data: unknown, editedAt: string) => {
       if (offline) throw new Error('rede')
@@ -354,5 +354,48 @@ it('tipo recusado volta a ser enviado na próxima vez (o banco pode ter mudado)'
   accepts = true
   await sync.flush()
   expect(db.get('prefs')?.data).toEqual({ ptDub: true })
+  sync.stop()
+})
+
+it('dois aparelhos enviando ao mesmo tempo: nenhuma mudança se perde', async () => {
+  const { remote, db } = fakeRemote([{ kind: 'list', data: {}, updated_at: '2026-12-20T00:00:00.000Z' }])
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  saveList(localStorage, { '1': entry(1, Date.now()) })
+  // o outro aparelho grava entre a leitura e a gravação deste, com uma mudança feita um pouco antes
+  const put = remote.put.getMockImplementation()!
+  remote.put.mockImplementationOnce(async (...args) => {
+    db.set('list', { kind: 'list', data: { '2': entry(2, Date.now() - 500) }, updated_at: '2026-12-20T00:00:00.001Z' })
+    return put(...args)
+  })
+  await sync.flush()
+  expect(Object.keys(db.get('list')!.data as object).sort()).toEqual(['1', '2'])
+  expect(Object.keys(listJson()).sort()).toEqual(['1', '2'])
+  expect(sync.status().pending).toBe(0)
+  sync.stop()
+})
+
+it('a posição do vídeo baixa só as posições, não a conta inteira a cada 15 s', async () => {
+  const { remote } = fakeRemote([{ kind: 'list', data: {}, updated_at: '2026-12-20T00:00:00Z' }])
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  remote.fetchAll.mockClear()
+  saveResume('Ep 1', 700, 1400)
+  await sync.flush()
+  expect(remote.fetchAll.mock.calls).toEqual([[['resume']]])
+  sync.stop()
+})
+
+it('outro aparelho ganhou todas as tentativas: envia de novo sozinho', async () => {
+  const { remote, db } = fakeRemote([{ kind: 'list', data: {}, updated_at: '2026-12-20T00:00:00.000Z' }])
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  saveList(localStorage, { '1': entry(1, Date.now()) })
+  for (let i = 0; i < 3; i++) remote.put.mockResolvedValueOnce(false)
+  await sync.flush()
+  expect(sync.status().pending).toBe(1)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(db.get('list')!.data).toHaveProperty('1')
+  expect(sync.status().pending).toBe(0)
   sync.stop()
 })

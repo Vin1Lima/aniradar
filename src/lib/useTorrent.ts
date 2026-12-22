@@ -85,5 +85,10 @@ export function useTorrent() {
     setActive(null)
   }, [])
 
-  return { active, watch, stop }
+  /** Desiste do que ainda está abrindo; o que já toca continua. */
+  const cancel = useCallback(() => {
+    runRef.current++
+  }, [])
+
+  return { active, watch, stop, cancel }
 }

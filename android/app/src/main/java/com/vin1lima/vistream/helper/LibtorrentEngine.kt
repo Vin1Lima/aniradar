@@ -48,10 +48,11 @@ class LibtorrentEngine(private val root: File, private val state: StateStore? = 
                 .getOrElse { throw HelperException(400, "Arquivo .torrent inválido.") }
                 .infoHash().toHex()
         }
-        current?.takeIf { it != hash }?.let { remove(it) }
+        val removed = current?.takeIf { it != hash }?.also { remove(it) } != null
         if (handle(hash) == null) {
             // depois de apagar o vídeo anterior, que devolve o espaço dele
-            lowSpace(root.usableSpace)?.let { throw HelperException(507, it) }
+            val low = if (removed) lowSpaceAfterRemoval({ root.usableSpace }) else lowSpace(root.usableSpace)
+            low?.let { throw HelperException(507, it) }
             val dir = File(root, hash).apply { mkdirs() }
             when (input) {
                 is TorrentInput.Magnet ->

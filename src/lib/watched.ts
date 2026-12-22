@@ -116,12 +116,19 @@ export function episodeText(episode: string): string {
 }
 
 /** A página do título, já no episódio. */
-const linkOf = (w: Watched, episode = w.episode) =>
+const linkOf = (w: Watched, episode: string) =>
   `${w.kind ? `/titulo/${w.kind}/${w.id}` : `/anime/${w.id}`}?ep=${encodeURIComponent(episode)}`
 
-/** Na lista, "Ep 6 de 12" são os vistos: o que vem é o 7. Série não diz a temporada: fica o que tocou. */
-const listEpisode = (e: ListEntry, w: Watched) =>
-  w.kind ? w.episode : String(Math.min(e.progress + 1, e.totalEpisodes ?? Infinity))
+/** O +1 da lista depois deste episódio: vale o progresso da lista (o toque mostra o efeito). */
+const listIsNewer = (w: Watched, e: ListEntry | undefined): e is ListEntry =>
+  e?.status === 'WATCHING' && e.updatedAt > w.at
+
+/**
+ * O episódio em que a pessoa está, no cartão e na página. Na lista, "Ep 6 de 12" são os vistos: o que
+ * vem é o 7. Série não diz a temporada: fica o que tocou.
+ */
+export const currentEpisode = (w: Watched, e: ListEntry | undefined): string =>
+  !w.kind && listIsNewer(w, e) ? String(Math.min(e.progress + 1, e.totalEpisodes ?? Infinity)) : w.episode
 
 /**
  * A linha "Continuar assistindo": primeiro o que foi assistido (mais recente antes, até 20), depois
@@ -143,12 +150,10 @@ export function continueItems(
       const rest = secs === undefined ? '' : mins === 1 ? ' · falta 1 min' : ` · faltam ${mins} min`
       const entry = list[key]
       const inList = entry?.status === 'WATCHING'
-      // o +1 da lista depois deste episódio: vale o progresso da lista (o toque mostra o efeito)
-      const byList = inList && entry.updatedAt > w.at
-      const subtitle = byList ? progressLabel(entry) : episodeText(w.episode) + rest
+      const subtitle = listIsNewer(w, entry) ? progressLabel(entry) : episodeText(w.episode) + rest
       return {
         key,
-        to: linkOf(w, byList ? listEpisode(entry, w) : w.episode),
+        to: linkOf(w, currentEpisode(w, entry)),
         title: w.title,
         cover: w.cover,
         subtitle,

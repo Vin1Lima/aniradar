@@ -70,6 +70,18 @@ fun lowSpace(freeBytes: Long): String? =
     if (freeBytes <= 0 || freeBytes >= MIN_FREE_BYTES) null
     else "Só há ${freeBytes / (1024 * 1024)} MB livres no celular, pouco para baixar o vídeo. Libere espaço e tente de novo."
 
+/**
+ * O mesmo aviso logo depois de apagar o vídeo anterior: o espaço dele só volta quando os arquivos
+ * fecham, então espera até 2 s antes de reclamar.
+ */
+fun lowSpaceAfterRemoval(freeBytes: () -> Long, pause: () -> Unit = { Thread.sleep(200) }): String? {
+    repeat(10) {
+        lowSpace(freeBytes()) ?: return null
+        pause()
+    }
+    return lowSpace(freeBytes())
+}
+
 private val VIDEO_TYPES = mapOf(
     "mp4" to "video/mp4",
     "m4v" to "video/mp4",
