@@ -8,6 +8,7 @@ import {
   clearKinds,
   hasLocalData,
   kindOfKey,
+  mergeFields,
   mergeKind,
   mergesByItem,
   readKind,
@@ -47,6 +48,8 @@ interface State {
   seen: Partial<Record<SyncKind, string>>
   /** a cópia local já foi igualada à conta pelo menos uma vez */
   synced: boolean
+  /** as preferências na última vez em que eram iguais às da conta */
+  prefs?: unknown
 }
 
 /** quantas vezes juntar de novo quando outro aparelho grava bem na hora do envio */
@@ -148,6 +151,7 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
     for (const row of rows) {
       if (!SYNC_KINDS.includes(row.kind)) continue
       const forced = force.includes(row.kind)
+      if (row.kind === 'prefs' && (forced || !state.pending.prefs || !state.synced)) state.prefs = row.data
       if (state.pending[row.kind] && !forced) {
         // editado aqui antes do primeiro download da conta: junta, para não apagar o da conta
         if (!state.synced) writeKind(storage, row.kind, mergeKind(row.kind, readKind(storage, row.kind), row.data))
@@ -175,7 +179,7 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
   }
 
   /**
-   * Lista, posições e assistidos: junta com o que está na conta, item por item, e envia o resultado.
+   * Lista, posições, assistidos e preferências: junta com o que está na conta, item por item, e envia.
    * Assim dois aparelhos que mudaram coisas diferentes ficam com as duas mudanças.
    */
   async function sendMerged(kind: SyncKind) {
@@ -185,7 +189,7 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
       const row = (await remote.fetchAll([kind])).find((r: RemoteRow) => r.kind === kind)
       if (stopped) return
       const local = readKind(storage, kind)
-      const merged = row ? mergeKind(kind, local, row.data) : local
+      const merged = !row ? local : kind === 'prefs' ? mergeFields(state.prefs, local, row.data) : mergeKind(kind, local, row.data)
       if (row && !sameItems(merged, local)) writeKind(storage, kind, merged)
       let done = merged === undefined || (!!row && sameItems(merged, row.data))
       if (!done) {
@@ -195,6 +199,7 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
         done = await remote.put(kind, merged, at)
       }
       if (!done) continue
+      if (kind === 'prefs') state.prefs = merged
       if (state.pending[kind] === editedAt) delete state.pending[kind]
       // o servidor guarda a hora dele (limita relógio adiantado): o próximo download a registra
       delete state.seen[kind]
@@ -216,7 +221,7 @@ export function createSync(opts: { remote: Remote; userId: string; storage?: Sto
         for (const kind of SYNC_KINDS) {
           const editedAt = state.pending[kind]
           if (!editedAt || stopped) continue
-          if (mergesByItem(kind)) {
+          if (mergesByItem(kind) || kind === 'prefs') {
             try {
               await sendMerged(kind)
             } catch (err) {

@@ -100,6 +100,10 @@ class SkipTest {
         main { activity.findViewById<View>(R.id.player_upnext_watch).performClick() }
         assertEquals(1, next)
         assertEquals(seen.last().second!!, seen.last().first, 0.001)
+        // o vídeo sai da tela: a última gravação não desfaz o visto
+        PlayerBus.stop()
+        SystemClock.sleep(500)
+        assertEquals(seen.last().second!!, seen.last().first, 0.001)
     }
 
     private fun visible(id: Int): Boolean {

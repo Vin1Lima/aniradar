@@ -16,6 +16,8 @@ export interface WatchedShow {
   kind?: 'series'
   title: string
   cover: string
+  /** total de episódios agora, na contagem da lista */
+  total?: number
 }
 
 export interface Watched extends WatchedShow {
@@ -98,8 +100,8 @@ export function recordWatched(
   ordinal?: number,
 ) {
   const all = loadWatched(storage)
-  const { id, title, cover } = show
-  all[String(id)] = { id, ...(show.kind ? { kind: show.kind } : {}), title, cover, episode, resumeKey, at: after(all[String(id)], now), ...(ordinal ? { ordinal } : {}) }
+  const { id, title, cover, total } = show
+  all[String(id)] = { id, ...(show.kind ? { kind: show.kind } : {}), title, cover, episode, resumeKey, at: after(all[String(id)], now), ...(ordinal ? { ordinal } : {}), ...(total ? { total } : {}) }
   save(storage, all)
 }
 

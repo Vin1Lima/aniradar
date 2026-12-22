@@ -6,7 +6,7 @@ import { formatBytes } from '../lib/feed'
 import type { TorrentInfo } from '../lib/helper'
 import { formatTime, MAX_VOLUME, SPEEDS } from '../lib/playerState'
 import type { PlayerCommand, PlayerState, TimeRange } from '../lib/playerState'
-import { partAt, reachesEnd, SKIP_LABEL } from '../lib/skip'
+import { partAt, reachesEnd, SKIP_LABEL, UP_NEXT_SECS } from '../lib/skip'
 import type { FittedPart, SkipKind } from '../lib/skip'
 import type { SubStyle } from '../lib/subStyle'
 import SubStyleOptions from './SubStyleOptions'
@@ -22,8 +22,6 @@ const SKIPPED: Record<SkipKind, [done: string, undo: string]> = {
   recap: ['Recapitulação pulada', 'Ver a recapitulação'],
   credits: ['Créditos pulados', 'Ver os créditos'],
 }
-/** O aviso do próximo episódio aparece nestes últimos segundos. */
-export const UP_NEXT_SECS = 40
 /** No fim, o próximo começa sozinho depois desta contagem. */
 export const AUTO_NEXT_SECS = 10
 
@@ -240,7 +238,7 @@ function TracksMenu({ state, subStyle, onSubStyle, onCommand }: Pick<Props, 'sta
   const subs = state.tracks.filter((t) => t.type === 'sub')
   const subOn = subs.some((t) => t.selected)
   return (
-    <div className="vp-menu" role="dialog" aria-label="Áudio e legendas" onClick={(e) => e.stopPropagation()}>
+    <div className="vp-menu" role="dialog" aria-label="Áudio e legendas" onClick={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
       <section>
         <h3>Áudio</h3>
         {audio.length === 0 && <p className="vp-menu-empty">Sem faixas de áudio.</p>}

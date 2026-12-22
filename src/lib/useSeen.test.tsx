@@ -29,10 +29,15 @@ it('terminar o vídeo atualiza a lista, uma vez só', () => {
   off()
 })
 
-it('o que terminou antes de abrir o app também conta', () => {
+it('o que terminou antes de abrir o app também conta, e vai para a conta (que só ouve depois)', async () => {
   saveResume('Frieren — Ep 5', 1430, 1440)
+  const written = vi.fn()
   renderHook(() => useSeen())
+  const off = onWrite((k) => k === STORAGE_KEY && written())
+  await act(() => new Promise((r) => setTimeout(r, 10)))
   expect(progress()).toBe(5)
+  expect(written).toHaveBeenCalledTimes(1)
+  off()
 })
 
 it('o fim que veio de outro aparelho muda a lista e a mudança vai para a conta', async () => {

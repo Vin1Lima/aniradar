@@ -140,6 +140,22 @@ export function mergeKind(kind: SyncKind, local: unknown, account: unknown): unk
   }
 }
 
+/**
+ * As preferências são independentes: o que mudou aqui desde a última vez igual à conta (`base`) entra no
+ * que a conta tem agora, sem apagar o que outro aparelho escolheu.
+ */
+export function mergeFields(base: unknown, local: unknown, account: unknown): unknown {
+  const was = isRecord(base) ? base : {}
+  const here = isRecord(local) ? local : {}
+  const out: Record<string, unknown> = { ...(isRecord(account) ? account : {}) }
+  for (const key of new Set([...Object.keys(was), ...Object.keys(here)])) {
+    if (sameItems(was[key], here[key])) continue
+    if (key in here) out[key] = here[key]
+    else delete out[key]
+  }
+  return out
+}
+
 const PAID = ['realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'torbox', 'offcloud', 'easydebrid', 'putio']
 const PAID_RE = new RegExp(PAID.join('|'), 'i')
 const SECRET_WORD = /api_?key|token|passkey|password|secret/i

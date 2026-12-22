@@ -85,6 +85,8 @@ class PlayerActivity : AppCompatActivity() {
     private var started = false
     private var dismissed = false
     private var countdown: Int? = null
+    /** já contou como visto ao passar para o próximo: a posição não é mais mandada */
+    private var passed = false
     /** capítulos do arquivo aberto */
     private var chapters: List<ChapterMark> = emptyList()
     /** trechos já pulados sozinhos neste vídeo: dá para voltar e ver */
@@ -277,6 +279,7 @@ class PlayerActivity : AppCompatActivity() {
         playing = opts
         playStartedAt = SystemClock.elapsedRealtime()
         started = false
+        passed = false
         chapters = emptyList()
         styleSubtitles(opts.sub)
         hideTracks()
@@ -627,9 +630,15 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun currentPart(): FittedPart? {
         if (!started || player.playbackState == Player.STATE_ENDED || errorCard.visibility == View.VISIBLE) return null
+        return partAt(fittedParts(), player.currentPosition / 1000.0)
+    }
+
+    /** O que a página mandou para este vídeo (e não para o que acabou de sair). */
+    private fun skipData() = PlayerBus.skip?.takeIf { it.title == session?.title }
+
+    private fun fittedParts(): List<FittedPart> {
         val duration = duration()
-        val online = PlayerBus.skip?.takeIf { it.title == session?.title }?.parts.orEmpty()
-        return partAt(fitParts(chapterParts(chapters, duration), online, duration), player.currentPosition / 1000.0)
+        return fitParts(chapterParts(chapters, duration), skipData()?.parts.orEmpty(), duration)
     }
 
     /** Créditos que vão até o fim: em vez de pular, o próximo episódio é oferecido mais cedo. */
@@ -637,7 +646,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun updateSkip() {
         val part = currentPart()
-        if (part != null && part.exact && part.kind != SkipKind.CREDITS && PlayerBus.skip?.auto == true && autoSkipped.add(part)) {
+        if (part != null && part.exact && part.kind != SkipKind.CREDITS && skipData()?.auto == true && autoSkipped.add(part)) {
             seekTo(part.end)
             undo = part
             undoUntil = SystemClock.elapsedRealtime() + UNDO_MS
@@ -707,10 +716,13 @@ class PlayerActivity : AppCompatActivity() {
         countdown = null
         endCard.visibility = View.GONE
         upNext.visibility = View.GONE
-        // passar para o próximo (nos créditos, por exemplo) conta o episódio como visto
+        // nos créditos ou quase no fim, conta como visto; antes disso, a posição fica guardada
         val opts = playing
         val duration = duration()
-        if (started && opts != null && duration != null) PlayerBus.events?.progress(resumeKey(opts), duration, duration)
+        if (started && opts != null && duration != null && nearlyOver(fittedParts(), player.currentPosition / 1000.0, duration)) {
+            PlayerBus.events?.progress(resumeKey(opts), duration, duration)
+            passed = true
+        } else sendProgress()
         PlayerBus.events?.next()
     }
 
@@ -746,7 +758,7 @@ class PlayerActivity : AppCompatActivity() {
         if (!started) return
         val time = player.currentPosition / 1000.0
         PlayerBus.savePosition(time)
-        PlayerBus.events?.progress(resumeKey(opts), time, duration())
+        if (!passed) PlayerBus.events?.progress(resumeKey(opts), time, duration())
     }
 
     private fun resumeKey(opts: PlayOptions) = opts.resumeKey ?: session?.resumeKey ?: opts.title
@@ -791,7 +803,6 @@ class PlayerActivity : AppCompatActivity() {
         private const val PROGRESS_MS = 15_000L
         private const val TRACKS_IDLE_MS = 8_000L
         private const val TRACKS_WIDTH = 0.6f
-        private const val UP_NEXT_SECS = 40
         private const val UNDO_MS = 5_000L
         private const val AUTO_NEXT_SECS = 10
         private const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"

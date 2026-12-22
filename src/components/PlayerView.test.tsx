@@ -30,6 +30,15 @@ const torrent = (ready: boolean): TorrentInfo => ({
   files: [],
 })
 
+it('rolar o menu de áudio e legendas não muda o volume', async () => {
+  const { onCommand, container } = setup()
+  await userEvent.click(screen.getByRole('button', { name: 'Áudio e legendas' }))
+  fireEvent.wheel(screen.getByRole('dialog', { name: 'Áudio e legendas' }), { deltaY: 100 })
+  expect(onCommand).not.toHaveBeenCalled()
+  fireEvent.wheel(container.firstElementChild!, { deltaY: 100 })
+  expect(onCommand).toHaveBeenCalledWith(expect.objectContaining({ type: 'volume' }))
+})
+
 function setup(over: Partial<Parameters<typeof PlayerView>[0]> = {}) {
   const onCommand = vi.fn<(c: PlayerCommand) => void>()
   const onWindow = vi.fn()

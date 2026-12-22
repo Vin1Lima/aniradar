@@ -30,8 +30,35 @@ class SkipPartsTest {
         assertEquals(listOf(SkipPart(SkipKind.INTRO, 90.0, 180.0)), chapterParts(cold, 1400.0))
     }
 
+    @Test fun aberturaComOutroNomeMostraQueIntroEACenaInicial() {
+        for (title in listOf("Opening Theme", "Opening Credits", "OP - Song", "Theme Song", "OP1", "OP 2")) {
+            val cold = listOf(c("Intro", 0.0), c(title, 100.0), c("A", 190.0))
+            assertEquals(title, listOf(SkipPart(SkipKind.INTRO, 100.0, 190.0)), chapterParts(cold, 1400.0))
+        }
+        for (title in listOf("Opening Scene", "Main Theme")) {
+            assertTrue(title, chapterParts(listOf(c("Intro", 0.0), c(title, 100.0), c("A", 190.0)), 1400.0).isEmpty())
+        }
+    }
+
+    @Test fun introEPalpiteEAInternetVence() {
+        val guess = listOf(SkipPart(SkipKind.INTRO, 0.0, 90.0, scene = true))
+        assertEquals(listOf(FittedPart(SkipKind.INTRO, 0.0, 90.0, exact = false)), fitParts(guess, emptyList(), 1400.0))
+        assertEquals(listOf(FittedPart(SkipKind.INTRO, 10.0, 100.0, exact = true)), fitParts(guess, listOf(intro), 1400.0))
+    }
+
+    @Test fun passarParaOProximoSoContaNoFim() {
+        val credits = listOf(FittedPart(SkipKind.CREDITS, 1200.0, 1290.0, exact = true))
+        assertFalse(nearlyOver(emptyList(), 120.0, 1440.0))
+        assertFalse(nearlyOver(emptyList(), 1290.0, 1440.0))
+        assertTrue(nearlyOver(emptyList(), 1296.0, 1440.0))
+        assertFalse(nearlyOver(credits, 1199.0, 1440.0))
+        assertTrue(nearlyOver(credits, 1201.0, 1440.0))
+        assertTrue(nearlyOver(emptyList(), 200.0, 240.0))
+        assertFalse(nearlyOver(listOf(FittedPart(SkipKind.CREDITS, 60.0, 90.0, exact = true)), 100.0, 1440.0))
+    }
+
     @Test fun introSozinhaPrecisaDeTamanhoDeAbertura() {
-        assertEquals(listOf(SkipPart(SkipKind.INTRO, 30.0, 120.0)), chapterParts(listOf(c("Intro", 30.0), c("A", 120.0)), 1400.0))
+        assertEquals(listOf(SkipPart(SkipKind.INTRO, 30.0, 120.0, scene = true)), chapterParts(listOf(c("Intro", 30.0), c("A", 120.0)), 1400.0))
         assertTrue(chapterParts(listOf(c("Intro", 0.0), c("A", 300.0)), 1400.0).isEmpty())
         assertTrue(chapterParts(listOf(c("Intro", 0.0), c("A", 10.0)), 1400.0).isEmpty())
     }

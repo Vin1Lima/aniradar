@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { DesktopBridge, PlayerSession, SkipInfo } from '../lib/desktop'
 import { INITIAL_STATE } from '../lib/playerState'
 import type { PlayerState } from '../lib/playerState'
-import { resumePosition } from '../lib/resume'
+import { isFinished, resumePosition } from '../lib/resume'
 
 vi.mock('../lib/helper', () => ({ torrentInfo: vi.fn(() => new Promise(() => {})) }))
 
@@ -60,6 +60,25 @@ it('mostra o vídeo aberto, manda comandos e guarda a posição ao fechar', asyn
   await userEvent.click(screen.getByRole('button', { name: 'Fechar o player' }))
   expect(player.close).toHaveBeenCalled()
   expect(resumePosition('Duna')).toBe(754)
+})
+
+it('ir para o próximo no meio guarda a posição; quase no fim, conta como visto', async () => {
+  vi.mocked(player.session).mockResolvedValue({
+    session: { title: 'Ep 1', resumeKey: 'Ep 1', next: 'Ep 2' },
+    state: { ...INITIAL_STATE, started: true, time: 120, duration: 1440 },
+    window: { fullscreen: false, maximized: false },
+  })
+  render(<Player />)
+  await userEvent.click(await screen.findByRole('button', { name: /Próximo episódio/ }))
+  expect(resumePosition('Ep 1')).toBe(120)
+  expect(isFinished('Ep 1')).toBe(false)
+  act(() => pushState({ ...INITIAL_STATE, started: true, time: 1310, duration: 1440 }))
+  await userEvent.click(screen.getByRole('button', { name: /Próximo episódio/ }))
+  expect(isFinished('Ep 1')).toBe(true)
+  expect(player.next).toHaveBeenCalledTimes(2)
+  // o vídeo sai da tela: a última gravação não desfaz o visto
+  act(() => pushSession({ title: 'Ep 2', resumeKey: 'Ep 2' }))
+  expect(isFinished('Ep 1')).toBe(true)
 })
 
 it('mudar a legenda no player vale na hora e fica guardado, sem apagar o resto', async () => {

@@ -320,6 +320,26 @@ it('sair mesmo assim, sem internet, limpa o computador', async () => {
   expect(localStorage.getItem(SYNC_KEYS.list)).toBeNull()
 })
 
+it('preferências diferentes mudadas em dois aparelhos: ficam as duas', async () => {
+  const { remote, db } = fakeRemote([{ kind: 'prefs', data: { ptDub: true, skipAuto: true }, updated_at: '2026-12-20T00:00:00Z' }])
+  const sync = createSync({ remote, userId: 'u1' })
+  await sync.start()
+  // o PC guardou a legenda, com o relógio à frente; este celular ainda não baixou
+  db.set('prefs', { kind: 'prefs', data: { ptDub: true, skipAuto: true, sub: { size: 'large' } }, updated_at: '2026-12-21T13:00:00Z' })
+  savePrefs(localStorage, { ptDub: false })
+  await sync.flush()
+  // desligar o pular sozinho (tirado aqui) também vale; a legenda do PC continua
+  const all = { ptDub: false, sub: { size: 'large' } }
+  expect(db.get('prefs')?.data).toEqual(all)
+  expect(JSON.parse(localStorage.getItem(SYNC_KEYS.prefs)!)).toEqual(all)
+  expect(sync.status().pending).toBe(0)
+  // o mesmo campo nos dois: fica o que se mudou aqui por último, e o resto continua
+  savePrefs(localStorage, { ptDub: true, sub: { size: 'large' } })
+  await sync.flush()
+  expect(db.get('prefs')?.data).toEqual({ ptDub: true, sub: { size: 'large' } })
+  sync.stop()
+})
+
 it('banco ainda sem o tipo "prefs": a preferência fica pendente e a lista continua indo para a conta', async () => {
   const { remote, db } = fakeRemote()
   const put = remote.put.getMockImplementation()!

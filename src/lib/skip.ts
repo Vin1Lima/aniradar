@@ -12,7 +12,7 @@ export interface SkipPart {
   end: number | null
   /** duração do vídeo em que o trecho foi medido */
   length?: number
-  /** a história segue durante a abertura ou os créditos: dá para pular, mas nunca sozinho */
+  /** pode ter história no trecho (ela segue durante a abertura, ou o nome não dá certeza): nunca pula sozinho */
   scene?: true
 }
 
@@ -41,6 +41,9 @@ const MAX_SECS = 300
 const TAIL_SECS = 2
 /** créditos que terminam a menos disto do fim: não há cena depois */
 const END_SECS = 15
+/** o aviso do próximo episódio aparece quando falta isto */
+export const UP_NEXT_SECS = 40
+const OVER_FRACTION = 0.9
 
 export const SKIP_LABEL: Record<SkipKind, string> = {
   intro: 'Pular abertura',
@@ -92,28 +95,31 @@ export function parseIntroDb(data: unknown): SkipPart[] {
 }
 
 const CHAPTER_KIND: [SkipKind, RegExp][] = [
-  ['intro', /^(op|opening|abertura)( ?\d+)?$/],
+  ['intro', /^((op|opening|abertura)( (theme|song|credits))?|theme song)( ?\d+)?$/],
   ['credits', /^(ed|ending|encerramento|credits|creditos|outro)( ?\d+)?$/],
   ['recap', /^(recap|resumo|previously)$/],
 ]
 
+/** algum capítulo parece a abertura, mesmo sem dar certeza de onde ela está */
+const OPENING_LIKE = /\b(op|opening|abertura|theme)( ?\d+)?\b/
+
 /** Os capítulos do arquivo que são abertura, recapitulação ou créditos, pelo nome. */
 export function chapterParts(chapters: { title?: string; time: number }[], duration: number | null): SkipPart[] {
   const named = chapters.map((c, i) => {
-    const name = (c.title ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+    const name = (c.title ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
     const kind = CHAPTER_KIND.find(([, re]) => re.test(name))?.[0]
     return { name, kind, start: c.time, end: chapters[i + 1]?.time ?? duration }
   })
-  const hasOpening = named.some((c) => c.kind === 'intro')
+  const hasOpening = named.some((c) => OPENING_LIKE.test(c.name))
   return named.flatMap(({ name, kind, start, end }): SkipPart[] => {
     if (kind) return [{ kind, start, end }]
-    // "Intro" costuma ser a cena antes da abertura: só vale sozinha e com tamanho de abertura
+    // "Intro" costuma ser a cena antes da abertura: só vale sozinha e com tamanho de abertura, e é palpite
     const secs = end == null ? 0 : end - start
-    return name === 'intro' && !hasOpening && secs >= 20 && secs <= 180 ? [{ kind: 'intro', start, end }] : []
+    return name === 'intro' && !hasOpening && secs >= 20 && secs <= 180 ? [{ kind: 'intro', start, end, scene: true }] : []
   })
 }
 
-/** Confere os trechos com a duração do vídeo aberto. O capítulo do arquivo vence a internet. */
+/** Confere os trechos com a duração do vídeo aberto. O capítulo do arquivo vence a internet, menos se é palpite. */
 export function fitParts(chapters: SkipPart[], online: SkipPart[], duration: number | null): FittedPart[] {
   if (!duration || duration <= 0) return []
   const fit = (p: SkipPart, exact: boolean): FittedPart[] => {
@@ -125,11 +131,12 @@ export function fitParts(chapters: SkipPart[], online: SkipPart[], duration: num
   const gap = (p: SkipPart) => (p.length == null ? NEAR_SECS : Math.abs(p.length - duration))
   return (['intro', 'recap', 'credits'] as const)
     .flatMap((kind) => {
-      const own = chapters.filter((p) => p.kind === kind).flatMap((p) => fit(p, true))
-      if (own.length) return own
+      const own = chapters.filter((p) => p.kind === kind).flatMap((p) => fit(p, !p.scene))
+      if (own.some((p) => p.exact)) return own
       const found = online.filter((p) => p.kind === kind && gap(p) <= NEAR_SECS)
       const best = Math.min(...found.map(gap))
-      return found.filter((p) => gap(p) === best).flatMap((p) => fit(p, best <= EXACT_SECS && !p.scene))
+      const fromNet = found.filter((p) => gap(p) === best).flatMap((p) => fit(p, best <= EXACT_SECS && !p.scene))
+      return fromNet.length ? fromNet : own
     })
     .sort((a, b) => a.start - b.start)
 }
@@ -139,6 +146,12 @@ export const partAt = (parts: FittedPart[], time: number): FittedPart | null =>
   parts.find((p) => time >= p.start && time < p.end - TAIL_SECS) ?? null
 
 export const reachesEnd = (part: FittedPart, duration: number): boolean => duration - part.end <= END_SECS
+
+/** Já dá para contar como visto ao passar para o próximo: nos créditos, ou quase no fim. */
+export const nearlyOver = (parts: FittedPart[], time: number, duration: number): boolean =>
+  time >= duration * OVER_FRACTION ||
+  duration - time <= UP_NEXT_SECS ||
+  parts.some((p) => p.kind === 'credits' && p.start > duration / 2 && time >= p.start)
 
 function request(q: SkipQuery): { url: string; parse: (data: unknown) => SkipPart[] } | null {
   if ('malId' in q) {

@@ -97,8 +97,10 @@ function AddonHint({ addons, onAdded }: { addons: Addon[]; onAdded: (list: Addon
 function Title({ title }: { title: TitleDetail }) {
   const [addons, setAddons] = useState(() => loadAddons(localStorage))
   const isMovie = title.type === 'movie'
+  // especiais ficam de fora da contagem da lista
+  const listTotal = title.episodes.filter((e) => e.season > 0).length
   // filme não entra em "Continuar assistindo"
-  const play = useAutoPlay(isMovie ? undefined : { id: title.id, kind: 'series', title: title.name, cover: title.poster ?? '' })
+  const play = useAutoPlay(isMovie ? undefined : { id: title.id, kind: 'series', title: title.name, cover: title.poster ?? '', total: listTotal || undefined })
   const [showTrailer, setShowTrailer] = useState(false)
   const closeTrailer = useCallback(() => setShowTrailer(false), [])
   const [logoFailed, setLogoFailed] = useState(false)
@@ -124,7 +126,7 @@ function Title({ title }: { title: TitleDetail }) {
     () => title.episodes.filter((e) => e.season > 0).sort((a, b) => a.season - b.season || a.episode - b.episode),
     [title.episodes],
   )
-  const movieTarget: PlayTarget = { key: 'movie', title: title.name, label: 'o filme', skip: { imdbId: title.id } }
+  const movieTarget: PlayTarget = { key: 'movie', title: title.name, label: 'o filme', film: title.id, skip: { imdbId: title.id } }
   const episodeTarget = (e: TitleEpisode): PlayTarget => ({
     key: `${e.season}:${e.episode}`,
     title: `${title.name} — T${e.season}E${e.episode}`,
@@ -250,7 +252,7 @@ function Title({ title }: { title: TitleDetail }) {
             title: title.name,
             cover: title.poster ?? '',
             // filme conta como um "episódio"; série, os episódios das temporadas (sem especiais)
-            totalEpisodes: isMovie ? 1 : title.episodes.filter((e) => e.season > 0).length || null,
+            totalEpisodes: isMovie ? 1 : listTotal || null,
           }}
         />
       </div>

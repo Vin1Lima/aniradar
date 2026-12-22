@@ -197,6 +197,7 @@ export default function EpisodeList({ media, startAt }: Props) {
           id: media.id,
           title: media.title ? displayTitle(media.title) : animeName,
           cover: media.coverImage?.large ?? '',
+          total: media.episodes ?? undefined,
         },
   )
 

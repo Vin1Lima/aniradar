@@ -2041,6 +2041,8 @@ html.player-page #root {
 /* --- aviso de continuar --- */
 .vp-toast {
   position: absolute;
+  /* acima do rodapé dos controles, que é mais alto que o desenho dele e tomaria o clique */
+  z-index: 1;
   bottom: 104px;
   left: 24px;
   display: flex;
@@ -2069,6 +2071,7 @@ html.player-page #root {
 /* --- menu de áudio e legendas --- */
 .vp-menu {
   position: absolute;
+  z-index: 2;
   right: 20px;
   bottom: 96px;
   display: grid;
@@ -2270,6 +2273,7 @@ html.player-page #root {
 /* pular abertura, recapitulação ou créditos: no lugar do aviso do próximo (nunca os dois juntos) */
 .vp-skip {
   position: absolute;
+  z-index: 1;
   right: 20px;
   bottom: 104px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
@@ -2278,6 +2282,7 @@ html.player-page #root {
 /* aviso do próximo episódio, nos últimos segundos */
 .vp-upnext {
   position: absolute;
+  z-index: 1;
   right: 20px;
   bottom: 104px;
   display: flex;

@@ -8,7 +8,7 @@ import { INITIAL_STATE } from '../lib/playerState'
 import type { PlayerCommand, PlayerState } from '../lib/playerState'
 import { usePrefs, withSubStyle } from '../lib/prefs'
 import { saveResume } from '../lib/resume'
-import { chapterParts, fitParts } from '../lib/skip'
+import { chapterParts, fitParts, nearlyOver } from '../lib/skip'
 import type { SubStyle } from '../lib/subStyle'
 
 const POLL_MS = 1000
@@ -118,11 +118,13 @@ export default function Player() {
     onCommand({ type: 'sub-style', style })
   }
   const onNext = useCallback(() => {
-    // o episódio que acabou conta como visto: a posição salva some (a próxima vez começa do zero)
+    // nos créditos ou quase no fim, conta como visto; antes disso, a posição fica guardada
     const s = stateRef.current
-    if (resumeKey && s.started && s.duration) saveResume(resumeKey, s.duration, s.duration)
+    if (resumeKey && s.started && s.duration) {
+      saveResume(resumeKey, s.ended || nearlyOver(parts, s.time, s.duration) ? s.duration : s.time, s.duration)
+    }
     void bridge?.next()
-  }, [bridge, resumeKey])
+  }, [bridge, resumeKey, parts])
   const onWindow = useCallback((a: PlayerWindowAction) => void bridge?.window(a), [bridge])
   const onClose = useCallback(() => {
     const s = stateRef.current

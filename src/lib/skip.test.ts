@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { chapterParts, clearSkipCache, fetchParts, fitParts, parseAniSkip, parseIntroDb, partAt, reachesEnd } from './skip'
+import { chapterParts, clearSkipCache, fetchParts, fitParts, nearlyOver, parseAniSkip, parseIntroDb, partAt, reachesEnd } from './skip'
 import type { SkipPart } from './skip'
 
 // respostas de verdade, encurtadas
@@ -70,8 +70,19 @@ describe('chapterParts', () => {
     expect(chapterParts(cold, 1400)).toEqual([{ kind: 'intro', start: 90, end: 180 }])
   })
 
+  it('a abertura com outro nome também mostra que "Intro" é a cena inicial', () => {
+    for (const title of ['Opening Theme', 'Opening Credits', 'OP - Song', 'Theme Song', 'OP1', 'OP 2']) {
+      const cold = [{ title: 'Intro', time: 0 }, { title, time: 100 }, { title: 'A', time: 190 }]
+      expect(chapterParts(cold, 1400), title).toEqual([{ kind: 'intro', start: 100, end: 190 }])
+    }
+    // nome que não dá certeza: nem botão nele, nem a cena inicial tratada como abertura
+    for (const title of ['Opening Scene', 'Main Theme']) {
+      expect(chapterParts([{ title: 'Intro', time: 0 }, { title, time: 100 }, { title: 'A', time: 190 }], 1400), title).toEqual([])
+    }
+  })
+
   it('"Intro" sozinha é a abertura se tem tamanho de abertura', () => {
-    expect(chapterParts([{ title: 'Intro', time: 30 }, { title: 'A', time: 120 }], 1400)).toEqual([{ kind: 'intro', start: 30, end: 120 }])
+    expect(chapterParts([{ title: 'Intro', time: 30 }, { title: 'A', time: 120 }], 1400)).toEqual([{ kind: 'intro', start: 30, end: 120, scene: true }])
     expect(chapterParts([{ title: 'Intro', time: 0 }, { title: 'A', time: 300 }], 1400)).toEqual([])
     expect(chapterParts([{ title: 'Intro', time: 0 }, { title: 'A', time: 10 }], 1400)).toEqual([])
   })
@@ -86,6 +97,12 @@ describe('fitParts', () => {
 
   it('capítulo do arquivo vence a internet', () => {
     expect(fitParts([{ kind: 'intro', start: 60, end: 150 }], [intro()], 1400)).toEqual([{ kind: 'intro', start: 60, end: 150, exact: true }])
+  })
+
+  it('"Intro" é palpite: nunca pula sozinha, e a internet vence', () => {
+    const guess: SkipPart[] = [{ kind: 'intro', start: 0, end: 90, scene: true }]
+    expect(fitParts(guess, [], 1400)).toEqual([{ kind: 'intro', start: 0, end: 90, exact: false }])
+    expect(fitParts(guess, [intro({ start: 95, end: 185 })], 1400)).toEqual([{ kind: 'intro', start: 95, end: 185, exact: true }])
   })
 
   it('mesma duração: exato; 40 s de diferença: só botão; 90 s: nada', () => {
@@ -126,6 +143,19 @@ it('os 2 últimos segundos não mostram o botão', () => {
 it('créditos que chegam ao fim do vídeo', () => {
   expect(reachesEnd({ kind: 'credits', start: 1300, end: 1390, exact: true }, 1400)).toBe(true)
   expect(reachesEnd({ kind: 'credits', start: 1300, end: 1370, exact: true }, 1400)).toBe(false)
+})
+
+it('passar para o próximo só conta como visto no fim ou nos créditos', () => {
+  const credits = [{ kind: 'credits' as const, start: 1200, end: 1290, exact: true }]
+  expect(nearlyOver([], 120, 1440)).toBe(false)
+  expect(nearlyOver([], 1290, 1440)).toBe(false)
+  expect(nearlyOver([], 1296, 1440)).toBe(true)
+  expect(nearlyOver(credits, 1199, 1440)).toBe(false)
+  expect(nearlyOver(credits, 1201, 1440)).toBe(true)
+  // vídeo curto: o aviso do próximo aparece nos últimos 40 s
+  expect(nearlyOver([], 200, 240)).toBe(true)
+  // "créditos" no começo do episódio não são o fim dele
+  expect(nearlyOver([{ kind: 'credits', start: 60, end: 90, exact: true }], 100, 1440)).toBe(false)
 })
 
 describe('fetchParts', () => {

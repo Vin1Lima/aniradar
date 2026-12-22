@@ -15,6 +15,7 @@ vi.mock('./skip', () => ({ fetchParts: vi.fn() }))
 import { fetchParts } from './skip'
 import { useAutoPlay } from './useAutoPlay'
 import type { NextOf, PlayTarget } from './useAutoPlay'
+import { playedFilms } from './seen'
 import { loadWatched } from './watched'
 
 const version = (n: number): Version => ({
@@ -94,14 +95,23 @@ describe('trechos de pular', () => {
     await act(() => result.current.autoPlay(withSkip(1), gathers[0]))
     await act(() => result.current.autoPlay(target(2), gathers[1]))
     await act(async () => answer([part]))
-    expect(mpv.parts).not.toHaveBeenCalled()
+    expect(vi.mocked(mpv.parts!).mock.calls.filter(([d]) => d.parts.length)).toEqual([])
   })
 
-  it('sem trechos, ou no site (sem player próprio), nada acontece', async () => {
+  it('sem trechos na internet, o player ainda sabe se pode pular sozinho pelos capítulos do arquivo', async () => {
+    localStorage.setItem('aniradar:prefs:v1', JSON.stringify({ skipAuto: true }))
     vi.mocked(fetchParts).mockResolvedValue([])
     const { result } = renderHook(() => useAutoPlay())
     await act(() => result.current.autoPlay(withSkip(1), gathers[0]))
-    expect(mpv.parts).not.toHaveBeenCalled()
+    expect(mpv.parts).toHaveBeenLastCalledWith({ title: 'Série — Ep 1', parts: [], auto: true })
+    // sem número no MyAnimeList nem no IMDb
+    await act(() => result.current.autoPlay(target(2), gathers[1]))
+    expect(mpv.parts).toHaveBeenLastCalledWith({ title: 'Série — Ep 2', parts: [], auto: true })
+    localStorage.clear()
+  })
+
+  it('no site (sem player próprio), nada acontece', async () => {
+    const { result } = renderHook(() => useAutoPlay())
     vi.mocked(fetchParts).mockClear()
     delete mpv.parts
     await act(() => result.current.autoPlay(withSkip(2), gathers[1]))
@@ -117,6 +127,13 @@ it('sem versões do próximo: o player fecha e o app avisa', async () => {
   await waitFor(() => expect(result.current.error).toBe('Nenhuma versão encontrada para o episódio 3.'))
   expect(mpv.stop).toHaveBeenCalled()
   expect(result.current.active).toBeNull()
+})
+
+it('o filme que toca fica anotado pelo número, com o nome que o player usa', async () => {
+  playedFilms.clear()
+  const { result } = renderHook(() => useAutoPlay())
+  await act(() => result.current.autoPlay({ key: 'movie', title: 'Duna', label: 'o filme', film: 'tt9' }, gathers[0]))
+  expect(playedFilms.get('Duna')?.id).toBe('tt9')
 })
 
 it('o episódio que começa a tocar vai para "Continuar assistindo", inclusive o próximo', async () => {

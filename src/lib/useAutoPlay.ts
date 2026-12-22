@@ -9,6 +9,7 @@ import type { SkipQuery } from './skip'
 import type { Gathered } from './sources'
 import { HelperOffError, useTorrent } from './useTorrent'
 import type { Version } from './versions'
+import { playedFilms } from './seen'
 import { recordWatched, type WatchedShow } from './watched'
 
 /** O que vai tocar: um episódio de anime, um episódio de série ou um filme. */
@@ -21,6 +22,8 @@ export interface PlayTarget {
   label: string
   /** lugar do episódio na contagem da lista (séries, por todas as temporadas) */
   ordinal?: number
+  /** filme: o número dele, para contar como visto o filme certo */
+  film?: number | string
   /** como achar os trechos de pular (abertura, créditos) deste item */
   skip?: SkipQuery
 }
@@ -131,11 +134,15 @@ export function useAutoPlay(show?: WatchedShow) {
     })
     // sem esperar: a busca dos trechos não pode atrasar o vídeo
     const bridge = desktop()?.mpv
-    if (target.skip && bridge?.parts) {
-      void fetchParts(target.skip).then((parts) => {
-        if (my !== run.current || parts.length === 0) return
-        void bridge.parts?.({ title: target.title, parts, auto: !!readPrefs(localStorage).skipAuto })
-      })
+    if (bridge?.parts) {
+      const auto = !!readPrefs(localStorage).skipAuto
+      // já sem trechos: os capítulos do arquivo também podem pular sozinhos
+      void bridge.parts({ title: target.title, parts: [], auto })
+      if (target.skip) {
+        void fetchParts(target.skip).then((parts) => {
+          if (my === run.current && parts.length > 0) void bridge.parts?.({ title: target.title, parts, auto })
+        })
+      }
     }
     const source = v.url ? { direct: v.url } : v.magnet ? { magnet: v.magnet } : { url: v.torrentUrl! }
     const opened = await torrent.watch(source, {
@@ -145,6 +152,7 @@ export function useAutoPlay(show?: WatchedShow) {
       tag: v.title,
     })
     if (!opened || my !== run.current) return
+    if (target.film != null) playedFilms.set(target.title, { id: target.film, at: Date.now() })
     if (showRef.current) recordWatched(showRef.current, target.key, target.title, localStorage, Date.now(), target.ordinal)
     setOpen(null)
     playerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
