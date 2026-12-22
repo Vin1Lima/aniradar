@@ -15,6 +15,7 @@
     "app": "npm run build:app && electron .",
     "dist": "npm run build:app && electron-builder --win --publish never",
     "build:android": "vite build --mode android && cap sync android",
+    "icones": "electron scripts/icones.mjs",
     "apk:debug": "cd android && gradlew.bat assembleDebug"
   },
   "dependencies": {
@@ -64,7 +65,8 @@
       "package.json"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "build/icon.png"
     },
     "electronFuses": {
       "runAsNode": false,

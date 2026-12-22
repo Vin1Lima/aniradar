@@ -44,7 +44,7 @@ class HelperService : Service() {
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         val open = PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE)
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_vistream)
             .setContentTitle("ViStream baixando…")
             .setContentText("O vídeo continua baixando enquanto você assiste.")
             .setContentIntent(open)

@@ -27,7 +27,7 @@ export default function Nav() {
   return (
     <header className="nav">
       <NavLink to="/" className="brand" aria-label="ViStream, início">
-        <span className="brand-mark" aria-hidden />
+        <img className="brand-mark" src="./icon.svg" alt="" />
         ViStream
       </NavLink>
       <nav className="nav-links">

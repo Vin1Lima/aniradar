@@ -100,13 +100,9 @@ select {
   color: var(--accent);
 }
 
-/* a lâmpada do letreiro */
 .brand-mark {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(255, 201, 77, 0.18), 0 0 16px rgba(255, 201, 77, 0.7);
+  width: 1.1em;
+  height: 1.1em;
   flex: none;
 }
 
@@ -2386,6 +2382,12 @@ html.player-page #root {
 .login-head {
   margin-bottom: 4px;
   text-align: center;
+}
+
+.login-mark {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 10px;
 }
 
 .login-brand {

@@ -24,6 +24,7 @@ export function LoginScreen({
       <PosterWall />
       <form className="login-card" onSubmit={onSubmit} aria-label={label}>
         <div className="login-head">
+          <img className="login-mark" src="./icon.svg" alt="" />
           <p className="login-brand">ViStream</p>
           <p className="login-tagline">Animes, filmes e séries, de onde você parou.</p>
         </div>
