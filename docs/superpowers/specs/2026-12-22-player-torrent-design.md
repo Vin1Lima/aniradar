@@ -104,9 +104,9 @@ e só as 8 próximas peças recebem prazo.
 6. **Peças adiantadas conforme a velocidade**: em vez de 8 peças fixas, o prazo cobre cerca de 30 s de
    vídeo pela velocidade atual (`downloadRate`). O mínimo é 8 peças e o máximo 64. É uma função pura
    (`aheadPieces(pieceLength, bytesPerSecond)`) com testes.
-7. **Player começa com menos carregado** (`DefaultLoadControl`) para vídeo do ajudante: o buffer para
-   começar é de 1,5 s; depois de travar, 3 s; o mínimo é 15 s e o máximo 60 s. Para endereços
-   http(s) que não são do ajudante, nada muda.
+7. **Player começa com menos carregado** (`DefaultLoadControl`): o buffer para começar é de 1,5 s;
+   depois de travar, 3 s; o mínimo é 15 s e o máximo 60 s. (Decisão minha: vale para todo vídeo,
+   porque o player é criado uma vez só; um endereço http(s) comum também começa mais cedo.)
 
 ## Carregamento que explica
 
@@ -122,8 +122,9 @@ atualizada a cada segundo a partir de `info(hash)`:
 
 - **Com quê**: no emulador `vistream35`, abrir o mesmo magnet do Sintel pelo app, 3 vezes antes e 3
   vezes depois da mudança, com o app fechado e aberto de novo entre as vezes.
-- **O que anotar**: o tempo de "Assistir" até `onRenderedFirstFrame`, num log do player
-  (`ViStream/tempo`).
+- **O que anotar**: um teste no aparelho (`TimeToFirstFrameTest`, só roda quando pedido) liga o
+  ajudante, entrega o magnet só com o hash (como um link de RSS sem tracker) e anota o tempo até os
+  metadados e até `onRenderedFirstFrame`, com o log `ViStream/tempo`.
 - **Resultado**: a mediana, registrada no ledger e no relatório final.
 - **Se piorar**: a mudança que piorou é revista antes de terminar.
 
