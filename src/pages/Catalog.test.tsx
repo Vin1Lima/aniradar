@@ -183,3 +183,21 @@ describe('voltar de um anime', () => {
     expect(scrollTo).not.toHaveBeenCalled()
   })
 })
+
+it('abrir outra página pelo menu começa do topo', async () => {
+  browse.mockResolvedValue({ media: [anime(1, 'Frieren')], hasNextPage: false, total: 1 })
+  const scrollTo = vi.fn()
+  vi.stubGlobal('scrollTo', scrollTo)
+  window.location.hash = '#/lista'
+  try {
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Minha lista' })
+    scrollTo.mockClear()
+    await userEvent.click(screen.getByRole('link', { name: 'Animes' }))
+    expect(await screen.findByText('Frieren')).toBeInTheDocument()
+    expect(scrollTo).toHaveBeenCalledWith(0, 0)
+  } finally {
+    vi.unstubAllGlobals()
+    window.location.hash = ''
+  }
+})

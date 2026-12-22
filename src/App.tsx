@@ -1,4 +1,5 @@
-import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { useLayoutEffect } from 'react'
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AccountProvider, useAccount } from './lib/account/AccountProvider'
 import LegacyPrompt from './components/LegacyPrompt'
@@ -29,6 +30,12 @@ function NotFound() {
 
 function Pages() {
   const location = useLocation()
+  const type = useNavigationType()
+  // página nova começa do topo; no Voltar, o navegador e o catálogo cuidam da altura
+  useLayoutEffect(() => {
+    if (type !== 'POP') window.scrollTo(0, 0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname])
   return (
     // a chave por rota faz o erro sumir quando o usuário navega para outra tela
     <ErrorBoundary key={location.pathname}>
