@@ -57,7 +57,8 @@ export interface AccountApi {
 
 const Ctx = createContext<AccountApi | null>(null)
 
-export const MIN_PASSWORD = 6
+/** Senhas novas. Quem já tem uma menor continua entrando com ela. */
+export const MIN_PASSWORD = 8
 
 /** Mensagens do Supabase em português, no tom do app. */
 export function authMessage(err: { message?: string; code?: string } | null | undefined): string {
