@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { addTorrent, helperOnline, removeTorrent } from './helper'
+import type { TorrentFile } from './helper'
+
+/** Acha, entre os vídeos de um pacote, o que é para tocar; null se não souber. */
+export type PickFile = (videos: TorrentFile[]) => TorrentFile | null
 
 export interface ActiveTorrent {
   /** torrent entregue ao ajudante; ausente quando é vídeo direto (url) */
@@ -8,6 +12,8 @@ export interface ActiveTorrent {
   url?: string
   /** arquivo do torrent que é o episódio */
   fileIdx?: number
+  /** sem fileIdx: como achar o arquivo dentro de um pacote */
+  pickFile?: PickFile
   title: string
   /** magnet ou link do .torrent, para abrir no cliente se o navegador não tocar o arquivo */
   link?: string

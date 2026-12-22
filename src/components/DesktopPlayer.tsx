@@ -7,6 +7,7 @@ import type { TorrentFile, TorrentInfo } from '../lib/helper'
 import { readPrefs } from '../lib/prefs'
 import { resumePosition } from '../lib/resume'
 import { useStall } from '../lib/useStall'
+import type { PickFile } from '../lib/useTorrent'
 
 interface Props {
   title: string
@@ -14,6 +15,8 @@ interface Props {
   infoHash?: string
   /** arquivo do torrent que é o episódio (pacotes com a temporada inteira) */
   fileIdx?: number
+  /** sem fileIdx: como achar o episódio dentro de um pacote */
+  pickFile?: PickFile
   /** vídeo direto por http, sem torrent */
   url?: string
   /** magnet ou .torrent, para abrir no cliente de torrent */
@@ -46,9 +49,13 @@ const baseName = (name: string) =>
     .toLowerCase()
 
 /** O arquivo de vídeo a tocar e as legendas que vêm soltas no torrent. */
-export function pickFiles(files: TorrentFile[], fileIdx?: number): { video: TorrentFile | null; subs: TorrentFile[] } {
+export function pickFiles(
+  files: TorrentFile[],
+  fileIdx?: number,
+  pickFile?: PickFile,
+): { video: TorrentFile | null; subs: TorrentFile[] } {
   const videos = files.filter((f) => f.isVideo)
-  const chosen = videos.find((f) => f.index === fileIdx)
+  const chosen = videos.find((f) => f.index === fileIdx) ?? (videos.length > 1 ? pickFile?.(videos) : null)
   const video =
     chosen ?? videos.reduce<TorrentFile | null>((best, f) => (!best || f.length > best.length ? f : best), null)
   if (!video) return { video: null, subs: [] }
@@ -62,6 +69,7 @@ export default function DesktopPlayer({
   title,
   infoHash,
   fileIdx,
+  pickFile,
   url,
   link,
   onStop,
@@ -159,7 +167,7 @@ export default function DesktopPlayer({
     if (gone && !startedRef.current) stalled()
   }, [gone, stalled])
 
-  const picked = info?.ready ? pickFiles(info.files, fileIdx) : null
+  const picked = info?.ready ? pickFiles(info.files, fileIdx, pickFile) : null
 
   // o player abre já, mostrando peers e carregamento enquanto o torrent prepara o vídeo
   const prepared = useRef(false)

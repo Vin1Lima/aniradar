@@ -110,6 +110,14 @@ export async function getAnime(id: number): Promise<Media> {
 export interface AniListEpisodeInfo {
   official: StreamingEpisode[]
   aired: { episode: number; airingAt: number }[]
+  /** nomes dos outros animes da franquia (continuações, filmes), para não confundir um com o outro */
+  related?: string[]
+}
+
+interface RelatedNode {
+  type: string | null
+  title: { romaji: string | null; english: string | null } | null
+  synonyms: string[] | null
 }
 
 export async function getAniListEpisodeInfo(id: number): Promise<AniListEpisodeInfo> {
@@ -117,12 +125,14 @@ export async function getAniListEpisodeInfo(id: number): Promise<AniListEpisodeI
     Media: {
       streamingEpisodes: StreamingEpisode[] | null
       airingSchedule: { nodes: { episode: number; airingAt: number }[] } | null
+      relations: { nodes: (RelatedNode | null)[] | null } | null
     }
   }>(
     `query ($id: Int) {
       Media(id: $id, type: ANIME) {
         streamingEpisodes { title url site thumbnail }
         airingSchedule(notYetAired: false, perPage: 50) { nodes { episode airingAt } }
+        relations { nodes { type title { romaji english } synonyms } }
       }
     }`,
     { id },
@@ -130,6 +140,10 @@ export async function getAniListEpisodeInfo(id: number): Promise<AniListEpisodeI
   return {
     official: data.Media.streamingEpisodes ?? [],
     aired: data.Media.airingSchedule?.nodes ?? [],
+    related: (data.Media.relations?.nodes ?? [])
+      .filter((n) => n?.type === 'ANIME')
+      .flatMap((n) => [n!.title?.romaji, n!.title?.english, ...(n!.synonyms ?? [])])
+      .filter((t): t is string => !!t),
   }
 }
 

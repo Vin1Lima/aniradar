@@ -84,6 +84,12 @@ describe('pickFiles', () => {
     expect(video?.index).toBe(0)
     expect(subs.map((s) => s.index)).toEqual([1])
   })
+  it('pacote sem indicação: abre o que o episódio escolhe, não o maior; se ele não acha, o maior', () => {
+    const files = [file(0, 'Bleach - 001.mkv', true, 500), file(1, 'Bleach - 002.mkv', true, 900)]
+    expect(pickFiles(files, undefined, (v) => v[0]).video?.index).toBe(0)
+    expect(pickFiles(files, 1, (v) => v[0]).video?.index).toBe(1)
+    expect(pickFiles(files, undefined, () => null).video?.index).toBe(1)
+  })
   it('sem vídeo devolve null', () => {
     expect(pickFiles([file(0, 'leia.txt', false)]).video).toBeNull()
   })

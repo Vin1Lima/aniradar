@@ -8,6 +8,7 @@ import { fetchParts } from './skip'
 import type { SkipQuery } from './skip'
 import type { Gathered } from './sources'
 import { HelperOffError, useTorrent } from './useTorrent'
+import type { PickFile } from './useTorrent'
 import type { Version } from './versions'
 import { playedFilms } from './seen'
 import { recordWatched, type WatchedShow } from './watched'
@@ -26,6 +27,8 @@ export interface PlayTarget {
   film?: number | string
   /** como achar os trechos de pular (abertura, créditos) deste item */
   skip?: SkipQuery
+  /** como achar o arquivo num pacote, quando a fonte não diz qual é */
+  pickFile?: PickFile
 }
 
 /** O que vem depois (o próximo episódio) e como achar as versões dele. */
@@ -149,6 +152,7 @@ export function useAutoPlay(show?: WatchedShow) {
       title: target.title,
       link: v.magnet ?? v.torrentUrl,
       fileIdx: v.fileIdx,
+      pickFile: target.pickFile,
       tag: v.title,
     })
     if (!opened || my !== run.current) return

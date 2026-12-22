@@ -51,6 +51,14 @@ it('avisa quando o torrent não tem vídeo', async () => {
   expect(await screen.findByText('Este torrent não tem arquivo de vídeo.')).toBeInTheDocument()
 })
 
+it('num pacote, abre o episódio pedido e ainda deixa trocar de arquivo', async () => {
+  mockInfo.mockResolvedValue(base)
+  render(<TorrentPlayer infoHash="abc" pickFile={(v) => v[0]} onStop={() => {}} />)
+  expect(await screen.findByTitle('Pacote/ep01.mp4')).toBeInTheDocument()
+  await userEvent.selectOptions(screen.getByLabelText(/Arquivo/), '2')
+  expect(await screen.findByTitle('Pacote/ep02.mkv')).toBeInTheDocument()
+})
+
 it('toca o maior vídeo, mostra o estado e deixa trocar de arquivo', async () => {
   mockInfo.mockResolvedValue(base)
   render(<TorrentPlayer infoHash="abc" onStop={() => {}} />)

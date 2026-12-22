@@ -10,12 +10,14 @@ import { loadAddons, withBuiltInAddons } from '../lib/addons'
 import { desktop } from '../lib/desktop'
 import { parseFeed } from '../lib/feed'
 import type { FeedItem } from '../lib/feed'
+import { episodeFile, isOtherAnime } from '../lib/franchise'
 import { getDefaultFeed } from '../lib/feeds'
 import { helperOnline, loadFeedXml } from '../lib/helper'
 import { feedUrlFor, findEpisode } from '../lib/match'
 import { isFinished } from '../lib/resume'
 import { episodeSeen } from '../lib/seen'
 import { gatherVersions } from '../lib/sources'
+import type { Gathered } from '../lib/sources'
 import { displayTitle } from '../lib/text'
 import { useAutoPlay } from '../lib/useAutoPlay'
 import type { NextOf, PlayTarget } from '../lib/useAutoPlay'
@@ -39,7 +41,7 @@ const SOURCE_LABEL: Record<Source, string> = {
 
 interface Props {
   media: Pick<Media, 'id' | 'idMal' | 'episodes' | 'nextAiringEpisode'> &
-    Partial<Pick<Media, 'title' | 'synonyms' | 'format' | 'coverImage'>>
+    Partial<Pick<Media, 'title' | 'synonyms' | 'format' | 'coverImage' | 'seasonYear'>>
   /** o episódio do link (vindo de "Continuar assistindo") */
   startAt?: string | null
 }
@@ -83,6 +85,9 @@ function useDefaultFeed(query: string) {
 }
 
 const EMPTY_INFO: AniListEpisodeInfo = { official: [], aired: [] }
+const NO_NAMES: string[] = []
+/** quanto a busca espera os nomes da franquia, se o AniList demorar */
+const RELATED_WAIT_MS = 4000
 
 function formatDate(text: string): string {
   const d = new Date(text.length === 10 ? `${text}T00:00:00Z` : text)
@@ -157,6 +162,9 @@ export default function EpisodeList({ media, startAt }: Props) {
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const info = useRef<AniListEpisodeInfo>(EMPTY_INFO)
+  /** nomes dos outros animes da franquia: a fonte às vezes manda a continuação no lugar deste */
+  const [related, setRelated] = useState<string[]>(NO_NAMES)
+  const relatedRef = useRef<Promise<string[]>>(Promise.resolve(NO_NAMES))
   const run = useRef(0)
 
   const names = useMemo(
@@ -172,9 +180,10 @@ export default function EpisodeList({ media, startAt }: Props) {
     (n: number): Version[] => {
       if (feed.state.status !== 'ready') return []
       const feedTitle = feed.state.title
-      return sortVersions(findEpisode(feed.state.items, names, n).map((i) => fromFeed(i, feedTitle)))
+      const items = findEpisode(feed.state.items, names, n).filter((i) => !isOtherAnime([i.title], names, related, media.seasonYear))
+      return sortVersions(items.map((i) => fromFeed(i, feedTitle)))
     },
-    [feed.state, names],
+    [feed.state, names, related, media.seasonYear],
   )
   const releases = useMemo(() => {
     const found = new Map<number, Version[]>()
@@ -206,9 +215,15 @@ export default function EpisodeList({ media, startAt }: Props) {
     title: `${animeName} — Ep ${n}`,
     label: `o episódio ${n}`,
     ...(idMal != null ? { skip: { malId: idMal, episode: n } } : {}),
+    ...(movie ? {} : { pickFile: (videos) => episodeFile(videos, n, names, info.current.related ?? NO_NAMES) }),
   })
-  const gather = (n: number) => () =>
-    gatherVersions({ episode: n, idMal, movie, addons, feedVersions: releases.get(n) ?? inFeed(n) })
+  const gather = (n: number) => async (): Promise<Gathered> => {
+    const [found, others] = await Promise.all([
+      gatherVersions({ episode: n, idMal, movie, addons, feedVersions: releases.get(n) ?? inFeed(n) }),
+      Promise.race([relatedRef.current, new Promise<string[]>((r) => setTimeout(() => r(NO_NAMES), RELATED_WAIT_MS))]),
+    ])
+    return { ...found, versions: found.versions.filter((v) => !isOtherAnime([v.title, ...v.details], names, others, media.seasonYear)) }
+  }
 
   // o player oferece o próximo episódio se ele já saiu (o AniList diz o total e o próximo a sair)
   const nextOf: NextOf = (t) => {
@@ -281,6 +296,7 @@ export default function EpisodeList({ media, startAt }: Props) {
       setLoading(true)
       setFailed(false)
       const infoP = getAniListEpisodeInfo(id).catch(() => EMPTY_INFO)
+      relatedRef.current = infoP.then((data) => data.related ?? NO_NAMES)
       const malP = idMal != null ? getMalEpisodes(idMal, 1, { force }).catch(() => null) : Promise.resolve(null)
       const kitsuP = idMal != null ? getKitsuEpisodes(idMal, 1).catch(() => null) : Promise.resolve(null)
 
@@ -289,6 +305,7 @@ export default function EpisodeList({ media, startAt }: Props) {
         if (my !== run.current) return
         info.current = data
         setOfficial(parseStreamingEpisodes(data.official))
+        setRelated(data.related ?? NO_NAMES)
       })
 
       const mal = await malP
@@ -342,6 +359,8 @@ export default function EpisodeList({ media, startAt }: Props) {
     setList([])
     setPage(0)
     setSource(null)
+    info.current = EMPTY_INFO
+    setRelated(NO_NAMES)
     void loadFirst(false)
     return () => {
       run.current++

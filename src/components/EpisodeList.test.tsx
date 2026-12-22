@@ -455,6 +455,56 @@ it('add-on que falha avisa sem esconder o feed', async () => {
   }
 })
 
+describe('anime com continuação de nome parecido (Bleach)', () => {
+  const HASHES = { right: 'c'.repeat(40), sequel: 'd'.repeat(40) }
+  const bleach = () => ({
+    ...titled(),
+    idMal: 269,
+    episodes: 366,
+    title: { romaji: 'BLEACH', english: 'Bleach', native: 'BLEACH' },
+    synonyms: [],
+  })
+  const streams = {
+    streams: [
+      { title: 'Bleach 1080p\n[WF] BLEACH꞉ Sennen Kessen-hen - 01 [BD 1080p x265].mkv\n👤 900 💾 1.04 GB\nDual Audio / 🇵🇹', infoHash: HASHES.sequel, fileIdx: 6 },
+      { title: '[Judas] Bleach 001-055 [BD 1080p]\n[Judas] Bleach - 001.mkv\n👤 5 💾 179.77 MB', infoHash: HASHES.right, fileIdx: 38 },
+    ],
+  }
+  beforeEach(() => {
+    localStorage.setItem(
+      'aniradar:addons:v1',
+      JSON.stringify([{ id: 't', name: 'Torrentio', manifestUrl: 'https://t.test/manifest.json', base: 'https://t.test' }]),
+    )
+    api.kitsuIdFromMal.mockResolvedValue('244')
+    api.getMalEpisodes.mockResolvedValue(page([ep(1)]))
+    helper.addTorrent.mockResolvedValue(HASHES.right)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(streams))))
+    return () => vi.unstubAllGlobals()
+  })
+
+  it('o episódio 1 não toca nem lista o da continuação, mesmo com mais seeds', async () => {
+    api.getAniListEpisodeInfo.mockResolvedValue({ official: [], aired: [], related: ['BLEACH: Sennen Kessen-hen', 'BLEACH TYBW'] })
+    render(<EpisodeList media={bleach()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Assistir episódio 1' }))
+    await screen.findByLabelText('Player')
+    expect(helper.addTorrent).toHaveBeenCalledTimes(1)
+    expect(helper.addTorrent).toHaveBeenCalledWith({ magnet: expect.stringContaining(HASHES.right) })
+    await userEvent.click(screen.getByRole('button', { name: 'Escolher outra versão' }))
+    expect(within(screen.getByLabelText('Versões do episódio 1')).getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('clicar antes de o AniList responder espera os nomes da franquia', async () => {
+    let extras!: (v: AniListEpisodeInfo) => void
+    api.getAniListEpisodeInfo.mockReturnValue(new Promise((r) => (extras = r)))
+    render(<EpisodeList media={bleach()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Assistir episódio 1' }))
+    expect(helper.addTorrent).not.toHaveBeenCalled()
+    extras({ official: [], aired: [], related: ['BLEACH: Sennen Kessen-hen'] })
+    await screen.findByLabelText('Player')
+    expect(helper.addTorrent).toHaveBeenCalledWith({ magnet: expect.stringContaining(HASHES.right) })
+  })
+})
+
 describe('continuar o anime', () => {
   beforeEach(() => {
     localStorage.setItem('aniradar:feeds:default:v1', 'https://feeds.test/rss?q={q}')

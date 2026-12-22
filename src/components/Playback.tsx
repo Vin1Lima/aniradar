@@ -26,6 +26,7 @@ export default function Playback({ active, onStop, onStall, detail, notice, next
         title={active.title}
         infoHash={active.infoHash}
         fileIdx={active.fileIdx}
+        pickFile={active.pickFile}
         url={active.url}
         link={active.link}
         onStop={onStop}
@@ -43,6 +44,7 @@ export default function Playback({ active, onStop, onStall, detail, notice, next
         key={active.seq ?? active.infoHash}
         infoHash={active.infoHash}
         initialFile={active.fileIdx}
+        pickFile={active.pickFile}
         fallbackLink={active.link}
         onStop={onStop}
         onStall={onStall && (() => onStall())}
