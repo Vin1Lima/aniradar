@@ -102,3 +102,22 @@ it('quanto falta: nada quando não há posição ou duração', () => {
   saveResume('x', 100, 130)
   expect(resumeLeft('x')).toBe(30)
 })
+
+it('o × também tira da linha o título que está "Assistindo" na lista', () => {
+  recordWatched(frieren, '5', 'Frieren — Ep 5', localStorage, 1000)
+  hideWatched(154587, localStorage, 2000)
+  const list: AnimeList = { '154587': entry(154587, 'WATCHING', 10), '7': entry(7, 'WATCHING', 20) }
+  expect(continueItems(loadWatched(localStorage), list, none).map((i) => i.title)).toEqual(['L7'])
+})
+
+it('+1 na lista depois do episódio assistido: o cartão mostra o progresso da lista', () => {
+  recordWatched(frieren, '5', 'Frieren — Ep 5', localStorage, 1000)
+  const list: AnimeList = { '154587': entry(154587, 'WATCHING', 3000, { progress: 6 }) }
+  expect(continueItems(loadWatched(localStorage), list, none)[0]).toMatchObject({ title: 'Frieren', subtitle: 'Ep 6 de 12', removable: true })
+})
+
+it('um minuto: "falta 1 min"', () => {
+  recordWatched(frieren, '5', 'Frieren — Ep 5', localStorage, 1000)
+  saveResume('Frieren — Ep 5', 1000, 1060)
+  expect(continueItems(loadWatched(localStorage), {}, (k) => resumeLeft(k))[0].subtitle).toBe('Ep 5 · falta 1 min')
+})

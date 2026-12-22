@@ -19,7 +19,7 @@
 
 ## Review Focus
 
-1. **Item escondido com "×" e a conta juntando com outro aparelho:** ele não pode voltar (Task 2: `mergeKind('watched')` com carimbos).
+1. **Item escondido com "×" e a conta juntando com outro aparelho:** na junção (`mergeKind('watched')`), o carimbo mais novo vence (Task 2). No uso normal, a conta guarda a cópia inteira mais recente, como em `resume` e `list`. Por isso, um aparelho que não baixou a mudança e grava logo depois pode trazer o item de volta.
 2. **Registro vazio, quebrado ou com itens sem campos:** a tela inicial abre sem erro (Task 1: `loadWatched` com lixo).
 3. **Mesmo título na lista e no histórico:** aparece uma vez (Task 1: `continueItems`).
 4. **Episódio que acabou ou não tem posição:** sem "faltam" (Task 1: `continueItems` sem `resume`).

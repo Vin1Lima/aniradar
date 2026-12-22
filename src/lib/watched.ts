@@ -130,19 +130,25 @@ export function continueItems(
     .map((w): ContinueItem => {
       const key = String(w.id)
       const secs = left(w.resumeKey)
-      const rest = secs === undefined ? '' : ` · faltam ${Math.max(1, Math.round(secs / 60))} min`
-      const inList = list[key]?.status === 'WATCHING'
+      const mins = secs === undefined ? 0 : Math.max(1, Math.round(secs / 60))
+      const rest = secs === undefined ? '' : mins === 1 ? ' · falta 1 min' : ` · faltam ${mins} min`
+      const entry = list[key]
+      const inList = entry?.status === 'WATCHING'
+      // o +1 da lista depois deste episódio: vale o progresso da lista (o toque mostra o efeito)
+      const subtitle = inList && entry.updatedAt > w.at ? progressLabel(entry) : episodeText(w.episode) + rest
       return {
         key,
         to: linkOf(w),
         title: w.title,
         cover: w.cover,
-        subtitle: episodeText(w.episode) + rest,
+        subtitle,
         ...(inList ? { listId: list[key].id } : {}),
         removable: true,
       }
     })
-  const shown = new Set(recent.map((i) => i.key))
+  // o × tira da linha também quem está "Assistindo" na lista (a lista continua igual)
+  const hidden = Object.values(watched).filter((w) => w.hidden).map((w) => String(w.id))
+  const shown = new Set([...recent.map((i) => i.key), ...hidden])
   const fromList = Object.values(list)
     .filter((e) => e.status === 'WATCHING' && !shown.has(String(e.id)))
     .sort((a, b) => b.updatedAt - a.updatedAt)
