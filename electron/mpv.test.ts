@@ -258,6 +258,20 @@ describe('MpvController', () => {
     expect(events.at(-1)).toEqual({ type: 'error', message: 'O mpv fechou antes de o vídeo começar.' })
   })
 
+  it('vídeo que abriu antes de o canal ligar também avisa que começou, uma vez só', () => {
+    const { socket, ctl, events } = setup()
+    ctl.play('mpv', { url: 'u', title: 'Ep 1', wid: '9' })
+    socket.emit('connect')
+    expect(socket.written.join('')).toContain('"seeking"')
+    socket.emit('data', line({ event: 'property-change', name: 'seeking', data: true }))
+    expect(events.filter((e) => e.type === 'started')).toEqual([])
+    socket.emit('data', line({ event: 'property-change', name: 'seeking', data: false }))
+    expect(events.filter((e) => e.type === 'started')).toHaveLength(1)
+    socket.emit('data', line({ event: 'playback-restart' }))
+    expect(events.filter((e) => e.type === 'started')).toHaveLength(1)
+    expect(ctl.current.started).toBe(true)
+  })
+
   describe('o mpv parou de responder no meio do vídeo', () => {
     const opts = { url: 'u1', title: 'Ep 1', wid: '9', dub: true, subFiles: ['s1'] }
     const playing = () => {

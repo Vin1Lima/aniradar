@@ -294,20 +294,25 @@ export class MpvController {
     if (msg.event === 'property-change' && msg.name) {
       this.state = applyProperty(this.state, msg.name, msg.data)
       if (msg.name === 'track-list') this.decideSubtitles()
+      // o vídeo pode abrir antes de o canal ligar, e aí o playback-restart já passou: "seeking" falso diz o mesmo
+      if (msg.name === 'seeking' && msg.data === false) this.markStarted()
       this.schedule()
     } else if (msg.event === 'playback-restart') {
       // o primeiro quadro saiu (também depois de cada pulo): o vídeo está tocando
-      this.state = markStarted(this.state)
-      if (!this.started) {
-        this.started = true
-        this.watchMpv()
-        this.send({ type: 'started' })
-      }
+      this.markStarted()
       this.schedule()
     } else if (msg.event === 'end-file' && msg.reason === 'error') {
       const why = msg.file_error ? ` (${msg.file_error})` : ''
       this.fail(`O mpv não conseguiu abrir este vídeo${why}.`)
     }
+  }
+
+  private markStarted() {
+    this.state = markStarted(this.state)
+    if (this.started) return
+    this.started = true
+    this.watchMpv()
+    this.send({ type: 'started' })
   }
 
   /**
