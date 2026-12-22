@@ -11,7 +11,8 @@ export const CSP = [
   "img-src 'self' https: http: data: blob:",
   "media-src 'self' https: http: blob:",
   "connect-src 'self' https: http:",
-  'frame-src https://www.youtube-nocookie.com https://www.dailymotion.com',
+  // o www.dailymotion.com manda para o geo.dailymotion.com
+  'frame-src https://www.youtube-nocookie.com https://www.dailymotion.com https://geo.dailymotion.com',
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",

@@ -13,5 +13,5 @@ it('deixa passar o que o app usa: add-ons, ajudante, capas e trailers', () => {
   expect(rule('connect-src')).toContain('http:')
   expect(rule('media-src')).toContain('http:')
   expect(rule('img-src')).toContain('https:')
-  expect(rule('frame-src')).toBe('frame-src https://www.youtube-nocookie.com https://www.dailymotion.com')
+  expect(rule('frame-src')).toBe('frame-src https://www.youtube-nocookie.com https://www.dailymotion.com https://geo.dailymotion.com')
 })

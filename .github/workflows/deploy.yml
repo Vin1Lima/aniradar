@@ -30,7 +30,6 @@ jobs:
           # valores públicos do Supabase (vão dentro do app); a chave secreta nunca entra aqui
           VITE_SUPABASE_URL: https://olilhwxjrmlifhzrwgwz.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_9o1c8wSaN8WG_yookRTpvA_81TENwqm
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: dist

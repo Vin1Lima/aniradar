@@ -64,18 +64,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Conferir a versão e os segredos da assinatura
-        shell: bash
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      - name: Conferir a versão
         run: |
           v="v$(node -p "require('./package.json').version")"
           if [ "$v" != "$GITHUB_REF_NAME" ]; then
             echo "A tag $GITHUB_REF_NAME não bate com a versão do package.json ($v)."
-            exit 1
-          fi
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "Faltam os segredos ANDROID_* no GitHub: sem eles o app de Android não sai assinado."
             exit 1
           fi
       - run: npm ci
@@ -83,30 +76,52 @@ jobs:
         run: npx vite build --mode android && npx cap sync android
       - name: Pacotes do Android SDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
-      - name: Testes (sem a chave de assinatura por perto)
+      - name: Testes e app ainda sem assinatura
         working-directory: android
-        run: bash ./gradlew --no-daemon testDebugUnitTest
-      - name: App assinado
-        working-directory: android
+        run: bash ./gradlew --no-daemon testDebugUnitTest assembleRelease
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sem-assinatura
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # A chave só existe aqui: uma máquina nova, que não roda npm, Gradle nem nada do repositório. Um
+  # pacote de terceiros comprometido não chega perto dela.
+  assinar:
+    needs: android
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sem-assinatura
+      - name: Pacotes do Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0" > /dev/null
+      - name: Assinar
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/vistream-release.jks"
-          trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
-          bash ./gradlew --no-daemon assembleRelease
-      # só o .apk de release assinado com a chave do ViStream entra: o celular recusa atualizar um
-      # app assinado com outra chave (e um .apk de debug nunca deve ir para a release)
-      - name: Conferir a assinatura
-        shell: bash
-        run: |
-          v="${GITHUB_REF_NAME#v}"
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Faltam os segredos ANDROID_* no GitHub: sem eles o app de Android não sai assinado."
+            exit 1
+          fi
+          jks="$RUNNER_TEMP/vistream-release.jks"
+          trap 'rm -f "$jks"' EXIT
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$jks"
           mkdir -p release
-          cp android/app/build/outputs/apk/release/app-release.apk "release/ViStream-$v.apk"
-          certs="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "release/ViStream-$v.apk")"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$jks" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "release/ViStream-${GITHUB_REF_NAME#v}.apk" app-release-unsigned.apk
+      # só o .apk assinado com a chave do ViStream entra: o celular recusa atualizar um app assinado
+      # com outra chave
+      - name: Conferir a assinatura
+        run: |
+          apk="release/ViStream-${GITHUB_REF_NAME#v}.apk"
+          certs="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk")"
           echo "$certs" | grep -q "SHA-256 digest: d40aba43434ba840828ccaf476d367a8b65bd66bd679c882ea3780c762222e3c" || {
             echo "O .apk não está assinado com a chave do ViStream."
             echo "$certs"
@@ -119,7 +134,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [windows, android]
+    needs: [windows, assinar]
     runs-on: ubuntu-latest
     permissions:
       contents: write

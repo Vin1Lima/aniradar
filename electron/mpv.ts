@@ -69,6 +69,8 @@ export function mpvArgs(opts: PlayOptions, pipe: string): string[] {
     '--force-window=immediate',
     '--hwdec=auto-safe',
     ...STREAM_ARGS,
+    // o endereço vem de add-ons: o mpv abre o vídeo direto, sem passar pelo yt-dlp do computador
+    '--ytdl=no',
     `--slang=${SUB_LANGS}`,
     '--sub-auto=no',
     // a legenda se decide ao ver as faixas (dubSubtitle): opção de linha de comando não sabe o áudio
