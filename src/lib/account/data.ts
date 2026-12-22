@@ -5,10 +5,11 @@ import { DEFAULT_FEED_KEY, FEEDS_KEY, type SavedFeed } from '../feeds'
 import { STORAGE_KEY as LIST_KEY } from '../list'
 import { PREFS_KEY } from '../prefs'
 import { RESUME_KEY } from '../resume'
+import { WATCHED_KEY } from '../watched'
 import { applyingRemote } from './writes'
 
-export type SyncKind = 'list' | 'resume' | 'addons' | 'feeds' | 'feed_default' | 'prefs'
-export const SYNC_KINDS: SyncKind[] = ['list', 'resume', 'addons', 'feeds', 'feed_default', 'prefs']
+export type SyncKind = 'list' | 'resume' | 'addons' | 'feeds' | 'feed_default' | 'prefs' | 'watched'
+export const SYNC_KINDS: SyncKind[] = ['list', 'resume', 'addons', 'feeds', 'feed_default', 'prefs', 'watched']
 
 export const SYNC_KEYS: Record<SyncKind, string> = {
   list: LIST_KEY,
@@ -17,6 +18,7 @@ export const SYNC_KEYS: Record<SyncKind, string> = {
   feeds: FEEDS_KEY,
   feed_default: DEFAULT_FEED_KEY,
   prefs: PREFS_KEY,
+  watched: WATCHED_KEY,
 }
 
 export function kindOfKey(key: string | null): SyncKind | null {
@@ -98,6 +100,7 @@ export function mergeKind(kind: SyncKind, local: unknown, account: unknown): unk
     case 'list':
       return newestPerKey(local, account, 'updatedAt')
     case 'resume':
+    case 'watched':
       return newestPerKey(local, account, 'at')
     case 'addons':
       return unionBy<Addon>(local, account, (a) => a.manifestUrl)
