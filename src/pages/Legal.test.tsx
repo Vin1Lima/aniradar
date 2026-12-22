@@ -10,4 +10,5 @@ it('a política diz que a conta guarda as preferências (ex.: preferir dublado)'
     </MemoryRouter>,
   )
   expect(screen.getByText(/as suas preferências \(como preferir dublado\)/)).toBeInTheDocument()
+  expect(screen.getByText(/os últimos episódios que você assistiu/)).toBeInTheDocument()
 })

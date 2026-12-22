@@ -114,3 +114,14 @@ it('preferências: sincronizam pela chave própria e a conta vale quando tem val
   expect(mergeKind('prefs', { ptDub: true }, { ptDub: false })).toEqual({ ptDub: false })
   expect(mergeKind('prefs', undefined, { ptDub: true })).toEqual({ ptDub: true })
 })
+
+it('títulos assistidos: o mais novo vence, inclusive o × de outro aparelho', () => {
+  expect(SYNC_KEYS.watched).toBe('aniradar:watched:v1')
+  expect(kindOfKey('aniradar:watched:v1')).toBe('watched')
+  const shown = { id: 1, title: 'A', cover: '', episode: '5', resumeKey: 'A — Ep 5', at: 100 }
+  const hidden = { ...shown, hidden: true, at: 200 }
+  expect(mergeKind('watched', { '1': hidden }, { '1': shown })).toEqual({ '1': hidden })
+  expect(mergeKind('watched', { '1': shown }, { '1': hidden })).toEqual({ '1': hidden })
+  const other = { ...shown, id: 2, at: 50 }
+  expect(mergeKind('watched', { '2': other }, { '1': shown })).toEqual({ '1': shown, '2': other })
+})

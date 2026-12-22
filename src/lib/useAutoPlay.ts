@@ -7,6 +7,7 @@ import type { Ranked } from './rank'
 import type { Gathered } from './sources'
 import { useTorrent } from './useTorrent'
 import type { Version } from './versions'
+import { recordWatched, type WatchedShow } from './watched'
 
 /** O que vai tocar: um episódio de anime, um episódio de série ou um filme. */
 export interface PlayTarget {
@@ -51,8 +52,10 @@ function useHelperUp(isDesktop: boolean) {
 /**
  * Tocar sozinho a melhor versão: junta as versões, dá nota, toca a primeira e, se ela não
  * achar peers, passa para a próxima. Também guarda qual lista de versões está aberta.
+ * Com `show` (anime ou série, nunca filme), cada episódio que começa a tocar vai para a linha
+ * "Continuar assistindo".
  */
-export function useAutoPlay() {
+export function useAutoPlay(show?: WatchedShow) {
   const isDesktop = desktop() !== null
   const helperUp = useHelperUp(isDesktop)
   const torrent = useTorrent()
@@ -64,6 +67,10 @@ export function useAutoPlay() {
   const [session, setSession] = useState<Session | null>(null)
   const playerRef = useRef<HTMLDivElement>(null)
   const nextOfRef = useRef<NextOf | null>(null)
+  const showRef = useRef(show)
+  useEffect(() => {
+    showRef.current = show
+  })
   const current = session ? session.queue[session.index] : null
   const next = session ? (nextOfRef.current?.(session.target) ?? null) : null
 
@@ -87,6 +94,7 @@ export function useAutoPlay() {
         fileIdx: v.fileIdx,
         tag: v.title,
       })
+      if (showRef.current) recordWatched(showRef.current, target.key, target.title)
       setOpen(null)
       playerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
     } catch (err) {

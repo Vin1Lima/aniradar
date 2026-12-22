@@ -8,11 +8,14 @@ import Countdown from '../components/Countdown'
 import ErrorBox from '../components/ErrorBox'
 import Row from '../components/Row'
 import TrailerModal from '../components/TrailerModal'
-import { entryLink, isAnime, progressLabel } from '../lib/list'
+import { isAnime } from '../lib/list'
+import { resumeLeft } from '../lib/resume'
 import { currentSeason, seasonLabel } from '../lib/season'
 import { cleanDescription, displayTitle } from '../lib/text'
 import { useAsync } from '../lib/useAsync'
 import { useList } from '../lib/useList'
+import { useWatched } from '../lib/useWatched'
+import { continueItems, hideWatched } from '../lib/watched'
 import { getVideoSources } from '../lib/video'
 
 const WEEK = 7 * 24 * 3600
@@ -43,9 +46,9 @@ export default function Home() {
   const seasonQ = useAsync(() => getSeasonAnime(season, year), [season, year])
 
   const entries = Object.values(list)
-  const watching = entries
-    .filter((e) => e.status === 'WATCHING')
-    .sort((a, b) => b.updatedAt - a.updatedAt)
+  const watched = useWatched()
+  // o último episódio de cada anime e série assistido, depois o que está "Assistindo" na lista
+  const watching = continueItems(watched, list, (key) => resumeLeft(key))
   const trackedIds = entries
     .filter(isAnime)
     .filter((e) => e.status === 'WATCHING' || e.status === 'PLANNING')
@@ -90,24 +93,45 @@ export default function Home() {
 
       {watching.length > 0 && (
         <Row title="Continuar assistindo">
-          {watching.map((e) => (
-            <AnimeCard
-              key={e.id}
-              to={entryLink(e)}
-              title={e.title}
-              cover={e.cover}
-              subtitle={progressLabel(e)}
-              action={
-                <button
-                  className="btn btn-small btn-primary"
-                  onClick={() => increment(e.id)}
-                  aria-label={e.kind === 'movie' ? `Marcar ${e.title} como visto` : `Marcar próximo episódio de ${e.title}`}
-                >
-                  {e.kind === 'movie' ? '✓ Visto' : '+1'}
-                </button>
-              }
-            />
-          ))}
+          {watching.map((item) => {
+            const entry = item.listId !== undefined ? list[String(item.listId)] : undefined
+            return (
+              <AnimeCard
+                key={item.key}
+                to={item.to}
+                title={item.title}
+                cover={item.cover}
+                subtitle={item.subtitle}
+                action={
+                  (entry || item.removable) && (
+                    <span className="card-actions">
+                      {entry && (
+                        <button
+                          className="btn btn-small btn-primary"
+                          onClick={() => increment(entry.id)}
+                          aria-label={
+                            entry.kind === 'movie' ? `Marcar ${entry.title} como visto` : `Marcar próximo episódio de ${entry.title}`
+                          }
+                        >
+                          {entry.kind === 'movie' ? '✓ Visto' : '+1'}
+                        </button>
+                      )}
+                      {item.removable && (
+                        <button
+                          className="btn btn-small btn-ghost"
+                          onClick={() => hideWatched(item.key)}
+                          aria-label={`Tirar ${item.title} de Continuar assistindo`}
+                          title="Tirar da linha"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  )
+                }
+              />
+            )
+          })}
         </Row>
       )}
 
