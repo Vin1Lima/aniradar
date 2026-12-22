@@ -11,6 +11,8 @@ export interface Prefs {
   ptDub?: boolean
   /** aparência da legenda; ausente: a de sempre */
   sub?: SubStyle
+  /** pular aberturas e recapitulações sem perguntar */
+  skipAuto?: boolean
 }
 
 const EMPTY: Prefs = {}
@@ -21,8 +23,12 @@ export function readPrefs(storage: Storage): Prefs {
     const data: unknown = raw ? JSON.parse(raw) : null
     if (!data || typeof data !== 'object' || Array.isArray(data)) return EMPTY
     // o que esta versão não conhece fica: a conta pode vir de um app mais novo
-    const { ptDub, sub, ...rest } = data as Record<string, unknown>
-    return withSubStyle({ ...rest, ...(typeof ptDub === 'boolean' ? { ptDub } : {}) }, cleanSubStyle(sub))
+    const { ptDub, skipAuto, sub, ...rest } = data as Record<string, unknown>
+    const known = {
+      ...(typeof ptDub === 'boolean' ? { ptDub } : {}),
+      ...(typeof skipAuto === 'boolean' ? { skipAuto } : {}),
+    }
+    return withSubStyle({ ...rest, ...known }, cleanSubStyle(sub))
   } catch {
     return EMPTY
   }

@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PlayerView from '../components/PlayerView'
 import { desktop } from '../lib/desktop'
-import type { PlayerSession, PlayerWindowAction, PlayerWindowState } from '../lib/desktop'
+import type { PlayerSession, PlayerWindowAction, PlayerWindowState, SkipInfo } from '../lib/desktop'
 import { torrentInfo } from '../lib/helper'
 import type { TorrentInfo } from '../lib/helper'
 import { INITIAL_STATE } from '../lib/playerState'
 import type { PlayerCommand, PlayerState } from '../lib/playerState'
 import { usePrefs, withSubStyle } from '../lib/prefs'
 import { saveResume } from '../lib/resume'
+import { chapterParts, fitParts } from '../lib/skip'
 import type { SubStyle } from '../lib/subStyle'
 
 const POLL_MS = 1000
@@ -21,6 +22,7 @@ export default function Player() {
   const [win, setWin] = useState<PlayerWindowState>({ fullscreen: false, maximized: false })
   const [error, setError] = useState<string | null>(null)
   const [torrent, setTorrent] = useState<TorrentInfo | null>(null)
+  const [skip, setSkip] = useState<SkipInfo | null>(null)
   const [prefs, savePrefs] = usePrefs()
   const stateRef = useRef(state)
   stateRef.current = state
@@ -39,6 +41,8 @@ export default function Player() {
       if (r.session) setSession(r.session)
       setState(r.state)
       setWin(r.window)
+      // o que chegou pelo onParts enquanto isto vinha é mais novo
+      setSkip((s) => s ?? r.parts ?? null)
     })
     const offs = [
       bridge.onSession((s) => {
@@ -54,6 +58,7 @@ export default function Player() {
         if (ev.type === 'error') setError(ev.message)
       }),
       bridge.onWindow(setWin),
+      bridge.onParts?.(setSkip) ?? (() => {}),
     ]
     return () => {
       alive = false
@@ -101,6 +106,13 @@ export default function Player() {
   }, [resumeKey])
 
   const onCommand = useCallback((cmd: PlayerCommand) => void bridge?.command(cmd), [bridge])
+  // os trechos chegam a qualquer hora, e podem ser do episódio que acabou de sair
+  const title = session?.title
+  const { chapters, duration } = state
+  const parts = useMemo(
+    () => fitParts(chapterParts(chapters, duration), skip?.title === title ? (skip?.parts ?? []) : [], duration),
+    [chapters, duration, skip, title],
+  )
   const onSubStyle = (style: SubStyle) => {
     savePrefs(withSubStyle(prefs, style))
     onCommand({ type: 'sub-style', style })
@@ -139,6 +151,8 @@ export default function Player() {
       window={win}
       error={error}
       resumedFrom={session?.start}
+      parts={parts}
+      autoSkip={prefs.skipAuto}
       subStyle={prefs.sub}
       onSubStyle={onSubStyle}
       onCommand={onCommand}

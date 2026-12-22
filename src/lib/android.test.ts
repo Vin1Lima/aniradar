@@ -12,6 +12,7 @@ function fakePlugin() {
     play: vi.fn(async () => {}),
     stop: vi.fn(async () => {}),
     show: vi.fn(async () => {}),
+    parts: vi.fn(async () => {}),
     updateState: vi.fn(async () => ({ status: 'latest' as const, current: '0.5.0' })),
     updateCheck: vi.fn(async () => ({ status: 'checking' as const, current: '0.5.0' })),
     updateDownload: vi.fn(async () => ({ ok: true })),
@@ -49,6 +50,13 @@ it('repassa ao player nativo o preparo, o vídeo e o fechar', async () => {
   expect(plugin.prepare).toHaveBeenCalledWith({ title: 'Sintel', searching: true })
   expect(plugin.play).toHaveBeenCalledWith({ url: 'http://127.0.0.1:41234/stream/abc/0', title: 'Sintel', start: 90 })
   expect(plugin.stop).toHaveBeenCalled()
+})
+
+it('repassa os trechos de pular ao plugin', async () => {
+  const { plugin } = fakePlugin()
+  const info = { title: 'Ep 1', parts: [{ kind: 'intro' as const, start: 1, end: 91 }], auto: true }
+  await (await androidBridge(plugin)).mpv.parts!(info)
+  expect(plugin.parts).toHaveBeenCalledWith(info)
 })
 
 it('os eventos do player chegam às telas e param de chegar ao desligar', async () => {

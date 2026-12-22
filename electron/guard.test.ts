@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowPermission, isAppUrl, playableUrl } from './guard.ts'
+import { allowPermission, cleanParts, isAppUrl, playableUrl } from './guard.ts'
 
 describe('playableUrl', () => {
   it('só http e https vão para o mpv', () => {
@@ -20,6 +20,18 @@ describe('playableUrl', () => {
       { url: 'https://exemplo.com' },
     ]
     for (const v of bad) expect(playableUrl(v)).toBeNull()
+  })
+})
+
+describe('cleanParts', () => {
+  const ok = { kind: 'intro', start: 10, end: 100, length: 1400 }
+  it('trecho inválido não passa', () => {
+    expect(cleanParts([ok, { kind: 'credits', start: 1300, end: null, extra: 'x' }])).toEqual([ok, { kind: 'credits', start: 1300, end: null }])
+    expect(cleanParts([{ ...ok, kind: 'x' }, { ...ok, start: -1 }, { ...ok, end: Infinity }, { ...ok, start: '1' }, { ...ok, end: 90000 }, null, 3])).toEqual([])
+    expect(cleanParts([{ ...ok, length: 'x' }])).toEqual([{ kind: 'intro', start: 10, end: 100 }])
+    expect(cleanParts([{ ...ok, scene: true }, { ...ok, scene: 'x' }])).toEqual([{ ...ok, scene: true }, ok])
+    expect(cleanParts('x')).toEqual([])
+    expect(cleanParts(Array(50).fill(ok))).toHaveLength(20)
   })
 })
 

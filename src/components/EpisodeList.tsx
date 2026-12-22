@@ -204,6 +204,7 @@ export default function EpisodeList({ media, startAt }: Props) {
     key: String(n),
     title: `${animeName} — Ep ${n}`,
     label: `o episódio ${n}`,
+    ...(idMal != null ? { skip: { malId: idMal, episode: n } } : {}),
   })
   const gather = (n: number) => () =>
     gatherVersions({ episode: n, idMal, movie, addons, feedVersions: releases.get(n) ?? inFeed(n) })

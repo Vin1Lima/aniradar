@@ -2267,6 +2267,14 @@ html.player-page #root {
   }
 }
 
+/* pular abertura, recapitulação ou créditos: no lugar do aviso do próximo (nunca os dois juntos) */
+.vp-skip {
+  position: absolute;
+  right: 20px;
+  bottom: 104px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+
 /* aviso do próximo episódio, nos últimos segundos */
 .vp-upnext {
   position: absolute;

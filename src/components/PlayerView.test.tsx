@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { TorrentInfo } from '../lib/helper'
 import { INITIAL_STATE } from '../lib/playerState'
 import type { PlayerCommand, PlayerState } from '../lib/playerState'
@@ -179,6 +179,66 @@ it('próximo episódio: botão, aviso nos últimos segundos e atalho', async () 
 
   fireEvent.keyDown(window, { key: 'N', shiftKey: true })
   expect(onNext).toHaveBeenCalledTimes(3)
+})
+
+describe('pular trechos', () => {
+  const intro = { kind: 'intro' as const, start: 60, end: 150, exact: true }
+  const credits = { kind: 'credits' as const, start: 1300, end: 1430, exact: true }
+  const at = (time: number): PlayerState => ({ ...playing, time })
+
+  it('na abertura mostra o botão e pula para o fim dela; S faz o mesmo', async () => {
+    const { onCommand } = setup({ parts: [intro] })
+    await userEvent.click(screen.getByRole('button', { name: 'Pular abertura' }))
+    fireEvent.keyDown(window, { key: 's' })
+    expect(onCommand.mock.calls).toEqual([[{ type: 'seek', to: 150 }], [{ type: 'seek', to: 150 }]])
+  })
+
+  it('fora do trecho não há botão, e S não faz nada', () => {
+    const { onCommand } = setup({ parts: [intro], state: at(200) })
+    expect(screen.queryByRole('button', { name: /^Pular/ })).toBeNull()
+    fireEvent.keyDown(window, { key: 's' })
+    expect(onCommand).not.toHaveBeenCalled()
+  })
+
+  it('créditos até o fim com próximo: mostra o cartão Próximo mais cedo', () => {
+    const onNext = vi.fn()
+    setup({ parts: [credits], state: at(1310), next: 'Frieren — Ep 3', onNext })
+    expect(screen.getByRole('button', { name: 'Assistir agora' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Pular/ })).toBeNull()
+    fireEvent.keyDown(window, { key: 's' })
+    expect(onNext).toHaveBeenCalledTimes(1)
+  })
+
+  it('créditos com cena depois: mostra Pular créditos, e nunca junto com o cartão', () => {
+    const scene = { ...credits, end: 1410 }
+    const { rerender, ...props } = setup({ parts: [scene], state: at(1310), next: 'Ep 3', onNext: vi.fn() })
+    expect(screen.getByRole('button', { name: 'Pular créditos' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Assistir agora' })).toBeNull()
+    rerender(<PlayerView {...props} state={at(1405)} />)
+    expect(screen.queryByRole('button', { name: 'Pular créditos' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Assistir agora' })).toBeInTheDocument()
+  })
+
+  it('pular sozinho: uma vez só, com Voltar', async () => {
+    const { rerender, ...props } = setup({ parts: [intro], autoSkip: true })
+    expect(props.onCommand.mock.calls).toEqual([[{ type: 'seek', to: 150 }]])
+    rerender(<PlayerView {...props} state={at(150)} />)
+    expect(screen.getByText('Abertura pulada')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ver a abertura' }))
+    expect(props.onCommand).toHaveBeenLastCalledWith({ type: 'seek', to: 60 })
+    rerender(<PlayerView {...props} state={at(61)} />)
+    expect(props.onCommand).toHaveBeenCalledTimes(2)
+    // no episódio seguinte pula de novo
+    rerender(<PlayerView {...props} title="Frieren — Ep 3" state={at(62)} />)
+    expect(props.onCommand).toHaveBeenCalledTimes(3)
+  })
+
+  it('tempo que não é deste arquivo não pula sozinho, mas mostra o botão; créditos também não', () => {
+    const { onCommand, rerender, ...props } = setup({ parts: [{ ...intro, exact: false }], autoSkip: true })
+    expect(screen.getByRole('button', { name: 'Pular abertura' })).toBeInTheDocument()
+    rerender(<PlayerView {...props} onCommand={onCommand} parts={[{ ...credits, end: 1400 }]} state={at(1310)} />)
+    expect(onCommand).not.toHaveBeenCalled()
+  })
 })
 
 it('no fim conta e passa sozinho para o próximo; dá para cancelar', () => {

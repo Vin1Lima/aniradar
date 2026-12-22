@@ -1,7 +1,7 @@
 // Ponte do app de Android: o plugin nativo "ViStream" se apresenta às telas como a ponte do app de
 // desktop (window.aniradar). O ajudante de torrent e o player são os do celular; o resto das telas
 // (DesktopPlayer, useAutoPlay, helper.ts) funciona sem saber que está no Android.
-import type { DesktopBridge, MpvEvent, PlayerSession } from './desktop'
+import type { DesktopBridge, MpvEvent, PlayerSession, SkipInfo } from './desktop'
 import { saveResume } from './resume'
 import type { UpdateState } from './updateState'
 
@@ -14,6 +14,7 @@ export interface ViStreamPlugin {
   helperUrl(): Promise<{ url: string }>
   prepare(session: PlayerSession): Promise<void>
   play(opts: Parameters<DesktopBridge['mpv']['play']>[0]): Promise<void>
+  parts(info: SkipInfo): Promise<void>
   stop(): Promise<void>
   show(): Promise<void>
   updateState(): Promise<UpdateState>
@@ -56,6 +57,7 @@ export async function androidBridge(plugin: ViStreamPlugin): Promise<DesktopBrid
       choose: async () => ({ found: true }),
       prepare: (session) => plugin.prepare(session),
       play: (opts) => plugin.play(opts),
+      parts: (info) => plugin.parts(info),
       stop: () => plugin.stop(),
       show: () => plugin.show(),
       onEvent: (cb) => listen<MpvEvent>(plugin, 'mpv', cb),

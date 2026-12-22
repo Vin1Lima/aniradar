@@ -6,6 +6,8 @@ import { formatBytes } from '../lib/feed'
 import type { TorrentInfo } from '../lib/helper'
 import { formatTime, MAX_VOLUME, SPEEDS } from '../lib/playerState'
 import type { PlayerCommand, PlayerState, TimeRange } from '../lib/playerState'
+import { partAt, reachesEnd, SKIP_LABEL } from '../lib/skip'
+import type { FittedPart, SkipKind } from '../lib/skip'
 import type { SubStyle } from '../lib/subStyle'
 import SubStyleOptions from './SubStyleOptions'
 
@@ -13,6 +15,13 @@ import SubStyleOptions from './SubStyleOptions'
 export const IDLE_MS = 2800
 const CLICK_MS = 220
 const RESUME_TOAST_MS = 9000
+const SKIPPED_TOAST_MS = 5000
+const NO_PARTS: FittedPart[] = []
+const SKIPPED: Record<SkipKind, [done: string, undo: string]> = {
+  intro: ['Abertura pulada', 'Ver a abertura'],
+  recap: ['Recapitulação pulada', 'Ver a recapitulação'],
+  credits: ['Créditos pulados', 'Ver os créditos'],
+}
 /** O aviso do próximo episódio aparece nestes últimos segundos. */
 export const UP_NEXT_SECS = 40
 /** No fim, o próximo começa sozinho depois desta contagem. */
@@ -36,6 +45,10 @@ interface Props {
   error: string | null
   /** o vídeo começou daqui (continuar de onde parou) */
   resumedFrom?: number
+  /** trechos que dá para pular neste vídeo */
+  parts?: FittedPart[]
+  /** pular abertura e recapitulação sem perguntar */
+  autoSkip?: boolean
   /** aparência da legenda; sem onSubStyle o menu não oferece */
   subStyle?: SubStyle
   onSubStyle?: (style: SubStyle) => void
@@ -342,6 +355,8 @@ export default function PlayerView({
   window: win,
   error,
   resumedFrom,
+  parts = NO_PARTS,
+  autoSkip,
   subStyle,
   onSubStyle,
   onCommand,
@@ -386,6 +401,31 @@ export default function PlayerView({
     const t = setTimeout(() => setShowNotice(false), RESUME_TOAST_MS)
     return () => clearTimeout(t)
   }, [notice])
+
+  const part = state.started && !state.ended && !error ? partAt(parts, state.time) : null
+  // créditos que vão até o fim: em vez de pular, o próximo episódio é oferecido mais cedo
+  const creditsEnd = part?.kind === 'credits' && reachesEnd(part, state.duration ?? 0)
+
+  // pular sozinho: uma vez por trecho em cada vídeo, para dar para voltar e ver
+  const [skipped, setSkipped] = useState<FittedPart | null>(null)
+  const skippedKeys = useRef(new Set<string>())
+  useEffect(() => {
+    skippedKeys.current.clear()
+    setSkipped(null)
+  }, [title])
+  useEffect(() => {
+    if (!autoSkip || !part?.exact || part.kind === 'credits') return
+    const key = `${part.kind}:${part.start}`
+    if (skippedKeys.current.has(key)) return
+    skippedKeys.current.add(key)
+    setSkipped(part)
+    onCommand({ type: 'seek', to: part.end })
+  }, [autoSkip, part, onCommand, title])
+  useEffect(() => {
+    if (!skipped) return
+    const t = setTimeout(() => setSkipped(null), SKIPPED_TOAST_MS)
+    return () => clearTimeout(t)
+  }, [skipped])
 
   // outro vídeo: o aviso do próximo volta a valer
   useEffect(() => {
@@ -442,6 +482,8 @@ export default function PlayerView({
         Backspace: () => onClose(),
       }
       if (key === 'n' && e.shiftKey && hasNext) actions.n = () => onNext?.()
+      if (part && !creditsEnd) actions.s = () => onCommand({ type: 'seek', to: part.end })
+      else if (creditsEnd && hasNext) actions.s = () => onNext?.()
       const run = actions[key]
       if (!run) return
       // espaço num botão focado não deve "clicar" o botão também
@@ -450,7 +492,7 @@ export default function PlayerView({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [hasNext, menu, onClose, onCommand, onNext, onWindow, poke, setVolume, state.muted, volume, win.fullscreen])
+  }, [creditsEnd, part, hasNext, menu, onClose, onCommand, onNext, onWindow, poke, setVolume, state.muted, volume, win.fullscreen])
 
   const loading = !error && !state.ended && (!state.started || state.buffering)
   const show = active || state.paused || loading || menu || state.ended || !!error
@@ -458,7 +500,7 @@ export default function PlayerView({
   const lt = loadingText(state, torrent, searching)
   const remaining = state.duration != null ? state.duration - state.time : null
   const upNext =
-    hasNext && state.started && !state.ended && !dismissed && remaining != null && remaining <= UP_NEXT_SECS
+    hasNext && state.started && !state.ended && !dismissed && remaining != null && (remaining <= UP_NEXT_SECS || creditsEnd)
 
   // um clique pausa; dois cliques seguidos põem em tela cheia (sem pausar)
   const onSurfaceClick = () => {
@@ -549,6 +591,12 @@ export default function PlayerView({
         </div>
       )}
 
+      {part && !creditsEnd && !upNext && (
+        <button className="btn btn-primary vp-skip" title={`${SKIP_LABEL[part.kind]} (S)`} onClick={() => onCommand({ type: 'seek', to: part.end })}>
+          {SKIP_LABEL[part.kind]}
+        </button>
+      )}
+
       {upNext && (
         <div className="vp-upnext" role="status">
           <p>
@@ -591,7 +639,22 @@ export default function PlayerView({
         )}
       </header>
 
-      {toast && resumedFrom != null && state.started && (
+      {skipped && (
+        <div className="vp-toast" role="status">
+          {SKIPPED[skipped.kind][0]}
+          <button
+            className="vp-link"
+            onClick={() => {
+              onCommand({ type: 'seek', to: skipped.start })
+              setSkipped(null)
+            }}
+          >
+            {SKIPPED[skipped.kind][1]}
+          </button>
+        </div>
+      )}
+
+      {toast && !skipped && resumedFrom != null && state.started && (
         <div className="vp-toast" role="status">
           Continuando de {formatTime(resumedFrom)}
           <button

@@ -22,6 +22,12 @@ describe('applyProperty', () => {
     expect(markStarted(INITIAL_STATE).started).toBe(true)
   })
 
+  it('lê os capítulos e ignora lixo', () => {
+    const data = [{ title: 'OP', time: 60 }, { time: 150 }, { title: 'x' }, null, { title: 3, time: 200 }]
+    expect(applyProperty(INITIAL_STATE, 'chapter-list', data).chapters).toEqual([{ title: 'OP', time: 60 }, { time: 150 }, { time: 200 }])
+    expect(applyProperty(INITIAL_STATE, 'chapter-list', null).chapters).toEqual([])
+  })
+
   it('valores estranhos não estragam o estado', () => {
     expect(applyProperty(INITIAL_STATE, 'volume', null).volume).toBe(100)
     expect(applyProperty(INITIAL_STATE, 'time-pos', null)).toBe(INITIAL_STATE)

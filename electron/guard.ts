@@ -1,5 +1,7 @@
 // O que o processo principal aceita da página, dos add-ons e dos sites embutidos.
 
+import type { SkipPart } from '../src/lib/skip.ts'
+
 const APP_ORIGIN = 'app://aniradar'
 
 /**
@@ -14,6 +16,20 @@ export function playableUrl(value: unknown): string | null {
   } catch {
     return null
   }
+}
+
+const MAX_PARTS = 20
+const DAY_SECS = 86_400
+const secs = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= DAY_SECS
+
+/** Trechos de pular: os tempos vêm de bases de fora do app. */
+export function cleanParts(v: unknown): SkipPart[] {
+  if (!Array.isArray(v)) return []
+  return v.slice(0, MAX_PARTS).flatMap((p): SkipPart[] => {
+    const { kind, start, end, length, scene } = (p ?? {}) as Record<string, unknown>
+    if ((kind !== 'intro' && kind !== 'recap' && kind !== 'credits') || !secs(start) || (end !== null && !secs(end))) return []
+    return [{ kind, start, end, ...(secs(length) ? { length } : {}), ...(scene === true ? { scene } : {}) }]
+  })
 }
 
 /** A página é do próprio app (ou do "npm run dev", quando ele roda do código)? */

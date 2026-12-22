@@ -14,11 +14,12 @@ import { createHelperServer } from '../helper/server.ts'
 import type { Engine } from '../helper/types.ts'
 import { readEnvFile, startEraiAddon, type RunningAddon } from '../erai-addon/start.ts'
 import { MpvController, findMpv } from './mpv.ts'
-import { allowPermission, isAppUrl, playableUrl } from './guard.ts'
+import { allowPermission, cleanParts, isAppUrl, playableUrl } from './guard.ts'
 import { installOnQuit, setupUpdates } from './updates.ts'
 import type { MpvEvent, PlayOptions } from './mpv.ts'
 import type { PlayerCommand } from '../src/lib/playerState.ts'
 import { cleanSubStyle } from '../src/lib/subStyle.ts'
+import type { SkipInfo } from '../src/lib/desktop.ts'
 
 const SCHEME = 'app'
 const APP_ORIGIN = `${SCHEME}://aniradar`
@@ -333,8 +334,21 @@ function showSession(session: PlayerSession): BrowserWindow {
   const p = openPlayer()
   p.setTitle(`${session.title} — ViStream`)
   p.webContents.send('player:session', session)
+  sendParts()
   return p
 }
+
+/** Os trechos de pular do vídeo aberto. Podem chegar antes de o player abrir: ficam guardados pelo título. */
+let skipInfo: SkipInfo | null = null
+const currentParts = () => (skipInfo && skipInfo.title === playerSession?.title ? skipInfo : null)
+function sendParts() {
+  const info = currentParts()
+  if (info && player && !player.isDestroyed()) player.webContents.send('player:parts', info)
+}
+handle('mpv:parts', (_e, info: SkipInfo) => {
+  skipInfo = { title: text(info?.title) ?? 'ViStream', parts: cleanParts(info?.parts), auto: info?.auto === true }
+  sendParts()
+})
 
 // o app escolheu uma versão: o player abre já, mostrando peers e carregamento (como no Stremio)
 handle('mpv:prepare', async (_e, s: PlayerSession) => {
@@ -390,7 +404,7 @@ handle('mpv:show', () => {
 })
 
 // pedidos da tela do player (só aceitos vindos dela)
-handle('player:session', (e) => (fromPlayer(e) ? { session: playerSession, state: mpv.current, window: windowState() } : null))
+handle('player:session', (e) => (fromPlayer(e) ? { session: playerSession, state: mpv.current, window: windowState(), parts: currentParts() } : null))
 handle('player:command', (e, cmd: PlayerCommand) => {
   if (fromPlayer(e)) mpv.command(cmd)
 })

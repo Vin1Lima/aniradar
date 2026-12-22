@@ -28,6 +28,13 @@ it('guarda a aparência da legenda; valor estranho vindo da conta vira o padrão
   expect(readPrefs(localStorage)).toEqual({})
 })
 
+it('pular sozinho: só vale ligado ou desligado', () => {
+  savePrefs(localStorage, { skipAuto: true })
+  expect(readPrefs(localStorage)).toEqual({ skipAuto: true })
+  localStorage.setItem(PREFS_KEY, JSON.stringify({ skipAuto: 'sim' }))
+  expect(readPrefs(localStorage)).toEqual({})
+})
+
 it('opção que esta versão não conhece sobrevive a ler e gravar', () => {
   localStorage.setItem(PREFS_KEY, JSON.stringify({ novidade: 7 }))
   savePrefs(localStorage, { ...readPrefs(localStorage), ptDub: true })

@@ -124,12 +124,13 @@ function Title({ title }: { title: TitleDetail }) {
     () => title.episodes.filter((e) => e.season > 0).sort((a, b) => a.season - b.season || a.episode - b.episode),
     [title.episodes],
   )
-  const movieTarget: PlayTarget = { key: 'movie', title: title.name, label: 'o filme' }
+  const movieTarget: PlayTarget = { key: 'movie', title: title.name, label: 'o filme', skip: { imdbId: title.id } }
   const episodeTarget = (e: TitleEpisode): PlayTarget => ({
     key: `${e.season}:${e.episode}`,
     title: `${title.name} — T${e.season}E${e.episode}`,
     label: `o episódio ${e.episode} da temporada ${e.season}`,
     ordinal: inOrder.indexOf(e) + 1 || undefined,
+    skip: { imdbId: title.id, season: e.season, episode: e.episode },
   })
   const gather = (e?: TitleEpisode) => () =>
     gatherTitleVersions({

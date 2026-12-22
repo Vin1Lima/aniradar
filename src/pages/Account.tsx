@@ -4,6 +4,7 @@ import { useAccount } from '../lib/account/AccountProvider'
 import { TERMS_VERSION } from '../lib/legal'
 import { UpdateStatus } from '../components/UpdateBanner'
 import DubToggle from '../components/DubToggle'
+import SkipToggle from '../components/SkipToggle'
 import SubStyleSettings from '../components/SubStyleSettings'
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' })
@@ -125,6 +126,11 @@ export default function Account() {
         <p className="hint">
           O app escolhe a versão dublada quando existe; no app do PC e no celular, o player começa no áudio em português.
           Sem dublagem, toca a melhor legendada.
+        </p>
+        <SkipToggle />
+        <p className="hint">
+          Vale também para recapitulações, no app do PC e no celular. Só pula quando os tempos são do mesmo vídeo; nos outros
+          casos o botão aparece e você decide.
         </p>
         <SubStyleSettings />
       </section>

@@ -258,3 +258,37 @@ it('série: tocar grava a contagem por todas as temporadas e a página marca os 
   expect(await screen.findByLabelText('Player')).toBeInTheDocument()
   expect(JSON.parse(localStorage.getItem('aniradar:watched:v1')!).tt0903747).toMatchObject({ episode: '2:1', ordinal: 3 })
 })
+
+it('no app, pede os trechos de pular só pelo número do IMDb', async () => {
+  localStorage.setItem('aniradar:addons:v1', JSON.stringify(TORRENTIO))
+  window.aniradar = {
+    desktop: true,
+    helperUrl: 'http://h',
+    mpv: {
+      status: async () => ({ found: true }),
+      choose: async () => ({ found: true }),
+      prepare: async () => {},
+      play: async () => {},
+      parts: async () => {},
+      stop: async () => {},
+      show: async () => {},
+      onEvent: () => () => {},
+    },
+    player: null as never,
+  }
+  const episode = { id: 'tt0903747:2:1', season: 2, episode: 1, name: 'Um', released: '2008-01-21T00:00:00Z', thumbnail: null, overview: null }
+  api.getTitle.mockResolvedValue({ ...base, id: 'tt0903747', type: 'series', name: 'Breaking Bad', episodes: [episode] })
+  const fetchMock = vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('t.test') ? { streams: [stream('BB S02E01 1080p\n👤 50', 'c')] } : {})))
+  vi.stubGlobal('fetch', fetchMock)
+  helper.addTorrent.mockResolvedValue('c'.repeat(40))
+  try {
+    open('/titulo/series/tt0903747')
+    await userEvent.click(await screen.findByRole('button', { name: 'Assistir T2E1' }))
+    await screen.findByLabelText('Player')
+    expect(fetchMock.mock.calls.map((c) => c[0]).filter((u) => u.includes('theintrodb'))).toEqual([
+      'https://api.theintrodb.org/v4/media?imdb_id=tt0903747&season=2&episode=1&details=true',
+    ])
+  } finally {
+    delete window.aniradar
+  }
+})

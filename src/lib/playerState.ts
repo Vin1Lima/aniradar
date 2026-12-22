@@ -40,6 +40,8 @@ export interface PlayerState {
   started: boolean
   ended: boolean
   seeking: boolean
+  /** capítulos do arquivo (o mpv só diz onde cada um começa) */
+  chapters: { title?: string; time: number }[]
 }
 
 export const INITIAL_STATE: PlayerState = {
@@ -57,6 +59,7 @@ export const INITIAL_STATE: PlayerState = {
   started: false,
   ended: false,
   seeking: false,
+  chapters: [],
 }
 
 /** Propriedades do mpv que o player acompanha. */
@@ -74,6 +77,7 @@ export const OBSERVED = [
   'track-list',
   'eof-reached',
   'seeking',
+  'chapter-list',
 ] as const
 
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
@@ -97,6 +101,15 @@ export function parseTracks(data: unknown): MpvTrack[] {
         ...(r.forced === true ? { forced: true } : {}),
       },
     ]
+  })
+}
+
+function parseChapters(data: unknown): PlayerState['chapters'] {
+  if (!Array.isArray(data)) return []
+  return data.flatMap((c) => {
+    const time = num((c as { time?: unknown } | null)?.time)
+    const title = str((c as { title?: unknown } | null)?.title)
+    return time == null ? [] : [{ ...(title ? { title } : {}), time }]
   })
 }
 
@@ -147,6 +160,8 @@ export function applyProperty(s: PlayerState, name: string, data: unknown): Play
       return { ...s, ended: data === true }
     case 'seeking':
       return { ...s, seeking: data === true }
+    case 'chapter-list':
+      return { ...s, chapters: parseChapters(data) }
     default:
       return s
   }

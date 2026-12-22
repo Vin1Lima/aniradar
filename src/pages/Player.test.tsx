@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { DesktopBridge, PlayerSession } from '../lib/desktop'
+import type { DesktopBridge, PlayerSession, SkipInfo } from '../lib/desktop'
 import { INITIAL_STATE } from '../lib/playerState'
 import type { PlayerState } from '../lib/playerState'
 import { resumePosition } from '../lib/resume'
@@ -12,6 +12,7 @@ import Player from './Player'
 
 let pushState: (s: PlayerState) => void = () => {}
 let pushSession: (s: PlayerSession) => void = () => {}
+let pushParts: (p: SkipInfo) => void = () => {}
 let player: DesktopBridge['player']
 
 beforeEach(() => {
@@ -32,6 +33,10 @@ beforeEach(() => {
     }),
     onState: vi.fn((cb) => {
       pushState = cb
+      return () => {}
+    }),
+    onParts: vi.fn((cb) => {
+      pushParts = cb
       return () => {}
     }),
     onEvent: vi.fn(() => () => {}),
@@ -67,6 +72,33 @@ it('mudar a legenda no player vale na hora e fica guardado, sem apagar o resto',
   expect(player.command).toHaveBeenCalledWith({ type: 'sub-style', style: { size: 'large' } })
   expect(JSON.parse(localStorage.getItem('aniradar:prefs:v1')!)).toEqual({ ptDub: true, sub: { size: 'large' } })
   expect(screen.getByRole('button', { name: 'Grande' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+it('trechos: usa os do vídeo aberto, ignora os de outro título, e o capítulo do arquivo vence', async () => {
+  render(<Player />)
+  await screen.findByRole('heading', { name: 'Duna' })
+  const at = (over: Partial<PlayerState>) => act(() => pushState({ ...INITIAL_STATE, started: true, time: 30, duration: 1400, ...over }))
+  at({})
+  const parts = [{ kind: 'intro' as const, start: 10, end: 100, length: 1400 }]
+  act(() => pushParts({ title: 'Outro', parts, auto: false }))
+  expect(screen.queryByRole('button', { name: 'Pular abertura' })).toBeNull()
+  act(() => pushParts({ title: 'Duna', parts, auto: false }))
+  await userEvent.click(screen.getByRole('button', { name: 'Pular abertura' }))
+  expect(player.command).toHaveBeenLastCalledWith({ type: 'seek', to: 100 })
+  at({ chapters: [{ title: 'OP', time: 20 }, { title: 'A', time: 110 }] })
+  await userEvent.click(screen.getByRole('button', { name: 'Pular abertura' }))
+  expect(player.command).toHaveBeenLastCalledWith({ type: 'seek', to: 110 })
+})
+
+it('trechos que chegaram antes de a tela abrir', async () => {
+  vi.mocked(player.session).mockResolvedValue({
+    session: { title: 'Duna' },
+    state: { ...INITIAL_STATE, started: true, time: 30, duration: 1400 },
+    window: { fullscreen: false, maximized: false },
+    parts: { title: 'Duna', parts: [{ kind: 'recap', start: 10, end: 100, length: 1400 }], auto: false },
+  })
+  render(<Player />)
+  expect(await screen.findByRole('button', { name: 'Pular recapitulação' })).toBeInTheDocument()
 })
 
 it('outra versão começa do zero na tela', async () => {

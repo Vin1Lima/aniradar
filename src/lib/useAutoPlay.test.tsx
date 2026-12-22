@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DesktopBridge } from './desktop'
 import type { Gathered } from './sources'
 import type { Version } from './versions'
@@ -10,6 +10,9 @@ vi.mock('./helper', () => ({
   removeTorrent: vi.fn(async () => {}),
 }))
 
+vi.mock('./skip', () => ({ fetchParts: vi.fn() }))
+
+import { fetchParts } from './skip'
 import { useAutoPlay } from './useAutoPlay'
 import type { NextOf, PlayTarget } from './useAutoPlay'
 import { loadWatched } from './watched'
@@ -65,6 +68,45 @@ it('próximo pedido pelo player: o player mostra a busca e toca o episódio segu
   await waitFor(() => expect(result.current.active?.title).toBe('Série — Ep 3'))
   // o 4 ainda não saiu
   expect(result.current.next).toBeNull()
+})
+
+describe('trechos de pular', () => {
+  const part = { kind: 'intro' as const, start: 5, end: 95 }
+  const withSkip = (n: number): PlayTarget => ({ ...target(n), skip: { malId: 7, episode: n } })
+  beforeEach(() => {
+    mpv.parts = vi.fn(async () => {})
+    vi.mocked(fetchParts).mockReset().mockResolvedValue([part])
+  })
+
+  it('pede os trechos do episódio e manda ao player', async () => {
+    localStorage.setItem('aniradar:prefs:v1', JSON.stringify({ skipAuto: true }))
+    const { result } = renderHook(() => useAutoPlay())
+    await act(() => result.current.autoPlay(withSkip(1), gathers[0]))
+    expect(fetchParts).toHaveBeenCalledWith({ malId: 7, episode: 1 })
+    expect(mpv.parts).toHaveBeenCalledWith({ title: 'Série — Ep 1', parts: [part], auto: true })
+    localStorage.clear()
+  })
+
+  it('trocou de episódio antes da resposta: não manda', async () => {
+    let answer: (p: (typeof part)[]) => void = () => {}
+    vi.mocked(fetchParts).mockReturnValueOnce(new Promise((r) => (answer = r)))
+    const { result } = renderHook(() => useAutoPlay())
+    await act(() => result.current.autoPlay(withSkip(1), gathers[0]))
+    await act(() => result.current.autoPlay(target(2), gathers[1]))
+    await act(async () => answer([part]))
+    expect(mpv.parts).not.toHaveBeenCalled()
+  })
+
+  it('sem trechos, ou no site (sem player próprio), nada acontece', async () => {
+    vi.mocked(fetchParts).mockResolvedValue([])
+    const { result } = renderHook(() => useAutoPlay())
+    await act(() => result.current.autoPlay(withSkip(1), gathers[0]))
+    expect(mpv.parts).not.toHaveBeenCalled()
+    vi.mocked(fetchParts).mockClear()
+    delete mpv.parts
+    await act(() => result.current.autoPlay(withSkip(2), gathers[1]))
+    expect(fetchParts).not.toHaveBeenCalled()
+  })
 })
 
 it('sem versões do próximo: o player fecha e o app avisa', async () => {

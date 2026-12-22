@@ -245,6 +245,39 @@ it('Assistir escolhe sozinho a melhor versão do feed e toca; a lista mostra a n
   expect(screen.queryByLabelText('Player')).toBeNull()
 })
 
+it('no app, pede os trechos de pular só pelo número do MAL', async () => {
+  localStorage.setItem('aniradar:feeds:default:v1', 'https://feeds.test/rss?q={q}')
+  window.aniradar = {
+    desktop: true,
+    helperUrl: 'http://h',
+    mpv: {
+      status: async () => ({ found: true }),
+      choose: async () => ({ found: true }),
+      prepare: async () => {},
+      play: async () => {},
+      parts: async () => {},
+      stop: async () => {},
+      show: async () => {},
+      onEvent: () => () => {},
+    },
+    player: null as never,
+  }
+  helper.loadFeedXml.mockResolvedValue(FEED)
+  helper.addTorrent.mockResolvedValue(HASH)
+  api.getMalEpisodes.mockResolvedValue(page([ep(2)]))
+  const fetchMock = vi.fn(async (_url: string) => new Response('{}', { status: 404 }))
+  vi.stubGlobal('fetch', fetchMock)
+  try {
+    render(<EpisodeList media={titled()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Assistir episódio 2' }))
+    await screen.findByLabelText('Player')
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([expect.stringContaining('/skip-times/52991/2?')])
+  } finally {
+    vi.unstubAllGlobals()
+    delete window.aniradar
+  }
+})
+
 it('versão que não acha peers é trocada sozinha pela próxima', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   localStorage.setItem('aniradar:feeds:default:v1', 'https://feeds.test/rss')

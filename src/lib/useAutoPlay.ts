@@ -4,6 +4,8 @@ import { helperOnline } from './helper'
 import { readPrefs } from './prefs'
 import { rankVersions } from './rank'
 import type { Ranked } from './rank'
+import { fetchParts } from './skip'
+import type { SkipQuery } from './skip'
 import type { Gathered } from './sources'
 import { HelperOffError, useTorrent } from './useTorrent'
 import type { Version } from './versions'
@@ -19,6 +21,8 @@ export interface PlayTarget {
   label: string
   /** lugar do episódio na contagem da lista (séries, por todas as temporadas) */
   ordinal?: number
+  /** como achar os trechos de pular (abertura, créditos) deste item */
+  skip?: SkipQuery
 }
 
 /** O que vem depois (o próximo episódio) e como achar as versões dele. */
@@ -125,6 +129,14 @@ export function useAutoPlay(show?: WatchedShow) {
       notice,
       next: nextOfRef.current?.(target)?.target.title,
     })
+    // sem esperar: a busca dos trechos não pode atrasar o vídeo
+    const bridge = desktop()?.mpv
+    if (target.skip && bridge?.parts) {
+      void fetchParts(target.skip).then((parts) => {
+        if (my !== run.current || parts.length === 0) return
+        void bridge.parts?.({ title: target.title, parts, auto: !!readPrefs(localStorage).skipAuto })
+      })
+    }
     const source = v.url ? { direct: v.url } : v.magnet ? { magnet: v.magnet } : { url: v.torrentUrl! }
     const opened = await torrent.watch(source, {
       title: target.title,

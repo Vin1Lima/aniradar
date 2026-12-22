@@ -1,6 +1,7 @@
 // O que o app de desktop (Electron) expõe para a página. No site, `desktop()` é null.
 
 import type { MpvTrack, PlayerCommand, PlayerState } from './playerState'
+import type { SkipPart } from './skip'
 import type { SubStyle } from './subStyle'
 import type { UpdateState } from './updateState'
 
@@ -17,6 +18,14 @@ export type MpvEvent =
 export interface MpvStatus {
   found: boolean
   path?: string | null
+}
+
+/** Trechos que dá para pular no vídeo com este título. */
+export interface SkipInfo {
+  title: string
+  parts: SkipPart[]
+  /** pular sozinho (o player do PC lê a preferência direto) */
+  auto: boolean
 }
 
 /** O vídeo aberto no player, como o app o abriu. */
@@ -46,7 +55,12 @@ export type PlayerWindowAction = 'minimize' | 'maximize' | 'fullscreen' | 'exit-
 
 /** Só existe na janela do player. */
 export interface PlayerBridge {
-  session(): Promise<{ session: PlayerSession | null; state: PlayerState; window: PlayerWindowState } | null>
+  session(): Promise<{
+    session: PlayerSession | null
+    state: PlayerState
+    window: PlayerWindowState
+    parts?: SkipInfo | null
+  } | null>
   command(cmd: PlayerCommand): Promise<void>
   close(): Promise<void>
   /** pede ao app o próximo episódio */
@@ -54,6 +68,7 @@ export interface PlayerBridge {
   window(action: PlayerWindowAction): Promise<void>
   onSession(cb: (s: PlayerSession) => void): () => void
   onState(cb: (s: PlayerState) => void): () => void
+  onParts?(cb: (p: SkipInfo) => void): () => void
   onEvent(cb: (ev: MpvEvent | { type: 'state' }) => void): () => void
   onWindow(cb: (w: PlayerWindowState) => void): () => void
 }
@@ -70,6 +85,8 @@ export interface DesktopBridge {
     prepare(session: PlayerSession): Promise<void>
     /** dub: começar no áudio em português (opção "Preferir dublado"); sub: aparência da legenda */
     play(opts: { url: string; title: string; subFiles?: string[]; infoHash?: string; resumeKey?: string; start?: number; dub?: boolean; sub?: SubStyle }): Promise<void>
+    /** chegam depois do pedido de tocar, para não atrasar o vídeo */
+    parts?(info: SkipInfo): Promise<void>
     stop(): Promise<void>
     /** traz a janela do player para a frente */
     show(): Promise<void>

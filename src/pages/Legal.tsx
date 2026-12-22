@@ -56,9 +56,14 @@ function Privacy() {
         IX) e com as garantias de segurança do próprio serviço. Não vendemos nem passamos os seus dados para mais ninguém.
       </p>
       <p>
-        Para mostrar o catálogo e tocar os vídeos, o app consulta serviços de terceiros (AniList, Cinemeta, YouTube e os
-        add-ons e feeds que você escolher). Eles recebem o endereço IP do seu computador, como qualquer site que você abre,
-        mas não recebem o seu nome nem o seu e-mail.
+        Para mostrar o catálogo e tocar os vídeos, o app consulta serviços de terceiros (AniList, Cinemeta, YouTube,
+        AniSkip, TheIntroDB e os add-ons e feeds que você escolher). Eles recebem o endereço IP do seu aparelho, como
+        qualquer site que você abre, mas não recebem o seu nome nem o seu e-mail.
+      </p>
+      <p>
+        AniSkip e TheIntroDB dizem onde ficam a abertura, a recapitulação e os créditos, para o botão de pular. Quando você
+        abre um vídeo no app do PC ou do celular, o app pergunta a eles só pelo número do título (do MyAnimeList ou do IMDb),
+        a temporada e o episódio.
       </p>
 
       <h2>Neste computador</h2>
