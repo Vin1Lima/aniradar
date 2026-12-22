@@ -14,6 +14,7 @@ import { getDefaultFeed } from '../lib/feeds'
 import { helperOnline, loadFeedXml } from '../lib/helper'
 import { feedUrlFor, findEpisode } from '../lib/match'
 import { gatherVersions } from '../lib/sources'
+import { displayTitle } from '../lib/text'
 import { useAutoPlay } from '../lib/useAutoPlay'
 import type { NextOf, PlayTarget } from '../lib/useAutoPlay'
 import { fromFeed, sortVersions } from '../lib/versions'
@@ -32,7 +33,7 @@ const SOURCE_LABEL: Record<Source, string> = {
 
 interface Props {
   media: Pick<Media, 'id' | 'idMal' | 'episodes' | 'nextAiringEpisode'> &
-    Partial<Pick<Media, 'title' | 'synonyms' | 'format'>>
+    Partial<Pick<Media, 'title' | 'synonyms' | 'format' | 'coverImage'>>
 }
 
 type FeedState =
@@ -171,9 +172,18 @@ export default function EpisodeList({ media }: Props) {
 
   // os add-ons do usuário e a Erai-raws, que é fonte embutida dos animes
   const [addons] = useState(() => withBuiltInAddons(loadAddons(localStorage)))
-  const play = useAutoPlay()
-  const animeName = names[0] ?? 'Episódio'
   const movie = media.format === 'MOVIE'
+  // filme de anime não entra em "Continuar assistindo"
+  const animeName = names[0] ?? 'Episódio'
+  const play = useAutoPlay(
+    movie
+      ? undefined
+      : {
+          id: media.id,
+          title: media.title ? displayTitle(media.title) : animeName,
+          cover: media.coverImage?.large ?? '',
+        },
+  )
 
   const target = (n: number): PlayTarget => ({
     key: String(n),

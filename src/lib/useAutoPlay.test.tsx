@@ -12,6 +12,7 @@ vi.mock('./helper', () => ({
 
 import { useAutoPlay } from './useAutoPlay'
 import type { NextOf, PlayTarget } from './useAutoPlay'
+import { loadWatched } from './watched'
 
 const version = (n: number): Version => ({
   key: `v${n}`,
@@ -74,4 +75,21 @@ it('sem versões do próximo: o player fecha e o app avisa', async () => {
   await waitFor(() => expect(result.current.error).toBe('Nenhuma versão encontrada para o episódio 3.'))
   expect(mpv.stop).toHaveBeenCalled()
   expect(result.current.active).toBeNull()
+})
+
+it('o episódio que começa a tocar vai para "Continuar assistindo", inclusive o próximo', async () => {
+  localStorage.clear()
+  const show = { id: 99, title: 'Série', cover: 'c.jpg' }
+  const { result } = renderHook(() => useAutoPlay(show))
+  await act(() => result.current.autoPlay(target(1), gathers[0], nextOf))
+  expect(loadWatched(localStorage)['99']).toMatchObject({ episode: '1', resumeKey: 'Série — Ep 1', title: 'Série' })
+  act(() => result.current.playNext())
+  await waitFor(() => expect(loadWatched(localStorage)['99']?.episode).toBe('2'))
+})
+
+it('sem título (filme) não grava nada', async () => {
+  localStorage.clear()
+  const { result } = renderHook(() => useAutoPlay())
+  await act(() => result.current.autoPlay(target(1), gathers[0], nextOf))
+  expect(loadWatched(localStorage)).toEqual({})
 })

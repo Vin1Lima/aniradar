@@ -91,11 +91,12 @@ function AddonHint({ addons, onAdded }: { addons: Addon[]; onAdded: (list: Addon
 
 function Title({ title }: { title: TitleDetail }) {
   const [addons, setAddons] = useState(() => loadAddons(localStorage))
-  const play = useAutoPlay()
+  const isMovie = title.type === 'movie'
+  // filme não entra em "Continuar assistindo"
+  const play = useAutoPlay(isMovie ? undefined : { id: title.id, kind: 'series', title: title.name, cover: title.poster ?? '' })
   const [showTrailer, setShowTrailer] = useState(false)
   const closeTrailer = useCallback(() => setShowTrailer(false), [])
   const [logoFailed, setLogoFailed] = useState(false)
-  const isMovie = title.type === 'movie'
   const canWatch = addons.length > 0
 
   const trailer: VideoSource | null = useMemo(() => {
