@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -45,6 +46,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var nextButton: Button
     private lateinit var status: View
     private lateinit var statusTitle: TextView
+    private lateinit var statusDetail: TextView
     private lateinit var upNext: View
     private lateinit var upNextTitle: TextView
     private lateinit var endCard: View
@@ -66,10 +68,13 @@ class PlayerActivity : AppCompatActivity() {
     private var byApp = false
     private var resumeOnStart = false
     private var asking: AlertDialog? = null
+    /** quando o vídeo atual foi pedido (para a linha de carregamento do torrent) */
+    private var playStartedAt = 0L
 
     private val everySecond = object : Runnable {
         override fun run() {
             updateUpNext()
+            updateLoadingDetail()
             countdown?.let { c ->
                 if (c <= 1) {
                     countdown = null
@@ -113,6 +118,7 @@ class PlayerActivity : AppCompatActivity() {
         nextButton = findViewById(R.id.player_next)
         status = findViewById(R.id.player_status)
         statusTitle = findViewById(R.id.player_status_title)
+        statusDetail = findViewById(R.id.player_status_detail)
         upNext = findViewById(R.id.player_upnext)
         upNextTitle = findViewById(R.id.player_upnext_title)
         endCard = findViewById(R.id.player_end)
@@ -124,6 +130,7 @@ class PlayerActivity : AppCompatActivity() {
         errorText = findViewById(R.id.player_error_text)
 
         player = ExoPlayer.Builder(this)
+            .setLoadControl(Loading.loadControl())
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()
@@ -205,6 +212,7 @@ class PlayerActivity : AppCompatActivity() {
         }
         PlayerBus.consumed(opts)
         playing = opts
+        playStartedAt = SystemClock.elapsedRealtime()
         started = false
         errorCard.visibility = View.GONE
         endCard.visibility = View.GONE
@@ -380,6 +388,18 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     // ---- próximo episódio ----
+
+    /** Enquanto carrega um vídeo do torrent: pessoas conectadas e velocidade, a cada segundo. */
+    private fun updateLoadingDetail() {
+        val hash = playing?.url?.let { helperFile(it)?.first }
+        val info = hash?.let { HelperRuntime.info(it) }
+        if (status.visibility != View.VISIBLE || info == null) {
+            statusDetail.visibility = View.GONE
+            return
+        }
+        statusDetail.text = loadingLine(info.ready, info.numPeers, info.downloadSpeed, SystemClock.elapsedRealtime() - playStartedAt)
+        statusDetail.visibility = View.VISIBLE
+    }
 
     private fun hasNext() = !session?.next.isNullOrEmpty()
 
