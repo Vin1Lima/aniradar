@@ -1273,6 +1273,18 @@ input:not([type]) {
   color: var(--muted);
 }
 
+.episode-seen {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.episode-progress {
+  width: 48px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--done), var(--line) var(--done));
+}
+
 .chip-warn {
   background: #4a3412;
   color: #ffc46b;

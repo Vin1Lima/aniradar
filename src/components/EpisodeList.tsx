@@ -14,6 +14,7 @@ import { getDefaultFeed } from '../lib/feeds'
 import { helperOnline, loadFeedXml } from '../lib/helper'
 import { feedUrlFor, findEpisode } from '../lib/match'
 import { isFinished } from '../lib/resume'
+import { episodeSeen } from '../lib/seen'
 import { gatherVersions } from '../lib/sources'
 import { displayTitle } from '../lib/text'
 import { useAutoPlay } from '../lib/useAutoPlay'
@@ -25,6 +26,7 @@ import { fromFeed, sortVersions } from '../lib/versions'
 import type { Version } from '../lib/versions'
 import Countdown from './Countdown'
 import PlayerPanel from './PlayerPanel'
+import SeenMark from './SeenMark'
 import VersionList from './VersionList'
 
 type Source = 'mal' | 'kitsu' | 'anilist'
@@ -223,8 +225,15 @@ export default function EpisodeList({ media, startAt }: Props) {
   // a lista já passou do último que tocou: o de agora ainda não começou
   const started = !watched || watched.episode === String(here)
   const finished = !!watched && started && isFinished(watched.resumeKey)
-  // o mesmo episódio ou, se ele terminou, o seguinte
-  const upNext = here === null ? null : finished ? nextOf(target(here)) : { target: target(here), gather: gather(here) }
+  // o mesmo episódio ou, se ele terminou, o seguinte (só se já saiu)
+  const upNext =
+    here === null
+      ? null
+      : !started
+        ? nextOf(target(here - 1))
+        : finished
+          ? nextOf(target(here))
+          : { target: target(here), gather: gather(here) }
   const canContinue =
     !!upNext && !play.active && (addons.length > 0 || inFeed(Number(upNext.target.key)).length > 0)
 
@@ -397,6 +406,10 @@ export default function EpisodeList({ media, startAt }: Props) {
                     {e.filler && <span className="chip chip-warn">Filler</span>}
                     {e.recap && <span className="chip">Recap</span>}
                     {e.aired && <span>{formatDate(e.aired)}</span>}
+                    <SeenMark
+                      seen={episodeSeen(inList, e.number, isFinished(target(e.number).title))}
+                      resumeKey={target(e.number).title}
+                    />
                     {canChoose && (
                       <>
                         <button

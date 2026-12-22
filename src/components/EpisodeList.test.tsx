@@ -488,3 +488,43 @@ it('o +1 na lista depois do último episódio: a página oferece o mesmo que o c
   expect(await screen.findByRole('button', { name: '▶ Assistir Ep 2' })).toBeInTheDocument()
   expect((await screen.findByText('Episódio 2')).closest('li')).toHaveAttribute('aria-current', 'true')
 })
+
+describe('marcas de visto', () => {
+  const inList = (progress: number, updatedAt = Date.now() + 1000) =>
+    saveList(localStorage, {
+      1: { id: 1, title: 'Frieren', cover: '', status: 'WATCHING', progress, score: null, totalEpisodes: 28, updatedAt },
+    })
+  const row = async (n: number) => (await screen.findByText(`Episódio ${n}`)).closest('li')!
+
+  it('episódios até o progresso da lista aparecem como vistos', async () => {
+    api.getMalEpisodes.mockResolvedValue(page([ep(1), ep(2), ep(3)]))
+    inList(2)
+    render(<EpisodeList media={titled()} />)
+    expect(await row(2)).toHaveTextContent('✓ Visto')
+    expect(await row(3)).not.toHaveTextContent('✓ Visto')
+    expect(screen.getAllByText('✓ Visto')).toHaveLength(2)
+  })
+
+  it('fora da lista: o terminado aparece como visto e o parado no meio diz onde parou', async () => {
+    api.getMalEpisodes.mockResolvedValue(page([ep(1), ep(2), ep(3)]))
+    const name = titled().title!.romaji
+    saveResume(`${name} — Ep 1`, 1430, 1440)
+    saveResume(`${name} — Ep 2`, 720, 1440)
+    render(<EpisodeList media={titled()} />)
+    expect(await row(1)).toHaveTextContent('✓ Visto')
+    expect(await row(2)).toHaveTextContent('Parou em 12:00')
+    expect((await row(3)).querySelector('.episode-seen, .episode-progress')).toBeNull()
+  })
+
+  it('viu o último que saiu: não oferece o que ainda não estreou', async () => {
+    localStorage.setItem('aniradar:feeds:default:v1', 'https://feeds.test/rss?q={q}')
+    helper.loadFeedXml.mockResolvedValue(FEED)
+    api.getMalEpisodes.mockResolvedValue(page([ep(1), ep(2)]))
+    recordWatched({ id: 1, title: 'Frieren', cover: '' }, '1', 'k', localStorage, 1000)
+    inList(1)
+    const next = { episode: 2, airingAt: Math.floor(Date.now() / 1000) + 86400, timeUntilAiring: 86400 }
+    render(<EpisodeList media={{ ...titled(), nextAiringEpisode: next }} startAt="2" />)
+    expect(await screen.findByText(/encontrado/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ep 2$/ })).toBeNull()
+  })
+})

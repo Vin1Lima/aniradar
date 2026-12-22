@@ -5,15 +5,18 @@ import type { TitleDetail, TitleEpisode, TitleType } from '../api/cinemeta'
 import ErrorBox from '../components/ErrorBox'
 import ListControls from '../components/ListControls'
 import PlayerPanel from '../components/PlayerPanel'
+import SeenMark from '../components/SeenMark'
 import TrailerModal from '../components/TrailerModal'
 import VersionList from '../components/VersionList'
 import { addAddon, addonServes, fetchManifest, loadAddons, TORRENTIO_MANIFEST } from '../lib/addons'
 import type { Addon } from '../lib/addons'
 import { isFinished } from '../lib/resume'
+import { episodeSeen } from '../lib/seen'
 import { gatherTitleVersions } from '../lib/sources'
 import { useAsync } from '../lib/useAsync'
 import { useAutoPlay } from '../lib/useAutoPlay'
 import type { NextOf, PlayTarget } from '../lib/useAutoPlay'
+import { useList } from '../lib/useList'
 import { useWatched } from '../lib/useWatched'
 import { youtubeEmbed } from '../lib/video'
 import type { VideoSource } from '../lib/video'
@@ -110,16 +113,23 @@ function Title({ title }: { title: TitleDetail }) {
   // o episódio em que a pessoa está: o último que tocou ou, sem registro aqui, o do link
   const [params] = useSearchParams()
   const watched = useWatched()[title.id]
+  const inList = useList().list[title.id]
   const here = title.episodes.find((e) => `${e.season}:${e.episode}` === (watched?.episode ?? params.get('ep')))
   const [season, setSeason] = useState(() => here?.season ?? seasons.find((s) => s > 0) ?? seasons[0] ?? 1)
   const episodes = title.episodes.filter((e) => e.season === season)
   const now = Date.now()
 
+  // a série em ordem, por todas as temporadas; especiais ficam de fora (também da contagem da lista)
+  const inOrder = useMemo(
+    () => title.episodes.filter((e) => e.season > 0).sort((a, b) => a.season - b.season || a.episode - b.episode),
+    [title.episodes],
+  )
   const movieTarget: PlayTarget = { key: 'movie', title: title.name, label: 'o filme' }
   const episodeTarget = (e: TitleEpisode): PlayTarget => ({
     key: `${e.season}:${e.episode}`,
     title: `${title.name} — T${e.season}E${e.episode}`,
     label: `o episódio ${e.episode} da temporada ${e.season}`,
+    ordinal: inOrder.indexOf(e) + 1 || undefined,
   })
   const gather = (e?: TitleEpisode) => () =>
     gatherTitleVersions({
@@ -131,11 +141,7 @@ function Title({ title }: { title: TitleDetail }) {
       addons,
     })
 
-  // o próximo episódio da série (temporada seguinte também), se já saiu; especiais ficam de fora
-  const inOrder = useMemo(
-    () => title.episodes.filter((e) => e.season > 0).sort((a, b) => a.season - b.season || a.episode - b.episode),
-    [title.episodes],
-  )
+  // o próximo episódio (temporada seguinte também), se já saiu
   const nextOf: NextOf = (t) => {
     const i = inOrder.findIndex((e) => `${e.season}:${e.episode}` === t.key)
     const e = i >= 0 ? inOrder[i + 1] : undefined
@@ -291,6 +297,7 @@ function Title({ title }: { title: TitleDetail }) {
                         </div>
                         <div className="episode-meta">
                           {e.released && <span>{out ? formatDate(e.released) : `Estreia ${formatDate(e.released)}`}</span>}
+                          <SeenMark seen={episodeSeen(inList, target.ordinal, isFinished(target.title))} resumeKey={target.title} />
                           {canWatch && out && (
                             <>
                               <button

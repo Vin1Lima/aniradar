@@ -24,6 +24,8 @@ export interface Watched extends WatchedShow {
   /** nome do vídeo na posição guardada (resume) */
   resumeKey: string
   at: number
+  /** lugar do episódio na contagem da lista: séries contam por todas as temporadas */
+  ordinal?: number
   /** tirado da linha com o × */
   hidden?: boolean
 }
@@ -93,10 +95,11 @@ export function recordWatched(
   resumeKey: string,
   storage: Storage = localStorage,
   now = Date.now(),
+  ordinal?: number,
 ) {
   const all = loadWatched(storage)
   const { id, title, cover } = show
-  all[String(id)] = { id, ...(show.kind ? { kind: show.kind } : {}), title, cover, episode, resumeKey, at: after(all[String(id)], now) }
+  all[String(id)] = { id, ...(show.kind ? { kind: show.kind } : {}), title, cover, episode, resumeKey, at: after(all[String(id)], now), ...(ordinal ? { ordinal } : {}) }
   save(storage, all)
 }
 
@@ -150,7 +153,9 @@ export function continueItems(
       const rest = secs === undefined ? '' : mins === 1 ? ' · falta 1 min' : ` · faltam ${mins} min`
       const entry = list[key]
       const inList = entry?.status === 'WATCHING'
-      const subtitle = listIsNewer(w, entry) ? progressLabel(entry) : episodeText(w.episode) + rest
+      // terminar o episódio também anda na lista: só o que passou dele muda o texto da série
+      const moved = listIsNewer(w, entry) && !(w.kind && w.ordinal === entry.progress)
+      const subtitle = moved ? progressLabel(entry) : episodeText(w.episode) + rest
       return {
         key,
         to: linkOf(w, currentEpisode(w, entry)),

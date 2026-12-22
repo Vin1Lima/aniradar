@@ -19,6 +19,7 @@ import Player from './pages/Player'
 import TitlePage from './pages/TitlePage'
 import Titles from './pages/Titles'
 import Torrents from './pages/Torrents'
+import { useSeen } from './lib/useSeen'
 
 function NotFound() {
   return (
@@ -60,6 +61,7 @@ function Pages() {
 }
 
 function Shell() {
+  useSeen()
   return (
     <div className="shell">
       <Nav />

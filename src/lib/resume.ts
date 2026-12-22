@@ -17,10 +17,19 @@ interface Point {
   done?: true
 }
 
-function read(storage: Storage): Record<string, Point> {
+// a lista de episódios pergunta por cada linha: o mesmo texto não é lido de novo
+let lastRaw: string | null = null
+let last: Record<string, Point> = {}
+
+function read(storage: Storage): Readonly<Record<string, Point>> {
   try {
-    const data: unknown = JSON.parse(storage.getItem(RESUME_KEY) ?? '{}')
-    return data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, Point>) : {}
+    const raw = storage.getItem(RESUME_KEY) ?? '{}'
+    if (raw !== lastRaw) {
+      const data: unknown = JSON.parse(raw)
+      last = data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, Point>) : {}
+      lastRaw = raw
+    }
+    return last
   } catch {
     return {}
   }
@@ -33,6 +42,8 @@ function write(storage: Storage, all: Record<string, Point>) {
   } catch {
     // armazenamento cheio ou bloqueado: só não lembra a posição
   }
+  // no Android quem grava é a própria página, e o navegador não avisa quem gravou
+  if (typeof window !== 'undefined') window.dispatchEvent(new StorageEvent('storage', { key: RESUME_KEY }))
 }
 
 const nearEnd = (time: number, duration: number | null) => duration != null && duration > 0 && time >= duration * END_MARGIN
@@ -56,12 +67,13 @@ export function saveResume(
   storage: Storage = localStorage,
   now = Date.now(),
 ) {
-  const all = read(storage)
+  const all = { ...read(storage) }
   const done = nearEnd(time, duration)
   if (time < MIN_RESUME || done) {
-    // já anotado: não regrava a cada 5 s
-    if (!all[key] || (all[key].time === 0 && !!all[key].done === done)) return
-    all[key] = { time: 0, duration: null, at: Math.max(now, (all[key].at || 0) + 1), ...(done ? { done } : {}) }
+    const old = all[key]
+    // já anotado (ou só o começo de um vídeo novo): não regrava a cada 5 s
+    if (old ? old.time === 0 && !!old.done === done : !done) return
+    all[key] = { time: 0, duration: null, at: Math.max(now, (old?.at || 0) + 1), ...(done ? { done } : {}) }
   } else {
     all[key] = { time, duration, at: Math.max(now, (all[key]?.at || 0) + 1) }
     const keys = Object.keys(all)
@@ -76,6 +88,19 @@ export function saveResume(
 /** O vídeo foi visto até o fim (e não recomeçou). */
 export function isFinished(key: string, storage: Storage = localStorage): boolean {
   return read(storage)[key]?.done === true
+}
+
+/** Quando o vídeo terminou; undefined se não terminou (ou recomeçou). */
+export function finishedAt(key: string, storage: Storage = localStorage): number | undefined {
+  const p = read(storage)[key]
+  return p?.done === true && Number.isFinite(p.at) ? p.at : undefined
+}
+
+/** Fração já vista (0 a 1) do vídeo parado no meio; undefined sem posição ou sem duração. */
+export function resumeFraction(key: string, storage: Storage = localStorage): number | undefined {
+  const time = resumePosition(key, storage)
+  const duration = read(storage)[key]?.duration
+  return time === undefined || typeof duration !== 'number' || !(duration > 0) ? undefined : time / duration
 }
 
 /** Quantos segundos faltam no vídeo parado no meio; undefined sem posição ou sem duração. */

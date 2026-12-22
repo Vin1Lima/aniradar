@@ -17,6 +17,8 @@ export interface PlayTarget {
   title: string
   /** como o item é chamado nos avisos, com artigo ("o episódio 3", "o filme") */
   label: string
+  /** lugar do episódio na contagem da lista (séries, por todas as temporadas) */
+  ordinal?: number
 }
 
 /** O que vem depois (o próximo episódio) e como achar as versões dele. */
@@ -131,7 +133,7 @@ export function useAutoPlay(show?: WatchedShow) {
       tag: v.title,
     })
     if (!opened || my !== run.current) return
-    if (showRef.current) recordWatched(showRef.current, target.key, target.title)
+    if (showRef.current) recordWatched(showRef.current, target.key, target.title, localStorage, Date.now(), target.ordinal)
     setOpen(null)
     playerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
   }

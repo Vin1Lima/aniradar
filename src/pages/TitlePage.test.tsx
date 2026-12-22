@@ -237,3 +237,24 @@ describe('continuar a série', () => {
     expect(screen.queryByRole('button', { name: /Continuar/ })).toBeNull()
   })
 })
+
+it('série: tocar grava a contagem por todas as temporadas e a página marca os vistos', async () => {
+  localStorage.setItem('aniradar:addons:v1', JSON.stringify(TORRENTIO))
+  const ep = (season: number, episode: number) => ({
+    id: `tt0903747:${season}:${episode}`, season, episode, name: `Ep ${season}x${episode}`, released: null, thumbnail: null, overview: null,
+  })
+  api.getTitle.mockResolvedValue({ ...base, id: 'tt0903747', type: 'series', name: 'Breaking Bad', episodes: [ep(0, 1), ep(1, 1), ep(1, 2), ep(2, 1), ep(2, 2)] })
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ streams: [stream('Breaking Bad S02E01 1080p\n👤 50', 'c')] }))))
+  helper.addTorrent.mockResolvedValue('c'.repeat(40))
+  localStorage.setItem('aniradar:list:v1', JSON.stringify({
+    tt0903747: { id: 'tt0903747', kind: 'series', title: 'Breaking Bad', cover: '', status: 'WATCHING', progress: 3, score: null, totalEpisodes: 4, updatedAt: 1 },
+  }))
+  open('/titulo/series/tt0903747')
+  expect((await screen.findByText('Ep 1x1')).closest('li')).toHaveTextContent('✓ Visto')
+  await userEvent.click(screen.getByRole('tab', { name: 'Temporada 2' }))
+  expect(screen.getByText('Ep 2x1').closest('li')).toHaveTextContent('✓ Visto')
+  expect(screen.getByText('Ep 2x2').closest('li')).not.toHaveTextContent('✓ Visto')
+  await userEvent.click(screen.getByRole('button', { name: 'Assistir T2E1' }))
+  expect(await screen.findByLabelText('Player')).toBeInTheDocument()
+  expect(JSON.parse(localStorage.getItem('aniradar:watched:v1')!).tt0903747).toMatchObject({ episode: '2:1', ordinal: 3 })
+})

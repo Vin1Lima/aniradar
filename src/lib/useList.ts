@@ -55,6 +55,13 @@ function subscribe(listener: () => void) {
   }
 }
 
+/** Muda a lista fora de um componente; devolver a mesma lista não grava nada. */
+export function updateList(change: (list: AnimeList) => AnimeList): void {
+  const now = read()
+  const next = change(now)
+  if (next !== now) write(next)
+}
+
 export function useList() {
   const list = useSyncExternalStore(subscribe, read)
   const upsert = useCallback((e: Omit<ListEntry, 'updatedAt'>) => write(upsertEntry(read(), e)), [])

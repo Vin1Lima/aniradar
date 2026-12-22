@@ -1,5 +1,5 @@
-import { beforeEach, expect, it } from 'vitest'
-import { isFinished, resumePosition, saveResume } from './resume'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { finishedAt, isFinished, RESUME_KEY, resumeFraction, resumePosition, saveResume } from './resume'
 
 beforeEach(() => localStorage.clear())
 
@@ -42,4 +42,30 @@ it('sabe se o vídeo terminou; recomeçar do início desfaz', () => {
   expect(isFinished('Ep 1')).toBe(true)
   saveResume('Ep 1', 5, 1400)
   expect(isFinished('Ep 1')).toBe(false)
+})
+
+it('diz quando o vídeo terminou', () => {
+  saveResume('a', 1430, 1440, localStorage, 5000)
+  expect(finishedAt('a')).toBe(5000)
+  saveResume('a', 60, 1440, localStorage, 6000)
+  expect(finishedAt('a')).toBeUndefined()
+  expect(finishedAt('nunca')).toBeUndefined()
+})
+
+it('diz quanto já foi visto', () => {
+  saveResume('a', 720, 1440)
+  expect(resumeFraction('a')).toBe(0.5)
+  saveResume('b', 720, null)
+  expect(resumeFraction('b')).toBeUndefined()
+  saveResume('a', 1430, 1440)
+  expect(resumeFraction('a')).toBeUndefined()
+})
+
+it('gravar a posição avisa as telas abertas', () => {
+  const heard = vi.fn()
+  const listen = (e: StorageEvent) => heard(e.key)
+  window.addEventListener('storage', listen)
+  saveResume('a', 720, 1440)
+  window.removeEventListener('storage', listen)
+  expect(heard.mock.calls).toEqual([[RESUME_KEY]])
 })

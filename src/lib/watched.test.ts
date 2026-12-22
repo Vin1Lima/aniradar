@@ -121,3 +121,19 @@ it('um minuto: "falta 1 min"', () => {
   saveResume('Frieren — Ep 5', 1000, 1060)
   expect(continueItems(loadWatched(localStorage), {}, (k) => resumeLeft(k))[0].subtitle).toBe('Ep 5 · falta 1 min')
 })
+
+it('guarda a contagem do episódio da série', () => {
+  recordWatched(dark, '2:3', 'Dark — T2E3', localStorage, 1000, 13)
+  expect(loadWatched(localStorage)['tt5753856'].ordinal).toBe(13)
+  recordWatched(frieren, '5', 'k', localStorage, 1000)
+  expect(loadWatched(localStorage)['154587']).not.toHaveProperty('ordinal')
+})
+
+it('série terminada continua mostrando a temporada; com o +1 depois, a contagem da lista', () => {
+  recordWatched(dark, '2:3', 'Dark — T2E3', localStorage, 1000, 13)
+  const e = (progress: number): AnimeList => ({
+    tt5753856: { id: 'tt5753856', kind: 'series', title: 'Dark', cover: '', status: 'WATCHING', progress, score: null, totalEpisodes: 26, updatedAt: 2000 },
+  })
+  expect(continueItems(loadWatched(localStorage), e(13), none)[0].subtitle).toBe('T2 · Ep 3')
+  expect(continueItems(loadWatched(localStorage), e(14), none)[0].subtitle).toBe('Ep 14 de 26')
+})
