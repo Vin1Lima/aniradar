@@ -13,6 +13,8 @@ interface Point {
   time: number
   duration: number | null
   at: number
+  /** foi até o fim */
+  done?: true
 }
 
 function read(storage: Storage): Record<string, Point> {
@@ -55,9 +57,11 @@ export function saveResume(
   now = Date.now(),
 ) {
   const all = read(storage)
-  if (time < MIN_RESUME || nearEnd(time, duration)) {
-    if (!all[key] || all[key].time === 0) return
-    all[key] = { time: 0, duration: null, at: Math.max(now, (all[key].at || 0) + 1) }
+  const done = nearEnd(time, duration)
+  if (time < MIN_RESUME || done) {
+    // já anotado: não regrava a cada 5 s
+    if (!all[key] || (all[key].time === 0 && !!all[key].done === done)) return
+    all[key] = { time: 0, duration: null, at: Math.max(now, (all[key].at || 0) + 1), ...(done ? { done } : {}) }
   } else {
     all[key] = { time, duration, at: Math.max(now, (all[key]?.at || 0) + 1) }
     const keys = Object.keys(all)
@@ -67,6 +71,11 @@ export function saveResume(
     }
   }
   write(storage, all)
+}
+
+/** O vídeo foi visto até o fim (e não recomeçou). */
+export function isFinished(key: string, storage: Storage = localStorage): boolean {
+  return read(storage)[key]?.done === true
 }
 
 /** Quantos segundos faltam no vídeo parado no meio; undefined sem posição ou sem duração. */

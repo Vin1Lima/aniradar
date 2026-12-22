@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TitleDetail } from '../api/cinemeta'
 
 const api = vi.hoisted(() => ({ getTitle: vi.fn<(type: string, id: string) => Promise<TitleDetail>>() }))
@@ -20,7 +20,9 @@ vi.mock('../lib/helper', () => ({
 }))
 
 import { loadList } from '../lib/list'
+import { saveResume } from '../lib/resume'
 import { clearSourcesCache } from '../lib/sources'
+import { recordWatched } from '../lib/watched'
 import TitlePage from './TitlePage'
 
 const base: TitleDetail = {
@@ -178,4 +180,60 @@ it('série entra na lista com o total de episódios sem os especiais', async () 
   await userEvent.click(await screen.findByRole('button', { name: '+ Adicionar à lista' }))
   await userEvent.click(screen.getByRole('button', { name: 'Próximo episódio' }))
   expect(loadList(localStorage).tt0903747).toMatchObject({ kind: 'series', totalEpisodes: 3, progress: 1, status: 'WATCHING' })
+})
+
+describe('continuar a série', () => {
+  const ep = (season: number, episode: number, released = '2008-01-21T00:00:00Z') => ({
+    id: `tt0903747:${season}:${episode}`, season, episode, name: `Ep ${season}x${episode}`, released, thumbnail: null, overview: null,
+  })
+  beforeEach(() => {
+    localStorage.setItem('aniradar:addons:v1', JSON.stringify(TORRENTIO))
+    api.getTitle.mockResolvedValue({
+      ...base,
+      id: 'tt0903747',
+      type: 'series',
+      name: 'Breaking Bad',
+      episodes: [ep(1, 1), ep(1, 2), ep(2, 1), ep(2, 2, '2999-01-01T00:00:00Z')],
+    })
+    helper.addTorrent.mockResolvedValue('c'.repeat(40))
+  })
+  const watched = (episode: string, resumeKey: string) =>
+    recordWatched({ id: 'tt0903747', kind: 'series', title: 'Breaking Bad', cover: '' }, episode, resumeKey)
+
+  it('abre na temporada do episódio, marca qual é e um botão continua dele', async () => {
+    watched('2:1', 'Breaking Bad — T2E1')
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ streams: [stream('Breaking Bad S02E01 1080p\n👤 50', 'c')] })))
+    vi.stubGlobal('fetch', fetchMock)
+    open('/titulo/series/tt0903747?ep=2%3A1')
+    expect(await screen.findByRole('tab', { name: 'Temporada 2' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Ep 2x1').closest('li')).toHaveAttribute('aria-current', 'true')
+    await userEvent.click(screen.getByRole('button', { name: '▶ Continuar T2E1' }))
+    expect(fetchMock).toHaveBeenCalledWith('https://t.test/stream/series/tt0903747:2:1.json', expect.anything())
+    expect(await screen.findByText('Breaking Bad — T2E1')).toBeInTheDocument()
+    // tocando, o botão não tem o que oferecer
+    expect(screen.queryByRole('button', { name: /Continuar/ })).toBeNull()
+  })
+
+  it('episódio terminado: oferece o seguinte, mesmo em outra temporada', async () => {
+    watched('1:2', 'k')
+    saveResume('k', 1000, 1400)
+    saveResume('k', 1390, 1400)
+    open('/titulo/series/tt0903747')
+    expect(await screen.findByRole('button', { name: '▶ Assistir T2E1' })).toBeInTheDocument()
+  })
+
+  it('terminou o último que saiu: sem botão', async () => {
+    watched('2:1', 'k')
+    saveResume('k', 1000, 1400)
+    saveResume('k', 1390, 1400)
+    open('/titulo/series/tt0903747')
+    await screen.findByRole('tab', { name: 'Temporada 2' })
+    expect(screen.queryByRole('button', { name: /^▶ (Continuar|Assistir) T/ })).toBeNull()
+  })
+
+  it('episódio do link que não existe: abre normal', async () => {
+    open('/titulo/series/tt0903747?ep=9%3A9')
+    expect(await screen.findByRole('tab', { name: 'Temporada 1' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('button', { name: /Continuar/ })).toBeNull()
+  })
 })

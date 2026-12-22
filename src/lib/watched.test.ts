@@ -54,13 +54,13 @@ it('mais recente primeiro, no máximo 20', () => {
   for (let i = 1; i <= 25; i++) recordWatched({ id: i, title: `A${i}`, cover: '' }, '1', `A${i} — Ep 1`, localStorage, i)
   const items = continueItems(loadWatched(localStorage), {}, none)
   expect(items).toHaveLength(20)
-  expect(items[0]).toMatchObject({ title: 'A25', to: '/anime/25', subtitle: 'Ep 1', removable: true })
+  expect(items[0]).toMatchObject({ title: 'A25', to: '/anime/25?ep=1', subtitle: 'Ep 1', removable: true })
   expect(items[19].title).toBe('A6')
 })
 
 it('série leva para a página da série', () => {
   recordWatched(dark, '2:3', 'Dark — T2E3', localStorage, 1)
-  expect(continueItems(loadWatched(localStorage), {}, none)[0]).toMatchObject({ to: '/titulo/series/tt5753856', subtitle: 'T2 · Ep 3' })
+  expect(continueItems(loadWatched(localStorage), {}, none)[0]).toMatchObject({ to: '/titulo/series/tt5753856?ep=2%3A3', subtitle: 'T2 · Ep 3' })
 })
 
 const entry = (id: number | string, status: ListEntry['status'], updatedAt: number, extra: Partial<ListEntry> = {}): ListEntry => ({

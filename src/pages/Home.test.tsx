@@ -46,7 +46,7 @@ it('mostra o último episódio assistido de cada série, com quanto falta', () =
   saveResume('Frieren — Ep 5', 700, 1440)
   open()
   const cards = within(row()).getAllByRole('link')
-  expect(cards.map((c) => c.getAttribute('href'))).toEqual(['/anime/154587', '/titulo/series/tt5753856'])
+  expect(cards.map((c) => c.getAttribute('href'))).toEqual(['/anime/154587?ep=5', '/titulo/series/tt5753856?ep=2%3A3'])
   expect(within(row()).getByText('Ep 5 · faltam 12 min')).toBeInTheDocument()
   expect(within(row()).getByText('T2 · Ep 3')).toBeInTheDocument()
 })
@@ -66,7 +66,7 @@ it('os itens "Assistindo" da Minha lista continuam na linha, depois, sem repetir
   recordWatched({ id: 154587, title: 'Frieren', cover: 'f.jpg' }, '5', 'Frieren — Ep 5', localStorage, 2000)
   open()
   const links = within(row()).getAllByRole('link')
-  expect(links.map((c) => c.getAttribute('href'))).toEqual(['/anime/154587', '/anime/7'])
+  expect(links.map((c) => c.getAttribute('href'))).toEqual(['/anime/154587?ep=5', '/anime/7'])
   const frieren = screen.getByText('Frieren').closest('.card') as HTMLElement
   expect(within(frieren).getByText('Ep 5')).toBeInTheDocument()
   expect(within(frieren).getByRole('button', { name: 'Marcar próximo episódio de Frieren' })).toBeInTheDocument()

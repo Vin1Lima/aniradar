@@ -1336,6 +1336,14 @@ input:not([type]) {
   font-weight: 600;
 }
 
+.episode-here {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.episode-continue {
+  margin: 12px 0;
+}
+
 .episode-open {
   flex-wrap: wrap;
 }

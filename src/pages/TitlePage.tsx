@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { GENRE_PT, getTitle, seasonsOf } from '../api/cinemeta'
 import type { TitleDetail, TitleEpisode, TitleType } from '../api/cinemeta'
 import ErrorBox from '../components/ErrorBox'
@@ -9,10 +9,12 @@ import TrailerModal from '../components/TrailerModal'
 import VersionList from '../components/VersionList'
 import { addAddon, addonServes, fetchManifest, loadAddons, TORRENTIO_MANIFEST } from '../lib/addons'
 import type { Addon } from '../lib/addons'
+import { isFinished } from '../lib/resume'
 import { gatherTitleVersions } from '../lib/sources'
 import { useAsync } from '../lib/useAsync'
 import { useAutoPlay } from '../lib/useAutoPlay'
 import type { NextOf, PlayTarget } from '../lib/useAutoPlay'
+import { useWatched } from '../lib/useWatched'
 import { youtubeEmbed } from '../lib/video'
 import type { VideoSource } from '../lib/video'
 
@@ -105,7 +107,11 @@ function Title({ title }: { title: TitleDetail }) {
   }, [title])
 
   const seasons = useMemo(() => seasonsOf(title.episodes), [title.episodes])
-  const [season, setSeason] = useState(() => seasons.find((s) => s > 0) ?? seasons[0] ?? 1)
+  // o episódio em que a pessoa está: o último que tocou ou, sem registro aqui, o do link
+  const [params] = useSearchParams()
+  const watched = useWatched()[title.id]
+  const here = title.episodes.find((e) => `${e.season}:${e.episode}` === (watched?.episode ?? params.get('ep')))
+  const [season, setSeason] = useState(() => here?.season ?? seasons.find((s) => s > 0) ?? seasons[0] ?? 1)
   const episodes = title.episodes.filter((e) => e.season === season)
   const now = Date.now()
 
@@ -135,6 +141,11 @@ function Title({ title }: { title: TitleDetail }) {
     const e = i >= 0 ? inOrder[i + 1] : undefined
     return e && released(e, Date.now()) ? { target: episodeTarget(e), gather: gather(e) } : null
   }
+
+  // botão de continuar: o mesmo episódio ou, se ele terminou, o seguinte
+  const hereTarget = here && episodeTarget(here)
+  const finished = !!watched && isFinished(watched.resumeKey)
+  const upNext = !hereTarget ? null : finished ? nextOf(hereTarget) : { target: hereTarget, gather: gather(here) }
 
   const versionList = (target: PlayTarget, e?: TitleEpisode) => (
     <VersionList
@@ -182,6 +193,17 @@ function Title({ title }: { title: TitleDetail }) {
           </p>
           {title.description && <p className="title-desc">{title.description}</p>}
           <div className="hero-actions">
+            {upNext && canWatch && !play.active && (
+              <button
+                className="btn btn-primary btn-big"
+                disabled={play.searching !== null || play.starting}
+                onClick={() => void play.autoPlay(upNext.target, upNext.gather, nextOf)}
+              >
+                {play.searching === upNext.target.key
+                  ? 'Procurando…'
+                  : `▶ ${finished ? 'Assistir' : 'Continuar'} T${upNext.target.key.replace(':', 'E')}`}
+              </button>
+            )}
             {isMovie && canWatch && (
               <>
                 <button
@@ -256,7 +278,11 @@ function Title({ title }: { title: TitleDetail }) {
                     const isOpen = play.open === target.key
                     const out = released(e, now)
                     return (
-                      <li key={e.id} className={`episode${isOpen ? ' episode-open' : ''}`}>
+                      <li
+                        key={e.id}
+                        className={`episode${isOpen ? ' episode-open' : ''}${e === here ? ' episode-here' : ''}`}
+                        aria-current={e === here ? 'true' : undefined}
+                      >
                         <span className="episode-number">{e.episode}</span>
                         {e.thumbnail && <img className="episode-thumb" src={e.thumbnail} alt="" loading="lazy" />}
                         <div className="episode-text">

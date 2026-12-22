@@ -13,10 +13,12 @@ import type { FeedItem } from '../lib/feed'
 import { getDefaultFeed } from '../lib/feeds'
 import { helperOnline, loadFeedXml } from '../lib/helper'
 import { feedUrlFor, findEpisode } from '../lib/match'
+import { isFinished } from '../lib/resume'
 import { gatherVersions } from '../lib/sources'
 import { displayTitle } from '../lib/text'
 import { useAutoPlay } from '../lib/useAutoPlay'
 import type { NextOf, PlayTarget } from '../lib/useAutoPlay'
+import { useWatched } from '../lib/useWatched'
 import { fromFeed, sortVersions } from '../lib/versions'
 import type { Version } from '../lib/versions'
 import Countdown from './Countdown'
@@ -34,6 +36,8 @@ const SOURCE_LABEL: Record<Source, string> = {
 interface Props {
   media: Pick<Media, 'id' | 'idMal' | 'episodes' | 'nextAiringEpisode'> &
     Partial<Pick<Media, 'title' | 'synonyms' | 'format' | 'coverImage'>>
+  /** o episódio do link (vindo de "Continuar assistindo") */
+  startAt?: string | null
 }
 
 type FeedState =
@@ -139,7 +143,7 @@ function FeedStatus({
   )
 }
 
-export default function EpisodeList({ media }: Props) {
+export default function EpisodeList({ media, startAt }: Props) {
   const { id, idMal } = media
   const [list, setList] = useState<Episode[]>([])
   const [page, setPage] = useState(0)
@@ -159,16 +163,23 @@ export default function EpisodeList({ media }: Props) {
     [media.title?.romaji, media.title?.english, media.synonyms],
   )
   const feed = useDefaultFeed(names[0] ?? '')
+  /** as versões de um episódio no feed (também de um que a lista ainda não mostrou) */
+  const inFeed = useCallback(
+    (n: number): Version[] => {
+      if (feed.state.status !== 'ready') return []
+      const feedTitle = feed.state.title
+      return sortVersions(findEpisode(feed.state.items, names, n).map((i) => fromFeed(i, feedTitle)))
+    },
+    [feed.state, names],
+  )
   const releases = useMemo(() => {
     const found = new Map<number, Version[]>()
-    if (feed.state.status !== 'ready') return found
-    const feedTitle = feed.state.title
     for (const e of list) {
-      const items: FeedItem[] = findEpisode(feed.state.items, names, e.number)
-      if (items.length) found.set(e.number, sortVersions(items.map((i) => fromFeed(i, feedTitle))))
+      const versions = inFeed(e.number)
+      if (versions.length) found.set(e.number, versions)
     }
     return found
-  }, [feed.state, list, names])
+  }, [inFeed, list])
 
   // os add-ons do usuário e a Erai-raws, que é fonte embutida dos animes
   const [addons] = useState(() => withBuiltInAddons(loadAddons(localStorage)))
@@ -191,7 +202,7 @@ export default function EpisodeList({ media }: Props) {
     label: `o episódio ${n}`,
   })
   const gather = (n: number) => () =>
-    gatherVersions({ episode: n, idMal, movie, addons, feedVersions: releases.get(n) ?? [] })
+    gatherVersions({ episode: n, idMal, movie, addons, feedVersions: releases.get(n) ?? inFeed(n) })
 
   // o player oferece o próximo episódio se ele já saiu (o AniList diz o total e o próximo a sair)
   const nextOf: NextOf = (t) => {
@@ -201,6 +212,25 @@ export default function EpisodeList({ media }: Props) {
     if (media.nextAiringEpisode && n >= media.nextAiringEpisode.episode) return null
     return { target: target(n), gather: gather(n) }
   }
+
+  // o episódio em que a pessoa está: o último que tocou ou, sem registro aqui, o do link
+  const watched = useWatched()[String(media.id)]
+  const hereNumber = Number(watched?.episode ?? startAt ?? NaN)
+  const here = !movie && Number.isInteger(hereNumber) && hereNumber > 0 ? hereNumber : null
+  const finished = !!watched && isFinished(watched.resumeKey)
+  // o mesmo episódio ou, se ele terminou, o seguinte
+  const upNext = here === null ? null : finished ? nextOf(target(here)) : { target: target(here), gather: gather(here) }
+  const canContinue =
+    !!upNext && !play.active && (addons.length > 0 || inFeed(Number(upNext.target.key)).length > 0)
+
+  // vindo de "Continuar assistindo": a sinopse e o resto da página ficam para cima
+  const continueRef = useRef<HTMLDivElement>(null)
+  const scrolled = useRef(!startAt)
+  useEffect(() => {
+    if (scrolled.current || !canContinue) return
+    scrolled.current = true
+    continueRef.current?.scrollIntoView?.({ block: 'center' })
+  }, [canContinue])
 
   const fromAniList = useCallback(
     (n: number) =>
@@ -302,6 +332,20 @@ export default function EpisodeList({ media }: Props) {
       <Summary media={media} />
       <FeedStatus state={feed.state} found={releases.size} hasAddons={addons.length > 0} onRetry={feed.retry} />
 
+      {canContinue && (
+        <div ref={continueRef} className="episode-continue">
+          <button
+            className="btn btn-primary btn-big"
+            disabled={play.searching !== null || play.starting}
+            onClick={() => void play.autoPlay(upNext.target, upNext.gather, nextOf)}
+          >
+            {play.searching === upNext.target.key
+              ? 'Procurando…'
+              : `▶ ${finished ? 'Assistir' : 'Continuar'} Ep ${upNext.target.key}`}
+          </button>
+        </div>
+      )}
+
       <PlayerPanel play={play} />
 
       {list.length === 0 ? (
@@ -328,7 +372,11 @@ export default function EpisodeList({ media }: Props) {
               const canChoose = addons.length > 0 || feedVersions.length > 0
               const isOpen = play.open === String(e.number)
               return (
-                <li key={e.number} className={`episode${isOpen ? ' episode-open' : ''}`}>
+                <li
+                  key={e.number}
+                  className={`episode${isOpen ? ' episode-open' : ''}${e.number === here ? ' episode-here' : ''}`}
+                  aria-current={e.number === here ? 'true' : undefined}
+                >
                   <span className="episode-number">{e.number}</span>
                   {thumb && <img className="episode-thumb" src={thumb} alt="" loading="lazy" />}
                   <div className="episode-text">

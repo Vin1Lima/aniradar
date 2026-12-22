@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { getAnime } from '../api/anilist'
 import type { Media } from '../api/types'
 import Countdown from '../components/Countdown'
@@ -33,6 +33,7 @@ export default function AnimeDetail() {
 }
 
 function Detail({ media }: { media: Media }) {
+  const [params] = useSearchParams()
   const title = displayTitle(media.title)
   const streaming = media.externalLinks.filter((l) => l.type === 'STREAMING')
   const videos = getVideoSources(media)
@@ -120,7 +121,7 @@ function Detail({ media }: { media: Media }) {
             <p className="synopsis">{cleanDescription(media.description)}</p>
 
             <h2 className="section-title">Episódios</h2>
-            <EpisodeList media={media} />
+            <EpisodeList media={media} startAt={params.get('ep')} />
           </div>
         </div>
       </div>

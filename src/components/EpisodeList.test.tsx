@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AniListEpisodeInfo } from '../api/anilist'
 import type { MalAnime } from '../api/jikan'
 import type { Episode, EpisodePage } from '../lib/episodes'
@@ -43,7 +43,9 @@ vi.mock('../lib/addons', async (orig) => {
   return { ...real, withBuiltInAddons: (list: import('../lib/addons').Addon[]) => (builtIn.on ? real.withBuiltInAddons(list) : list) }
 })
 
+import { saveResume } from '../lib/resume'
 import { clearSourcesCache } from '../lib/sources'
+import { recordWatched } from '../lib/watched'
 import EpisodeList from './EpisodeList'
 import MalScore from './MalScore'
 
@@ -417,4 +419,45 @@ it('add-on que falha avisa sem esconder o feed', async () => {
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+describe('continuar o anime', () => {
+  beforeEach(() => {
+    localStorage.setItem('aniradar:feeds:default:v1', 'https://feeds.test/rss?q={q}')
+    helper.loadFeedXml.mockResolvedValue(FEED)
+    helper.addTorrent.mockResolvedValue(HASH)
+  })
+
+  it('o botão toca o episódio mesmo que a lista ainda não tenha chegado nele', async () => {
+    recordWatched({ id: 1, title: 'Frieren', cover: '' }, '2', 'Sousou no Frieren — Ep 2')
+    api.getMalEpisodes.mockResolvedValue(page([ep(1)], true))
+    render(<EpisodeList media={titled()} />)
+    const button = await screen.findByRole('button', { name: '▶ Continuar Ep 2' })
+    await screen.findByText(/Feed Meu feed/)
+    await userEvent.click(button)
+    expect(await screen.findByText('Sousou no Frieren — Ep 2')).toBeInTheDocument()
+  })
+
+  it('terminado: oferece o seguinte; no último, nada', async () => {
+    recordWatched({ id: 1, title: 'Frieren', cover: '' }, '1', 'k')
+    saveResume('k', 1000, 1400)
+    saveResume('k', 1390, 1400)
+    api.getMalEpisodes.mockResolvedValue(page([ep(1), ep(2)]))
+    const { unmount } = render(<EpisodeList media={{ ...titled(), episodes: 2 }} />)
+    expect(await screen.findByRole('button', { name: '▶ Assistir Ep 2' })).toBeInTheDocument()
+    expect(screen.getByText('Episódio 1').closest('li')).toHaveAttribute('aria-current', 'true')
+    unmount()
+    render(<EpisodeList media={{ ...titled(), episodes: 1 }} />)
+    await screen.findByText('Episódio 1')
+    expect(screen.queryByRole('button', { name: /^▶ (Continuar|Assistir) Ep/ })).toBeNull()
+  })
+
+  it('vindo de "Continuar assistindo", a página desce até o botão', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    api.getMalEpisodes.mockResolvedValue(page([ep(1), ep(2)]))
+    render(<EpisodeList media={titled()} startAt="2" />)
+    expect(await screen.findByRole('button', { name: '▶ Continuar Ep 2' })).toBeInTheDocument()
+    expect(scroll).toHaveBeenCalled()
+  })
 })
