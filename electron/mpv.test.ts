@@ -7,6 +7,10 @@ import { MpvController, STATE_INTERVAL_MS, dubSubtitle, findMpv, mpvArgs, parseT
 import type { MpvEvent } from './mpv'
 
 describe('mpvArgs', () => {
+  it('não entrega endereços de add-ons ao yt-dlp', () => {
+    expect(mpvArgs({ url: 'https://exemplo.com/v', title: 't' }, 'p')).toContain('--ytdl=no')
+  })
+
   it('passa canal, título, legendas extras e o endereço por último', () => {
     const args = mpvArgs(
       { url: 'http://127.0.0.1:5000/stream/abc/1', title: 'Frieren — Ep 2', subFiles: ['http://x/stream/abc/3'] },

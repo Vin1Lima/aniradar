@@ -66,6 +66,21 @@ it('criar conta manda o nome; sair volta para a tela de entrar', async () => {
   expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
 })
 
+it('senha nova precisa de 8 caracteres', async () => {
+  const { client, auth } = fakeSupabase()
+  render(<App client={client} />)
+  await userEvent.click(await screen.findByRole('tab', { name: 'Criar conta' }))
+  await userEvent.type(screen.getByLabelText('Nome'), 'Ana')
+  await userEvent.type(screen.getByLabelText('E-mail'), 'ana@exemplo.com')
+  await userEvent.type(screen.getByLabelText('Senha'), 'abcdefg')
+  await userEvent.click(screen.getByRole('checkbox', { name: CONSENT }))
+  await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }))
+  expect(auth.signUp).not.toHaveBeenCalled()
+  await userEvent.type(screen.getByLabelText('Senha'), 'h')
+  await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }))
+  expect(auth.signUp).toHaveBeenCalledOnce()
+})
+
 it('com confirmação de e-mail ligada, avisa para confirmar', async () => {
   const { client } = fakeSupabase({ confirm: true })
   render(<App client={client} />)

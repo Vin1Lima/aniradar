@@ -119,6 +119,10 @@ const FEED_PARAMS = ['token', 'passkey', 'key', 'apikey', 'auth', 'uid', 'rsskey
 /** trecho de caminho que parece configuração codificada (Comet, MediaFusion etc.) */
 const ENCODED = /^[A-Za-z0-9+/_=%-]{41,}$/
 
+/** Letras e números misturados, 16 ou mais seguidos: tem cara de chave, não de nome de página. */
+const looksLikeKey = (text: string) =>
+  text.split(/[^A-Za-z0-9]+/).some((t) => t.length >= 16 && /\d/.test(t) && /[A-Za-z]/.test(t))
+
 /** O add-on sem chave de serviço pago; null se não dá para ter certeza de que está limpo. */
 function cleanAddon(a: Addon): Addon | null {
   let url: URL
@@ -137,14 +141,15 @@ function cleanAddon(a: Addon): Addon | null {
     const base = `${url.origin}${options.length ? `/${options.join('|')}` : ''}`
     return { ...a, manifestUrl: `${base}/manifest.json`, base }
   }
-  if (url.search || config.some((p) => PAID_RE.test(p) || SECRET_WORD.test(p) || ENCODED.test(p))) return null
+  if (url.search || config.some((p) => PAID_RE.test(p) || SECRET_WORD.test(p) || ENCODED.test(p) || looksLikeKey(p))) return null
   return a
 }
 
 function isPersonalFeed(url: string): boolean {
   try {
     const u = new URL(url)
-    if ([...u.searchParams.keys()].some((k) => FEED_PARAMS.includes(k.toLowerCase()))) return true
+    if (u.username || u.password || looksLikeKey(u.pathname)) return true
+    if ([...u.searchParams].some(([k, v]) => FEED_PARAMS.includes(k.toLowerCase()) || SECRET_WORD.test(k) || looksLikeKey(v))) return true
     return /\/(token|passkey|rsskey|apikey)[=/]/i.test(u.pathname)
   } catch {
     return true

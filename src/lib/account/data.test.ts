@@ -125,3 +125,21 @@ it('títulos assistidos: o mais novo vence, inclusive o × de outro aparelho', (
   const other = { ...shown, id: 2, at: 50 }
   expect(mergeKind('watched', { '2': other }, { '1': shown })).toEqual({ '1': shown, '2': other })
 })
+
+it('padrão para todos: feeds e add-ons com senha ou chave no endereço ficam de fora', () => {
+  const feed = (url: string) => ({ url, title: 'x' })
+  const secret = [
+    'https://ana:senha@tracker.exemplo/rss',
+    'https://tracker.exemplo/rss?api_key=abc',
+    'https://tracker.exemplo/rss/5.0123456789abcdef0123456789abcdef',
+    'https://tracker.exemplo/rss?u=9f8e7d6c5b4a39281706f5e4',
+  ]
+  const open = ['https://nyaa.si/?page=rss&q=one+piece+1080p&c=1_2', 'https://subsplease.org/rss/?r=1080', 'https://exemplo.com/feed/animes-da-temporada-de-outono-2026.xml']
+  const d = cleanDefaults([], [...secret, ...open].map(feed), secret[0])
+  expect(d.feeds.map((f) => f.url)).toEqual(open)
+  expect(d.feed_default).toBeNull()
+
+  expect(cleanDefaults([addon('https://addon.exemplo/0123456789abcdef01234567/manifest.json'), addon('https://addon.exemplo/stremio/v1/manifest.json')], [], null).addons.map((a) => a.id)).toEqual([
+    'https://addon.exemplo/stremio/v1/manifest.json',
+  ])
+})

@@ -1,6 +1,6 @@
 // Atualização automática: a cada abertura (e a cada 4 horas) procura uma versão nova nas releases
 // do GitHub e pergunta à pessoa se quer atualizar. Se ela aceita, baixa, instala e reabre o app.
-import { app, ipcMain, type BrowserWindow } from 'electron'
+import { app, type BrowserWindow, type IpcMain } from 'electron'
 import updaterPkg from 'electron-updater'
 import type { UpdateState } from '../src/lib/updateState.ts'
 
@@ -13,16 +13,17 @@ let installing = false
 /** a pessoa aceitou: assim que terminar de baixar, instala e reabre */
 let installWhenReady = false
 
-export function setupUpdates(getWindow: () => BrowserWindow | null) {
+/** [handle]: o ipcMain.handle que só atende as páginas do app. */
+export function setupUpdates(getWindow: () => BrowserWindow | null, handle: IpcMain['handle']) {
   const set = (next: Partial<UpdateState>) => {
     state = { ...state, ...next }
     getWindow()?.webContents.send('update:state', state)
   }
 
-  ipcMain.handle('update:state', () => state)
-  ipcMain.handle('update:check', () => check())
-  ipcMain.handle('update:download', () => download())
-  ipcMain.handle('update:install', () => installNow())
+  handle('update:state', () => state)
+  handle('update:check', () => check())
+  handle('update:download', () => download())
+  handle('update:install', () => installNow())
 
   // só o app instalado se atualiza; rodando do código (npm run app) não há o que trocar
   if (!app.isPackaged) {
