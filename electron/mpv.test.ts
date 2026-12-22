@@ -3,12 +3,16 @@ import { EventEmitter } from 'node:events'
 import type { ChildProcess } from 'node:child_process'
 import type net from 'node:net'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MpvController, STATE_INTERVAL_MS, dubSubtitle, findMpv, mpvArgs, parseTracks } from './mpv'
+import { CHECK_MS, MpvController, STATE_INTERVAL_MS, dubSubtitle, findMpv, mpvArgs, parseTracks, spawnMpv } from './mpv'
 import type { MpvEvent } from './mpv'
 
 describe('mpvArgs', () => {
   it('não entrega endereços de add-ons ao yt-dlp', () => {
     expect(mpvArgs({ url: 'https://exemplo.com/v', title: 't' }, 'p')).toContain('--ytdl=no')
+  })
+
+  it('não escreve no terminal: ninguém lê, e o mpv para quando o espaço enche', () => {
+    expect(mpvArgs({ url: 'u', title: 't' }, 'p')).toContain('--terminal=no')
   })
 
   it('passa canal, título, legendas extras e o endereço por último', () => {
@@ -254,6 +258,79 @@ describe('MpvController', () => {
     expect(events.at(-1)).toEqual({ type: 'error', message: 'O mpv fechou antes de o vídeo começar.' })
   })
 
+  describe('o mpv parou de responder no meio do vídeo', () => {
+    const opts = { url: 'u1', title: 'Ep 1', wid: '9', dub: true, subFiles: ['s1'] }
+    const playing = () => {
+      const s = setup()
+      s.ctl.play('mpv', opts)
+      s.socket.emit('connect')
+      s.socket.emit('data', line({ event: 'playback-restart' }))
+      s.socket.emit('data', line({ event: 'property-change', name: 'volume', data: 45 }))
+      s.socket.emit('data', line({ event: 'property-change', name: 'time-pos', data: 679.4 }))
+      s.socket.emit('data', line({
+        event: 'property-change',
+        name: 'track-list',
+        data: [
+          { id: 1, type: 'audio', lang: 'eng', selected: false },
+          { id: 2, type: 'audio', lang: 'por', selected: true },
+          { id: 4, type: 'sub', lang: 'por', selected: true },
+        ],
+      }))
+      return s
+    }
+    const errors = (events: MpvEvent[]) => events.filter((e) => e.type === 'error' || e.type === 'closed')
+
+    it('reabre sozinho no mesmo ponto, com o mesmo áudio, legenda e volume', () => {
+      const { ctl, proc, spawnFn, events } = playing()
+      vi.advanceTimersByTime(CHECK_MS * 4)
+      expect(proc.kill).toHaveBeenCalled()
+      expect(spawnFn).toHaveBeenCalledTimes(2)
+      const args = (spawnFn.mock.calls as unknown as [string, string[]][])[1][1]
+      expect(args).toEqual(expect.arrayContaining(['--start=679', '--aid=2', '--sid=4', '--volume=45', '--wid=9', '--sub-file=s1']))
+      expect(args.at(-1)).toBe('u1')
+      expect(errors(events)).toEqual([])
+      // a tela mostra que está abrindo, no tempo certo
+      expect(ctl.current).toMatchObject({ started: false, time: 679.4 })
+    })
+
+    it('sem a lista de faixas ainda, reabre deixando o mpv escolher áudio e legenda', () => {
+      const { ctl, socket, spawnFn } = setup()
+      ctl.play('mpv', { url: 'u1', title: 'Ep 1', wid: '9' })
+      socket.emit('connect')
+      socket.emit('data', line({ event: 'playback-restart' }))
+      vi.advanceTimersByTime(CHECK_MS * 4)
+      const args = (spawnFn.mock.calls as unknown as [string, string[]][])[1][1]
+      expect(args.filter((a) => /^--(aid|sid)=/.test(a))).toEqual([])
+    })
+
+    it('mpv pausado ou esperando dados responde: não mexe nele', () => {
+      const { socket, spawnFn, proc } = playing()
+      for (let i = 0; i < 20; i++) {
+        vi.advanceTimersByTime(CHECK_MS)
+        socket.emit('data', line({ data: 1, request_id: 1, error: 'success' }))
+      }
+      expect(spawnFn).toHaveBeenCalledTimes(1)
+      expect(proc.kill).not.toHaveBeenCalled()
+    })
+
+    it('para de novo logo em seguida: avisa em vez de reabrir para sempre', () => {
+      const { socket, spawnFn, events } = playing()
+      vi.advanceTimersByTime(CHECK_MS * 4)
+      socket.emit('connect')
+      socket.emit('data', line({ event: 'playback-restart' }))
+      vi.advanceTimersByTime(CHECK_MS * 4)
+      expect(spawnFn).toHaveBeenCalledTimes(2)
+      expect(errors(events)).toEqual([{ type: 'error', message: expect.stringContaining('parou de responder') }])
+    })
+
+    it('fechar o player acaba com a vigia', () => {
+      const { ctl, spawnFn } = playing()
+      ctl.stop()
+      vi.advanceTimersByTime(CHECK_MS * 10)
+      expect(spawnFn).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('depois de parar não sobra nada do vídeo que passou: o próximo não abre no fim nem no meio', () => {
     const { socket, ctl } = setup()
     ctl.play('mpv', { url: 'u1', title: 'Ep 5' })
@@ -301,3 +378,13 @@ describe('MpvController', () => {
     expect(events).toEqual([])
   })
 })
+
+it('programa que escreve muito não trava por falta de quem leia', async () => {
+  const proc = spawnMpv(process.execPath, ['-e', "require('fs').writeSync(1, 'x'.repeat(400000))"])
+  const ended = await Promise.race([
+    new Promise((r) => proc.on('exit', () => r('terminou'))),
+    new Promise((r) => setTimeout(() => r('travou'), 4000)),
+  ])
+  proc.kill()
+  expect(ended).toBe('terminou')
+}, 10_000)

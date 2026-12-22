@@ -30,6 +30,8 @@ export interface PlayOptions {
   dub?: boolean
   /** como a pessoa deixou no vídeo anterior */
   sound?: Pick<PlayerState, 'volume' | 'muted' | 'speed'>
+  /** reabrindo depois de travar: as faixas e a pausa como estavam */
+  resume?: { aid: number | 'no'; sid: number | 'no'; subDelay: number; paused: boolean }
 }
 
 /** Idiomas de legenda preferidos quando o arquivo traz várias. */
@@ -83,12 +85,22 @@ export function mpvArgs(opts: PlayOptions, pipe: string): string[] {
     ...STREAM_ARGS,
     // o endereço vem de add-ons: o mpv abre o vídeo direto, sem passar pelo yt-dlp do computador
     '--ytdl=no',
+    // ver spawnMpv
+    '--terminal=no',
     `--slang=${SUB_LANGS}`,
     '--sub-auto=no',
     // a legenda se decide ao ver as faixas (dubSubtitle): opção de linha de comando não sabe o áudio
     ...(opts.dub ? [`--alang=${DUB_LANGS}`] : []),
     ...start,
     ...soundArgs(opts.sound),
+    ...(opts.resume
+      ? [
+          `--aid=${opts.resume.aid}`,
+          `--sid=${opts.resume.sid}`,
+          `--sub-delay=${opts.resume.subDelay}`,
+          ...(opts.resume.paused ? ['--pause=yes'] : []),
+        ]
+      : []),
     ...(opts.logFile ? [`--log-file=${opts.logFile}`] : []),
     ...(opts.subFiles ?? []).map((s) => `--sub-file=${s}`),
     '--',
@@ -154,6 +166,19 @@ export function dubSubtitle(tracks: MpvTrack[]): number | 'no' | null {
 /** De quanto em quanto tempo o estado vai para a tela (o tempo muda muitas vezes por segundo). */
 export const STATE_INTERVAL_MS = 150
 
+/** De quanto em quanto tempo confere se o mpv ainda responde, depois que o vídeo começou. */
+export const CHECK_MS = 5000
+/** Tantas conferências seguidas sem nenhuma resposta: ele travou. */
+const MAX_UNANSWERED = 3
+/** Travou de novo antes deste tempo: reabrir não resolve. */
+const RECOVER_AGAIN_MS = 60_000
+
+/**
+ * O mpv escreve o tempo todo na saída de texto. Ligada ao app sem ninguém ler, ela enche em uns 5 minutos
+ * e o mpv inteiro para na linha seguinte. O que interessa já vai para o --log-file.
+ */
+export const spawnMpv: Spawn = (file, args) => spawn(file, args, { stdio: 'ignore' })
+
 /** Um mpv por vez. Fechar o mpv avisa o app ('closed'). */
 export class MpvController {
   private proc: ChildProcess | null = null
@@ -167,25 +192,36 @@ export class MpvController {
   private dub = false
   private subsDecided = false
   private timer: ReturnType<typeof setTimeout> | null = null
+  /** vigia do mpv travado: pedidos sem resposta, e quando ele foi reaberto pela última vez */
+  private watch: ReturnType<typeof setInterval> | null = null
+  private unanswered = 0
+  private recoveredAt = -Infinity
+  private opened: { mpvPath: string; opts: PlayOptions } | null = null
   private readonly send: (ev: MpvEvent) => void
   private readonly spawnFn: Spawn
   private readonly connectFn: Connect
 
-  constructor(send: (ev: MpvEvent) => void, spawnFn: Spawn = spawn, connectFn: Connect = (p) => net.connect(p)) {
+  constructor(send: (ev: MpvEvent) => void, spawnFn: Spawn = spawnMpv, connectFn: Connect = (p) => net.connect(p)) {
     this.send = send
     this.spawnFn = spawnFn
     this.connectFn = connectFn
   }
 
   play(mpvPath: string, opts: PlayOptions) {
+    this.recoveredAt = -Infinity
+    this.open(mpvPath, opts)
+  }
+
+  private open(mpvPath: string, opts: PlayOptions) {
     this.stop()
+    this.opened = { mpvPath, opts }
     const my = ++this.run
     const { volume, muted, speed } = this.state
     const sound = { volume, muted, speed }
     this.started = false
     this.failed = false
     this.dub = opts.dub === true
-    this.subsDecided = false
+    this.subsDecided = !!opts.resume
     const pipe = `\\\\.\\pipe\\aniradar-mpv-${process.pid}-${my}`
     let proc: ChildProcess
     try {
@@ -201,6 +237,7 @@ export class MpvController {
     proc.on('exit', () => {
       if (my !== this.run) return
       this.proc = null
+      this.unwatch()
       this.socket?.destroy()
       this.socket = null
       this.flush()
@@ -232,7 +269,10 @@ export class MpvController {
       while ((nl = buffer.indexOf('\n')) >= 0) {
         const line = buffer.slice(0, nl).trim()
         buffer = buffer.slice(nl + 1)
-        if (line && my === this.run) this.receive(line)
+        if (line && my === this.run) {
+          this.unanswered = 0
+          this.receive(line)
+        }
       }
     })
     socket.on('error', () => {
@@ -260,6 +300,7 @@ export class MpvController {
       this.state = markStarted(this.state)
       if (!this.started) {
         this.started = true
+        this.watchMpv()
         this.send({ type: 'started' })
       }
       this.schedule()
@@ -267,6 +308,50 @@ export class MpvController {
       const why = msg.file_error ? ` (${msg.file_error})` : ''
       this.fail(`O mpv não conseguiu abrir este vídeo${why}.`)
     }
+  }
+
+  /**
+   * Pergunta algo ao mpv de tempos em tempos. Pausado ou esperando dados ele responde; travado, não, e
+   * nada mais avisaria: o processo continua aberto e a tela ficaria parada em "tocando".
+   */
+  private watchMpv() {
+    this.unwatch()
+    this.watch = setInterval(() => {
+      if (this.unanswered >= MAX_UNANSWERED) return this.recover()
+      this.unanswered++
+      this.write(['get_property', 'pid'], 1)
+    }, CHECK_MS)
+  }
+
+  private unwatch() {
+    if (this.watch) clearInterval(this.watch)
+    this.watch = null
+    this.unanswered = 0
+  }
+
+  /** O mpv travou: encerra e reabre no mesmo ponto. Se travar de novo logo depois, avisa. */
+  private recover() {
+    const { proc, opened, state } = this
+    if (!proc || !opened) return
+    if (Date.now() - this.recoveredAt < RECOVER_AGAIN_MS) {
+      this.unwatch()
+      this.fail('O player parou de responder duas vezes seguidas. Feche e tente outra versão.')
+      proc.kill()
+      return
+    }
+    this.recoveredAt = Date.now()
+    const chosen = (type: 'audio' | 'sub') => state.tracks.find((t) => t.type === type && t.selected)?.id ?? 'no'
+    // travado ele não atende o "quit": encerra já, para não ficarem dois desenhando na mesma janela
+    proc.kill()
+    this.open(opened.mpvPath, {
+      ...opened.opts,
+      start: state.time,
+      ...(state.tracks.length > 0 && {
+        resume: { aid: chosen('audio'), sid: chosen('sub'), subDelay: state.subDelay, paused: state.paused },
+      }),
+    })
+    this.state = { ...this.state, time: state.time, duration: state.duration }
+    this.flush()
   }
 
   private fail(message: string) {
@@ -293,8 +378,8 @@ export class MpvController {
     this.send({ type: 'state', state: this.state })
   }
 
-  private write(command: unknown[]) {
-    this.socket?.write(JSON.stringify({ command }) + '\n')
+  private write(command: unknown[], request_id?: number) {
+    this.socket?.write(JSON.stringify({ command, request_id }) + '\n')
   }
 
   /** Pedido da tela do player (pausar, avançar, trocar faixa…). Pedido inválido é ignorado. */
@@ -314,6 +399,8 @@ export class MpvController {
 
   stop() {
     this.run++
+    this.unwatch()
+    this.opened = null
     // o próximo player lê este estado ao abrir: do vídeo que passou só ficam o som e a velocidade
     const { volume, muted, speed } = this.state
     this.state = { ...INITIAL_STATE, volume, muted, speed }
