@@ -2,12 +2,14 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { cspPlugin } from './csp.ts'
 
 // `--mode electron` e `--mode android`: builds dos apps, sem service worker (não serve dentro de app)
 export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [
     react(),
+    cspPlugin(),
     mode !== 'electron' && mode !== 'android' && VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],

@@ -14,13 +14,15 @@ import { createHelperServer } from '../helper/server.ts'
 import type { Engine } from '../helper/types.ts'
 import { readEnvFile, startEraiAddon, type RunningAddon } from '../erai-addon/start.ts'
 import { MpvController, findMpv } from './mpv.ts'
+import { allowPermission, isAppUrl, playableUrl } from './guard.ts'
 import { installOnQuit, setupUpdates } from './updates.ts'
 import type { MpvEvent, PlayOptions } from './mpv.ts'
 import type { PlayerCommand } from '../src/lib/playerState.ts'
 
 const SCHEME = 'app'
 const APP_ORIGIN = `${SCHEME}://aniradar`
-const DEV_URL = process.env.ANIRADAR_DEV_URL
+// só rodando do código: o app instalado nunca abre outro endereço no lugar das telas
+const DEV_URL = app.isPackaged ? undefined : process.env.ANIRADAR_DEV_URL
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -160,8 +162,7 @@ function guardNavigation(w: BrowserWindow) {
     return { action: 'deny' }
   })
   w.webContents.on('will-navigate', (e, url) => {
-    const inside = url.startsWith(`${APP_ORIGIN}/`) || (DEV_URL && url.startsWith(DEV_URL))
-    if (inside) return
+    if (isAppUrl(url, DEV_URL)) return
     e.preventDefault()
     if (isExternal(url)) void shell.openExternal(url)
   })
@@ -294,14 +295,27 @@ function allowYouTubeEmbeds() {
   })
 }
 
+/** Sites embutidos (trailers) não pedem câmera, microfone, local nem notificação. */
+function limitPermissions() {
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(allowPermission(permission)))
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowPermission(permission))
+}
+
+/** Como ipcMain.handle, mas só atende as páginas do próprio app. */
+const handle: typeof ipcMain.handle = (channel, listener) =>
+  ipcMain.handle(channel, (e, ...args) => {
+    if (!isAppUrl(e.senderFrame?.url, DEV_URL)) throw new Error('Pedido de fora do app.')
+    return listener(e, ...args)
+  })
+
 ipcMain.on('helper-url', (e) => {
   e.returnValue = helperUrl
 })
-ipcMain.handle('mpv:status', async () => {
+handle('mpv:status', async () => {
   const found = await locateMpv()
   return { found: !!found, path: found }
 })
-ipcMain.handle('mpv:choose', async () => {
+handle('mpv:choose', async () => {
   const res = await dialog.showOpenDialog(win!, {
     title: 'Onde está o mpv.exe?',
     properties: ['openFile'],
@@ -321,7 +335,7 @@ function showSession(session: PlayerSession): BrowserWindow {
 }
 
 // o app escolheu uma versão: o player abre já, mostrando peers e carregamento (como no Stremio)
-ipcMain.handle('mpv:prepare', async (_e, s: PlayerSession) => {
+handle('mpv:prepare', async (_e, s: PlayerSession) => {
   // sem mpv o app mostra como instalar; não adianta abrir o player
   if (!(await locateMpv())) return
   mpv.stop()
@@ -336,9 +350,11 @@ ipcMain.handle('mpv:prepare', async (_e, s: PlayerSession) => {
   })
 })
 
-ipcMain.handle('mpv:play', async (_e, opts: PlayOptions & PlayerSession) => {
+handle('mpv:play', async (_e, opts: PlayOptions & PlayerSession) => {
   const mpvPath = await locateMpv()
   if (!mpvPath) throw new Error('mpv não encontrado')
+  const url = playableUrl(opts.url)
+  if (!url) throw new Error('Este endereço de vídeo não é válido.')
   const title = text(opts.title) ?? 'ViStream'
   const start = typeof opts.start === 'number' && opts.start > 0 ? opts.start : undefined
   // mantém o que o prepare já mostrou (versão, aviso) se for o mesmo vídeo
@@ -351,38 +367,38 @@ ipcMain.handle('mpv:play', async (_e, opts: PlayOptions & PlayerSession) => {
     start,
   })
   mpv.play(mpvPath, {
-    url: String(opts.url),
+    url,
     title,
-    subFiles: Array.isArray(opts.subFiles) ? opts.subFiles.map(String) : [],
+    subFiles: Array.isArray(opts.subFiles) ? opts.subFiles.flatMap((s) => playableUrl(s) ?? []) : [],
     wid: windowHandle(p),
     start,
     logFile: path.join(app.getPath('userData'), 'mpv.log'),
     dub: opts.dub === true,
   })
 })
-ipcMain.handle('mpv:stop', () => {
+handle('mpv:stop', () => {
   mpv.stop()
   closePlayerSoon()
 })
-ipcMain.handle('mpv:show', () => {
+handle('mpv:show', () => {
   if (!player) return
   player.show()
   player.focus()
 })
 
 // pedidos da tela do player (só aceitos vindos dela)
-ipcMain.handle('player:session', (e) => (fromPlayer(e) ? { session: playerSession, state: mpv.current, window: windowState() } : null))
-ipcMain.handle('player:command', (e, cmd: PlayerCommand) => {
+handle('player:session', (e) => (fromPlayer(e) ? { session: playerSession, state: mpv.current, window: windowState() } : null))
+handle('player:command', (e, cmd: PlayerCommand) => {
   if (fromPlayer(e)) mpv.command(cmd)
 })
 // o próximo episódio é o app que sabe achar: o pedido vai para ele
-ipcMain.handle('player:next', (e) => {
+handle('player:next', (e) => {
   if (fromPlayer(e)) win?.webContents.send('mpv:event', { type: 'next' })
 })
-ipcMain.handle('player:close', (e) => {
+handle('player:close', (e) => {
   if (fromPlayer(e)) player?.close()
 })
-ipcMain.handle('player:window', (e, action: string) => {
+handle('player:window', (e, action: string) => {
   const p = player
   if (!p || !fromPlayer(e)) return
   const setFull = (on: boolean) => {
@@ -421,8 +437,9 @@ app.whenReady().then(async () => {
   void startErai()
   serveApp()
   allowYouTubeEmbeds()
+  limitPermissions()
   createWindow()
-  setupUpdates(() => win)
+  setupUpdates(() => win, handle)
 })
 
 app.on('window-all-closed', () => app.quit())
