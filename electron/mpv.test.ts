@@ -236,6 +236,24 @@ describe('MpvController', () => {
     expect(events.at(-1)).toEqual({ type: 'error', message: 'O mpv não conseguiu abrir este vídeo (loading failed).' })
   })
 
+  it('depois de um erro, o fim do mpv não parece o usuário fechando o player', () => {
+    const { events, proc, socket, ctl } = setup()
+    ctl.play('mpv', { url: 'u', title: 't', wid: '9' })
+    socket.emit('connect')
+    socket.emit('data', line({ event: 'end-file', reason: 'error', file_error: 'loading failed' }))
+    proc.emit('exit', 2)
+    expect(events.filter((e) => e.type === 'error')).toHaveLength(1)
+    expect(events.some((e) => e.type === 'closed')).toBe(false)
+    expect(ctl.playing).toBe(false)
+  })
+
+  it('o mpv que some antes de o vídeo começar é um erro', () => {
+    const { events, proc, ctl } = setup()
+    ctl.play('mpv', { url: 'u', title: 't', wid: '9' })
+    proc.emit('exit', 1)
+    expect(events.at(-1)).toEqual({ type: 'error', message: 'O mpv fechou antes de o vídeo começar.' })
+  })
+
   it('parar não manda "closed" do mpv antigo', () => {
     const events: MpvEvent[] = []
     const proc = new FakeProc()

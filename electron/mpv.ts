@@ -148,6 +148,8 @@ export class MpvController {
   private run = 0
   private state: PlayerState = INITIAL_STATE
   private started = false
+  /** o erro já foi avisado: o mpv fechando depois dele não é a pessoa fechando o player */
+  private failed = false
   /** "Preferir dublado" neste vídeo, e se a legenda já foi decidida */
   private dub = false
   private subsDecided = false
@@ -167,6 +169,7 @@ export class MpvController {
     const my = ++this.run
     this.state = INITIAL_STATE
     this.started = false
+    this.failed = false
     this.dub = opts.dub === true
     this.subsDecided = false
     const pipe = `\\\\.\\pipe\\aniradar-mpv-${process.pid}-${my}`
@@ -174,12 +177,12 @@ export class MpvController {
     try {
       proc = this.spawnFn(mpvPath, mpvArgs(opts, pipe))
     } catch (err) {
-      this.send({ type: 'error', message: `Não consegui abrir o mpv: ${(err as Error).message}` })
+      this.fail(`Não consegui abrir o mpv: ${(err as Error).message}`)
       return
     }
     this.proc = proc
     proc.on('error', (err) => {
-      if (my === this.run) this.send({ type: 'error', message: `Não consegui abrir o mpv: ${err.message}` })
+      if (my === this.run) this.fail(`Não consegui abrir o mpv: ${err.message}`)
     })
     proc.on('exit', () => {
       if (my !== this.run) return
@@ -187,7 +190,10 @@ export class MpvController {
       this.socket?.destroy()
       this.socket = null
       this.flush()
-      this.send({ type: 'closed' })
+      if (this.failed) return
+      // dentro do player do app (wid) a pessoa não fecha o mpv: se ele sumiu, foi problema
+      if (opts.wid && !this.started) this.fail('O mpv fechou antes de o vídeo começar.')
+      else this.send({ type: 'closed' })
     })
     this.connect(pipe, my, Date.now())
   }
@@ -245,8 +251,13 @@ export class MpvController {
       this.schedule()
     } else if (msg.event === 'end-file' && msg.reason === 'error') {
       const why = msg.file_error ? ` (${msg.file_error})` : ''
-      this.send({ type: 'error', message: `O mpv não conseguiu abrir este vídeo${why}.` })
+      this.fail(`O mpv não conseguiu abrir este vídeo${why}.`)
     }
+  }
+
+  private fail(message: string) {
+    this.failed = true
+    this.send({ type: 'error', message })
   }
 
   /** Uma vez por vídeo, quando o áudio já foi escolhido: depois quem manda é a pessoa. */

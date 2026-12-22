@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { desktop } from '../lib/desktop'
 import type { MpvStatus } from '../lib/desktop'
 import { formatBytes } from '../lib/feed'
@@ -19,8 +19,8 @@ interface Props {
   /** magnet ou .torrent, para abrir no cliente de torrent */
   link?: string
   onStop: () => void
-  /** o torrent não baixou nada por um tempo: quem abriu pode tentar outra versão */
-  onStall?: () => void
+  /** o vídeo não começou (nada baixado por um tempo, ou erro): quem abriu pode tentar outra versão */
+  onStall?: (reason?: string) => void
   stallMs?: number
   /** a versão escolhida, mostrada no player */
   detail?: string
@@ -34,6 +34,7 @@ interface Props {
 
 const POLL_MS = 1000
 const MAX_FAILURES = 3
+const NO_VIDEO = 'Este torrent não tem arquivo de vídeo.'
 const SUB_EXT = /\.(srt|ass|ssa|vtt|sub)$/i
 export const WINGET_COMMAND = 'winget install shinchiro.mpv'
 
@@ -86,13 +87,30 @@ export default function DesktopPlayer({
   onStopRef.current = onStop
   const onNextRef = useRef(onNext)
   onNextRef.current = onNext
+  const onStallRef = useRef(onStall)
+  onStallRef.current = onStall
+  const startedRef = useRef(false)
+  const gaveUp = useRef(false)
+
+  /** Antes de o vídeo começar, um erro pede outra versão (uma vez só); depois, só aparece. */
+  const fail = useCallback((message: string) => {
+    if (gaveUp.current) return
+    if (startedRef.current || !onStallRef.current) {
+      setError(message)
+      return
+    }
+    gaveUp.current = true
+    onStallRef.current(message)
+  }, [])
 
   useEffect(() => {
     let alive = true
     void bridge.mpv.status().then((s) => alive && setMpv(s))
     const off = bridge.mpv.onEvent((ev) => {
-      if (ev.type === 'started') setStarted(true)
-      else if (ev.type === 'error') setError(ev.message)
+      if (ev.type === 'started') {
+        startedRef.current = true
+        setStarted(true)
+      } else if (ev.type === 'error') fail(ev.message)
       else if (ev.type === 'closed') onStopRef.current()
       else if (ev.type === 'next') onNextRef.current?.()
     })
@@ -101,7 +119,7 @@ export default function DesktopPlayer({
       off()
       void bridge.mpv.stop()
     }
-  }, [bridge])
+  }, [bridge, fail])
 
   // o ajudante precisa ser consultado enquanto o vídeo está aberto, senão para o torrent sozinho
   useEffect(() => {
@@ -128,9 +146,18 @@ export default function DesktopPlayer({
     }
   }, [infoHash])
 
+  const stalled = useCallback(() => {
+    if (gaveUp.current) return
+    gaveUp.current = true
+    onStallRef.current?.()
+  }, [])
   // só vale com o mpv pronto: sem ele nada é baixado de propósito
   // o vídeo apareceu no player: daí em diante não troca mais de versão sozinho
-  useStall(info, infoHash && mpv?.found ? onStall : undefined, stallMs, started)
+  useStall(info, infoHash && mpv?.found && onStall ? stalled : undefined, stallMs, started)
+
+  useEffect(() => {
+    if (gone && !startedRef.current) stalled()
+  }, [gone, stalled])
 
   const picked = info?.ready ? pickFiles(info.files, fileIdx) : null
 
@@ -148,7 +175,10 @@ export default function DesktopPlayer({
     if (url) target = { url, subFiles: [] }
     else if (infoHash && picked) {
       if (!picked.video) {
-        setNoVideo(true)
+        if (!noVideo) {
+          setNoVideo(true)
+          if (onStallRef.current) fail(NO_VIDEO)
+        }
         return
       }
       target = {
@@ -163,9 +193,9 @@ export default function DesktopPlayer({
     // com "Preferir dublado", o player começa no áudio em português
     const dub = readPrefs(localStorage).ptDub ? { dub: true } : {}
     bridge.mpv.play({ ...target, title, infoHash, resumeKey: title, ...(start ? { start } : {}), ...dub }).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : `Não consegui abrir o ${playerName}.`)
+      fail(err instanceof Error ? err.message : `Não consegui abrir o ${playerName}.`)
     })
-  }, [bridge, infoHash, launched, mpv, picked, title, url])
+  }, [bridge, fail, infoHash, launched, mpv, noVideo, picked, playerName, title, url])
 
   const lost = gone || failures >= MAX_FAILURES
   const file = picked?.video ? info?.files.find((f) => f.index === picked.video!.index) : undefined
@@ -174,7 +204,7 @@ export default function DesktopPlayer({
   if (mpv === null) message = `Procurando o ${playerName}…`
   else if (gone) message = 'Este torrent foi encerrado. Escolha a versão de novo.'
   else if (lost) message = 'O ajudante parou de responder.'
-  else if (noVideo) message = 'Este torrent não tem arquivo de vídeo.'
+  else if (noVideo) message = NO_VIDEO
   else if (infoHash && !info?.ready) message = 'Procurando peers…'
   else if (launched) message = started ? 'Tocando no player.' : 'Abrindo o player…'
 

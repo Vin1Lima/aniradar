@@ -19,6 +19,9 @@ export interface ActiveTorrent {
 
 let nextSeq = 1
 
+/** O ajudante está desligado: não é culpa da versão, trocar não adianta. */
+export class HelperOffError extends Error {}
+
 /**
  * Um torrent tocando por vez. Parar, trocar de torrent, sair da tela ou fechar a aba
  * manda o ajudante apagar o download na hora.
@@ -26,48 +29,57 @@ let nextSeq = 1
 export function useTorrent() {
   const [active, setActive] = useState<ActiveTorrent | null>(null)
   const activeRef = useRef<string | null>(null)
-  const mountedRef = useRef(true)
+  /** cada pedido (tocar, parar, sair da tela) invalida o anterior, que pode ainda estar abrindo */
+  const runRef = useRef(0)
+  /** pedido que ainda espera o ajudante */
+  const waitingRef = useRef(0)
 
   useEffect(() => {
     const stop = () => {
       if (activeRef.current) void removeTorrent(activeRef.current)
       activeRef.current = null
     }
-    mountedRef.current = true
     window.addEventListener('pagehide', stop)
     return () => {
-      mountedRef.current = false
+      runRef.current++
       window.removeEventListener('pagehide', stop)
       stop()
     }
   }, [])
 
+  /** Devolve false se outro pedido (ou parar, ou sair da tela) veio antes de o torrent abrir. */
   const watch = useCallback(
     async (
       source: { magnet: string } | { url: string } | { direct: string },
       info: Omit<ActiveTorrent, 'infoHash' | 'url' | 'seq'>,
-    ) => {
+    ): Promise<boolean> => {
+      const my = ++runRef.current
       if ('direct' in source) {
         if (activeRef.current) void removeTorrent(activeRef.current)
         activeRef.current = null
         setActive({ ...info, url: source.direct, seq: nextSeq++ })
-        return
+        return true
       }
+      waitingRef.current = my
       if (!(await helperOnline())) {
-        throw new Error('O ajudante está desligado. Ligue com "npm run torrent" e tente de novo.')
+        throw new HelperOffError('O ajudante está desligado. Ligue com "npm run torrent" e tente de novo.')
       }
+      if (my !== runRef.current) return false
       const infoHash = await addTorrent(source)
-      if (!mountedRef.current) {
-        void removeTorrent(infoHash)
-        return
+      if (my !== runRef.current) {
+        // um pedido mais novo já troca o torrent no ajudante (que só tem um por vez) e pode ser o mesmo
+        if (waitingRef.current !== runRef.current && activeRef.current !== infoHash) void removeTorrent(infoHash)
+        return false
       }
       activeRef.current = infoHash
       setActive({ infoHash, ...info, seq: nextSeq++ })
+      return true
     },
     [],
   )
 
   const stop = useCallback(() => {
+    runRef.current++
     if (activeRef.current) void removeTorrent(activeRef.current)
     activeRef.current = null
     setActive(null)

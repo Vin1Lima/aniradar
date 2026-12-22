@@ -5,7 +5,7 @@ import { readPrefs } from './prefs'
 import { rankVersions } from './rank'
 import type { Ranked } from './rank'
 import type { Gathered } from './sources'
-import { useTorrent } from './useTorrent'
+import { HelperOffError, useTorrent } from './useTorrent'
 import type { Version } from './versions'
 import { recordWatched, type WatchedShow } from './watched'
 
@@ -67,14 +67,46 @@ export function useAutoPlay(show?: WatchedShow) {
   const [session, setSession] = useState<Session | null>(null)
   const playerRef = useRef<HTMLDivElement>(null)
   const nextOfRef = useRef<NextOf | null>(null)
+  /** cada pedido (tocar, escolher, parar, sair da tela) invalida o que ainda estava em andamento */
+  const run = useRef(0)
+  const startingRef = useRef(false)
   const showRef = useRef(show)
   useEffect(() => {
     showRef.current = show
   })
+  function setBusy(on: boolean) {
+    startingRef.current = on
+    setStarting(on)
+  }
+
+  // saiu da tela: a busca não abre mais nada, e o player que já abriu esperando o torrent fecha
+  useEffect(
+    () => () => {
+      run.current++
+      if (startingRef.current) void desktop()?.mpv.stop()
+      startingRef.current = false
+    },
+    [],
+  )
+
+  // enquanto o primeiro torrent abre, ainda não há player na página para ouvir que a pessoa o fechou
+  const stopRef = useRef(stop)
+  useEffect(() => {
+    stopRef.current = stop
+  })
+  const waiting = starting && !torrent.active
+  useEffect(() => {
+    if (!waiting) return
+    return desktop()?.mpv.onEvent((ev) => {
+      if (ev.type === 'closed') stopRef.current()
+    })
+  }, [waiting])
+
   const current = session ? session.queue[session.index] : null
   const next = session ? (nextOfRef.current?.(session.target) ?? null) : null
 
-  async function watch(target: PlayTarget, v: Version, notice?: string) {
+  /** Abre a versão no player. Devolve false se o pedido foi trocado ou cancelado no caminho. */
+  async function watch(my: number, target: PlayTarget, v: Version, notice?: string) {
     // no app: o player abre (ou fica aberto) já mostrando a versão nova, e o vídeo anterior para
     // antes de o torrent dele sair (senão o mpv fecharia com erro e pareceria que o usuário fechou)
     void desktop()?.mpv.prepare({
@@ -84,24 +116,64 @@ export function useAutoPlay(show?: WatchedShow) {
       notice,
       next: nextOfRef.current?.(target)?.target.title,
     })
-    setStarting(true)
+    const source = v.url ? { direct: v.url } : v.magnet ? { magnet: v.magnet } : { url: v.torrentUrl! }
+    const opened = await torrent.watch(source, {
+      title: target.title,
+      link: v.magnet ?? v.torrentUrl,
+      fileIdx: v.fileIdx,
+      tag: v.title,
+    })
+    if (!opened || my !== run.current) return
+    if (showRef.current) recordWatched(showRef.current, target.key, target.title)
+    setOpen(null)
+    playerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  }
+
+  /**
+   * Abre a versão da vez; se ela nem abrir, passa para a seguinte, até o fim da fila. `failed` é a
+   * que acabou de falhar no player.
+   */
+  async function tryVersions(my: number, s: Session, failed?: Ranked) {
+    setBusy(true)
     setError(null)
-    try {
-      const source = v.url ? { direct: v.url } : v.magnet ? { magnet: v.magnet } : { url: v.torrentUrl! }
-      await torrent.watch(source, {
-        title: target.title,
-        link: v.magnet ?? v.torrentUrl,
-        fileIdx: v.fileIdx,
-        tag: v.title,
-      })
-      if (showRef.current) recordWatched(showRef.current, target.key, target.title)
-      setOpen(null)
-      playerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
-    } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'Não consegui abrir o torrent.')
-    } finally {
-      setStarting(false)
+    let { index } = s
+    for (;;) {
+      const { version } = s.queue[index]
+      setSession({ ...s, index })
+      const text = failed
+        ? `“${failed.version.title}” não começou a tocar. Tentando a próxima: “${version.title}”.`
+        : undefined
+      if (text) setNotice(text)
+      try {
+        await watch(my, s.target, version, text)
+        if (my === run.current) setBusy(false)
+        return
+      } catch (err) {
+        if (my !== run.current) return
+        const reason = err instanceof Error && err.message ? err.message : 'Não consegui abrir o torrent.'
+        if (err instanceof HelperOffError || s.queue.length === 1) return giveUp(s, reason)
+        if (index + 1 >= s.queue.length) return giveUp(s, noneStarted(reason))
+        failed = s.queue[index]
+        index++
+      }
     }
+  }
+
+  const noneStarted = (reason?: string) =>
+    'Nenhuma das versões começou a tocar agora. Escolha outra na lista ou tente mais tarde.' +
+    (reason ? ` (Última falha: ${reason})` : '')
+
+  /** Não há mais o que tentar: fecha o player e mostra o motivo e a lista de versões. */
+  function giveUp(s: Session, message: string) {
+    run.current++
+    torrent.stop()
+    void desktop()?.mpv.stop()
+    setBusy(false)
+    setSearching(null)
+    setSession(null)
+    setNotice(null)
+    setError(message)
+    setOpen(s.target.key)
   }
 
   /**
@@ -109,6 +181,7 @@ export function useAutoPlay(show?: WatchedShow) {
    * episódio, para o player oferecer.
    */
   async function autoPlay(target: PlayTarget, gather: () => Promise<Gathered>, nextOf?: NextOf, fromPlayer = false) {
+    const my = ++run.current
     nextOfRef.current = nextOf ?? null
     // pedido do player (próximo episódio): ele fica aberto mostrando a busca
     if (fromPlayer) void desktop()?.mpv.prepare({ title: target.title, resumeKey: target.title, searching: true })
@@ -119,6 +192,7 @@ export function useAutoPlay(show?: WatchedShow) {
     setOpen(null)
     try {
       const found = await gather()
+      if (my !== run.current) return
       const ranked = rankVersions(
         found.versions.filter((v) => isDesktop || !v.url),
         { desktop: isDesktop, preferDub: readPrefs(localStorage).ptDub },
@@ -135,15 +209,15 @@ export function useAutoPlay(show?: WatchedShow) {
         setOpen(target.key)
         return
       }
-      setSession({ target, queue: ranked, index: 0 })
       playing = true
-      await watch(target, ranked[0].version)
+      await tryVersions(my, { target, queue: ranked, index: 0 })
     } catch (err) {
+      if (my !== run.current) return
       setError(err instanceof Error && err.message ? err.message : 'Não consegui procurar as versões.')
     } finally {
-      setSearching(null)
+      if (my === run.current) setSearching(null)
       // nada para tocar: o player fecha e o app mostra o aviso e a lista
-      if (fromPlayer && !playing) {
+      if (my === run.current && fromPlayer && !playing) {
         torrent.stop()
         setSession(null)
         void desktop()?.mpv.stop()
@@ -156,40 +230,30 @@ export function useAutoPlay(show?: WatchedShow) {
     if (next) void autoPlay(next.target, next.gather, nextOfRef.current ?? undefined, true)
   }
 
-  /** A versão não começou a tocar a tempo: tenta a próxima da fila. */
-  function onStall() {
-    if (!session) return
-    const failedOne = session.queue[session.index]
-    const nextIndex = session.index + 1
-    if (nextIndex >= session.queue.length) {
-      torrent.stop()
-      setSession(null)
-      setNotice(null)
-      setError(
-        session.queue.length === 1
-          ? 'Essa versão não começou a tocar. Escolha outra na lista.'
-          : 'Nenhuma das versões começou a tocar agora. Escolha outra na lista ou tente mais tarde.',
-      )
-      setOpen(session.target.key)
-      return
-    }
-    const next = session.queue[nextIndex]
-    setSession({ ...session, index: nextIndex })
-    const text = `“${failedOne.version.title}” não começou a tocar. Tentando a próxima: “${next.version.title}”.`
-    setNotice(text)
-    void watch(session.target, next.version, text)
+  /** A versão não começou a tocar (parou de baixar ou o player deu erro): tenta a próxima da fila. */
+  function onStall(reason?: string) {
+    // já trocando: o aviso é do player que está saindo
+    if (!session || startingRef.current) return
+    const { queue, index } = session
+    if (queue.length === 1) {
+      giveUp(session, `Essa versão não começou a tocar. Escolha outra na lista.${reason ? ` (${reason})` : ''}`)
+    } else if (index + 1 >= queue.length) giveUp(session, noneStarted(reason))
+    else void tryVersions(++run.current, { ...session, index: index + 1 }, queue[index])
   }
 
   /** Escolha manual na lista: toca só essa, sem troca automática. */
   function choose(target: PlayTarget, v: Version, nextOf?: NextOf) {
     nextOfRef.current = nextOf ?? null
+    setSearching(null)
     setNotice(null)
-    setSession({ target, queue: [{ version: v, score: 0, reasons: [] }], index: 0 })
-    void watch(target, v)
+    void tryVersions(++run.current, { target, queue: [{ version: v, score: 0, reasons: [] }], index: 0 })
   }
 
   function stop() {
+    run.current++
     torrent.stop()
+    setBusy(false)
+    setSearching(null)
     setSession(null)
     setNotice(null)
   }

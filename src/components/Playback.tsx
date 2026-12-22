@@ -6,8 +6,8 @@ import TorrentPlayer from './TorrentPlayer'
 interface Props {
   active: ActiveTorrent
   onStop: () => void
-  /** a versão não baixou nada por um tempo */
-  onStall?: () => void
+  /** a versão não começou a tocar (nada baixado por um tempo, ou erro no player) */
+  onStall?: (reason?: string) => void
   /** a versão escolhida, para o player mostrar */
   detail?: string
   /** aviso para mostrar no player (troca automática de versão) */
@@ -45,7 +45,7 @@ export default function Playback({ active, onStop, onStall, detail, notice, next
         initialFile={active.fileIdx}
         fallbackLink={active.link}
         onStop={onStop}
-        onStall={onStall}
+        onStall={onStall && (() => onStall())}
       />
     )
   }

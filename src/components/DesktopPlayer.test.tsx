@@ -196,3 +196,50 @@ it('desligado, o player não recebe pedido de áudio', async () => {
   await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalled())
   expect(bridge.mpv.play).toHaveBeenCalledWith(expect.not.objectContaining({ dub: expect.anything() }))
 })
+
+describe('falha antes de o vídeo começar', () => {
+  const setup = () => {
+    const onStall = vi.fn()
+    const onStop = vi.fn()
+    render(<DesktopPlayer title="Ep 1" url="https://cdn.test/ep1.mkv" onStop={onStop} onStall={onStall} />)
+    return { onStall, onStop }
+  }
+
+  it('erro do player pede outra versão, uma vez só', async () => {
+    const { onStall } = setup()
+    await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalled())
+    act(() => emit({ type: 'error', message: 'formato não suportado' }))
+    act(() => emit({ type: 'error', message: 'de novo' }))
+    expect(onStall).toHaveBeenCalledTimes(1)
+    expect(onStall).toHaveBeenCalledWith('formato não suportado')
+  })
+
+  it('o player nem abriu: pede outra versão', async () => {
+    vi.mocked(bridge.mpv.play).mockRejectedValue(new Error('endereço inválido'))
+    const { onStall } = setup()
+    await waitFor(() => expect(onStall).toHaveBeenCalledWith('endereço inválido'))
+  })
+
+  it('torrent sem vídeo: pede outra versão', async () => {
+    helper.torrentInfo.mockResolvedValue(info([file(0, 'leia.txt', false)]))
+    const onStall = vi.fn()
+    render(<DesktopPlayer title="Ep 1" infoHash={HASH} onStop={() => {}} onStall={onStall} />)
+    await waitFor(() => expect(onStall).toHaveBeenCalledWith('Este torrent não tem arquivo de vídeo.'))
+  })
+
+  it('o ajudante perdeu o torrent antes de começar: pede outra versão', async () => {
+    helper.torrentInfo.mockRejectedValue(Object.assign(new Error('x'), { status: 404 }))
+    const onStall = vi.fn()
+    render(<DesktopPlayer title="Ep 1" infoHash={HASH} onStop={() => {}} onStall={onStall} />)
+    await waitFor(() => expect(onStall).toHaveBeenCalledTimes(1))
+  })
+
+  it('depois de começar, o erro só aparece: a versão não troca no meio', async () => {
+    const { onStall } = setup()
+    await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalled())
+    act(() => emit({ type: 'started' }))
+    act(() => emit({ type: 'error', message: 'a conexão caiu' }))
+    expect(onStall).not.toHaveBeenCalled()
+    expect(screen.getByText('a conexão caiu')).toBeInTheDocument()
+  })
+})
