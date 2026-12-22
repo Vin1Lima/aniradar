@@ -1,5 +1,6 @@
 package com.vin1lima.vistream.player
 
+import androidx.media3.common.Player
 import java.util.Locale
 
 /** depois disto sem ninguém compartilhando, o cartão de carregamento sugere outra versão */
@@ -19,9 +20,13 @@ fun loadingLine(ready: Boolean, peers: Int, bytesPerSecond: Long, elapsedMs: Lon
 
 /**
  * Só consulta o torrent com o cartão de carregamento na tela: a consulta espera a rede do torrent e
- * roda na linha principal, então durante o vídeo ela faria os controles engasgarem.
+ * gasta bateria à toa, e durante o vídeo ninguém a vê.
  */
 inline fun <T> whileLoading(visible: Boolean, query: () -> T?): T? = if (visible) query() else null
+
+/** A tela fica acesa carregando, tocando ou contando para o próximo episódio. */
+fun keepScreenOn(loading: Boolean, playWhenReady: Boolean, state: Int, counting: Boolean): Boolean =
+    loading || counting || (playWhenReady && (state == Player.STATE_BUFFERING || state == Player.STATE_READY))
 
 private fun speedText(bytesPerSecond: Long): String {
     val mb = bytesPerSecond / (1024.0 * 1024.0)

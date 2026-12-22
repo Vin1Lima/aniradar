@@ -28,6 +28,13 @@ export interface NextUp {
 /** Dado o que está tocando, o próximo episódio; null quando não há (ou ainda não saiu). */
 export type NextOf = (target: PlayTarget) => NextUp | null
 
+/**
+ * Trocar de versão não resolve: o ajudante está desligado, a pessoa não quis usar os dados móveis (409)
+ * ou falta espaço no aparelho (507).
+ */
+const notTheVersion = (err: unknown) =>
+  err instanceof HelperOffError || [409, 507].includes((err as { status?: number } | null)?.status ?? 0)
+
 interface Session {
   target: PlayTarget
   /** da melhor versão para a pior: se uma travar, vai para a próxima */
@@ -151,7 +158,7 @@ export function useAutoPlay(show?: WatchedShow) {
       } catch (err) {
         if (my !== run.current) return
         const reason = err instanceof Error && err.message ? err.message : 'Não consegui abrir o torrent.'
-        if (err instanceof HelperOffError || s.queue.length === 1) return giveUp(s, reason)
+        if (notTheVersion(err) || s.queue.length === 1) return giveUp(s, reason)
         if (index + 1 >= s.queue.length) return giveUp(s, noneStarted(reason))
         failed = s.queue[index]
         index++

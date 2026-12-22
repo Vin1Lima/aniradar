@@ -47,6 +47,9 @@ interface Engine {
 
     fun info(hash: String): TorrentStatusInfo?
 
+    /** Só o nome de um arquivo, sem montar a lista inteira. */
+    fun fileName(hash: String, index: Int): String? = info(hash)?.files?.firstOrNull { it.index == index }?.name
+
     fun open(hash: String, index: Int): OpenFile?
 
     fun remove(hash: String)
@@ -58,6 +61,14 @@ interface Engine {
 
     fun destroy()
 }
+
+/** Menos que isto não dá nem para um episódio pequeno. */
+private const val MIN_FREE_BYTES = 300L * 1024 * 1024
+
+/** O aviso de pouco espaço, ou null se dá para baixar. Zero: o sistema não soube responder. */
+fun lowSpace(freeBytes: Long): String? =
+    if (freeBytes <= 0 || freeBytes >= MIN_FREE_BYTES) null
+    else "Só há ${freeBytes / (1024 * 1024)} MB livres no celular, pouco para baixar o vídeo. Libere espaço e tente de novo."
 
 private val VIDEO_TYPES = mapOf(
     "mp4" to "video/mp4",

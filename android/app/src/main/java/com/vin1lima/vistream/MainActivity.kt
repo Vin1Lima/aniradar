@@ -9,6 +9,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(ViStreamPlugin::class.java)
         super.onCreate(savedInstanceState)
+        HelperRuntime.screenOpened()
         enableEdgeToEdge()
         // liga o ajudante já na abertura (fora da tela): a rede do torrent esquenta enquanto se escolhe o episódio
         val app = applicationContext
@@ -17,7 +18,7 @@ class MainActivity : BridgeActivity() {
 
     /** Saiu do app (voltar na primeira tela): encerra o torrent e apaga os arquivos baixados. */
     override fun onDestroy() {
-        if (isFinishing) HelperRuntime.shutdown(this)
+        HelperRuntime.screenClosed(this, isFinishing)
         super.onDestroy()
     }
 }

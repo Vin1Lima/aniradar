@@ -50,6 +50,8 @@ class LibtorrentEngine(private val root: File, private val state: StateStore? = 
         }
         current?.takeIf { it != hash }?.let { remove(it) }
         if (handle(hash) == null) {
+            // depois de apagar o vídeo anterior, que devolve o espaço dele
+            lowSpace(root.usableSpace)?.let { throw HelperException(507, it) }
             val dir = File(root, hash).apply { mkdirs() }
             when (input) {
                 is TorrentInput.Magnet ->
@@ -111,6 +113,11 @@ class LibtorrentEngine(private val root: File, private val state: StateStore? = 
             uploadSpeed = status.uploadRate().toLong(),
             files = files,
         )
+    }
+
+    override fun fileName(hash: String, index: Int): String? {
+        val files = handle(hash)?.torrentFile()?.files() ?: return null
+        return if (index in 0 until files.numFiles()) files.fileName(index) else null
     }
 
     override fun open(hash: String, index: Int): OpenFile? {

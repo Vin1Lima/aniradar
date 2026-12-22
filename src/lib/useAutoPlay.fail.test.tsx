@@ -99,6 +99,14 @@ describe('a versão falhou', () => {
     expect(mpv.stop).toHaveBeenCalled()
   })
 
+  it.each([409, 507])('recusa do aparelho (%i) também não percorre a fila', async (status) => {
+    helper.addTorrent.mockRejectedValue(Object.assign(new Error('motivo do celular'), { status }))
+    const { result } = renderHook(() => useAutoPlay())
+    await act(() => result.current.autoPlay(target(1), async () => found(1, 2, 3)))
+    expect(helper.addTorrent).toHaveBeenCalledTimes(1)
+    expect(result.current.error).toBe('motivo do celular')
+  })
+
   it('escolhida à mão: mostra o motivo e reabre a lista', async () => {
     helper.addTorrent.mockRejectedValueOnce(new Error('torrent inválido'))
     const { result } = renderHook(() => useAutoPlay())

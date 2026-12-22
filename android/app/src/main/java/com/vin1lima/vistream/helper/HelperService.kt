@@ -23,6 +23,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Serviço em primeiro plano enquanto há torrent: o Android não mata o download com a tela apagada
@@ -78,8 +79,7 @@ class HelperService : Service() {
 
     /** O app foi tirado da lista de recentes: encerra o torrent e apaga a pasta. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        HelperRuntime.shutdown(this)
-        stopSelf()
+        HelperRuntime.shutdownLater(this, force = true) { stopSelf() }
     }
 
     companion object {
@@ -163,11 +163,35 @@ object HelperRuntime {
 
     /** Nome de um arquivo do torrent (para o player dar nome às legendas). */
     fun fileName(hash: String, index: Int): String? =
-        runCatching { engine?.info(hash)?.files?.firstOrNull { it.index == index }?.name }.getOrNull()
+        runCatching { engine?.fileName(hash, index) }.getOrNull()
 
-    /** Fecha o servidor, remove o torrent e apaga a pasta (ao fechar o app). */
+    /** telas do app abertas: com o app reaberto logo em seguida, a tela antiga não desliga o ajudante da nova */
+    private val screens = AtomicInteger()
+
+    fun screenOpened() {
+        screens.incrementAndGet()
+    }
+
+    fun screenClosed(context: Context, finishing: Boolean) {
+        if (screens.decrementAndGet() == 0 && finishing) shutdownLater(context)
+    }
+
+    /** Desligar espera a rede do torrent e apaga arquivos: fora da linha principal, para o app fechar na hora. */
+    fun shutdownLater(context: Context, force: Boolean = false, then: () -> Unit = {}) {
+        val app = context.applicationContext
+        Thread {
+            runCatching { shutdown(app, force) }
+            then()
+        }.start()
+    }
+
+    /**
+     * Fecha o servidor, remove o torrent e apaga a pasta (ao fechar o app). [force]: o app saiu da lista
+     * de recentes, mesmo que o Android não tenha avisado a tela.
+     */
     @Synchronized
-    fun shutdown(context: Context) {
+    private fun shutdown(context: Context, force: Boolean) {
+        if (!force && screens.get() > 0) return
         server?.stop()
         engine?.destroy()
         server = null

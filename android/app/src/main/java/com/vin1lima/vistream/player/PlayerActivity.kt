@@ -25,6 +25,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -37,6 +39,8 @@ import androidx.media3.ui.PlayerView
 import com.vin1lima.vistream.R
 import com.vin1lima.vistream.helper.HelperRuntime
 import com.vin1lima.vistream.helper.HelperService
+import com.vin1lima.vistream.helper.TorrentStatusInfo
+import java.util.concurrent.Executors
 
 /** O player do celular: tela cheia, controles do Media3 (±10 s), o painel "Áudio e legenda" e os cartões do app. */
 @OptIn(UnstableApi::class)
@@ -79,12 +83,17 @@ class PlayerActivity : AppCompatActivity() {
     private var asking: AlertDialog? = null
     /** quando o vídeo atual foi pedido (para a linha de carregamento do torrent) */
     private var playStartedAt = 0L
+    /** consultas ao torrent, fora da linha principal; [asked]: uma ainda não respondeu */
+    private val background = Executors.newSingleThreadExecutor()
+    private var asked = false
 
     private val everySecond = object : Runnable {
         override fun run() {
             updateUpNext()
             updateLoadingDetail()
-            countdown?.let { c ->
+            updateScreen()
+            // com o app no fundo a contagem espera: o próximo episódio não começa sem ninguém vendo
+            countdown?.takeIf { visible() }?.let { c ->
                 if (c <= 1) {
                     countdown = null
                     goNext()
@@ -115,7 +124,6 @@ class PlayerActivity : AppCompatActivity() {
         }
         setContentView(R.layout.activity_player)
         askNotifications()
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
@@ -150,6 +158,12 @@ class PlayerActivity : AppCompatActivity() {
             .setLoadControl(Loading.loadControl())
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
+            // uma ligação ou outro app com som pausa o vídeo; tirar o fone também
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                true,
+            )
+            .setHandleAudioBecomingNoisy(true)
             .build()
         player.setWakeMode(C.WAKE_MODE_NETWORK)
         // legenda em português liga sozinha quando o vídeo tem uma
@@ -225,6 +239,8 @@ class PlayerActivity : AppCompatActivity() {
         notice.visibility = if (s.notice.isNullOrEmpty()) View.GONE else View.VISIBLE
         nextButton.visibility = if (s.next.isNullOrEmpty()) View.GONE else View.VISIBLE
         if (!started) {
+            // outra versão no lugar da que deu erro
+            errorCard.visibility = View.GONE
             statusTitle.text = if (s.searching) "Procurando a melhor versão…" else "Carregando o vídeo…"
             status.visibility = View.VISIBLE
         }
@@ -273,7 +289,9 @@ class PlayerActivity : AppCompatActivity() {
             ((opts.start ?: 0.0) * 1000).toLong(),
         )
         player.prepare()
-        player.playWhenReady = true
+        // o torrent pode ficar pronto com o app no fundo: o vídeo só começa quando a pessoa voltar
+        player.playWhenReady = visible()
+        resumeOnStart = !visible()
         handler.removeCallbacks(everyProgress)
         handler.postDelayed(everyProgress, PROGRESS_MS)
     }
@@ -285,6 +303,7 @@ class PlayerActivity : AppCompatActivity() {
         player.stop()
         playing = null
         started = false
+        resumeOnStart = false
         status.visibility = View.VISIBLE
         statusTitle.text = "Carregando o vídeo…"
     }
@@ -532,12 +551,41 @@ class PlayerActivity : AppCompatActivity() {
 
     // ---- próximo episódio ----
 
-    /** Enquanto carrega um vídeo do torrent: pessoas conectadas e velocidade, a cada segundo. */
+    private fun visible() = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
+    /** A tela só fica acesa carregando ou tocando: pausado, no fim ou com erro, ela apaga como sempre. */
+    private fun updateScreen() {
+        val loading = status.visibility == View.VISIBLE
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (keepScreenOn(loading, player.playWhenReady, player.playbackState, countdown != null)) window.addFlags(flag)
+        else window.clearFlags(flag)
+    }
+
+    /**
+     * Enquanto carrega um vídeo do torrent: pessoas conectadas e velocidade, a cada segundo. A consulta
+     * espera a rede do torrent, então roda fora da linha principal.
+     */
     private fun updateLoadingDetail() {
-        val info = whileLoading(status.visibility == View.VISIBLE) {
-            playing?.url?.let { helperFile(it)?.first }?.let { HelperRuntime.info(it) }
+        val hash = whileLoading(status.visibility == View.VISIBLE && visible()) { playing?.url?.let { helperFile(it)?.first } }
+        if (hash == null) {
+            statusDetail.visibility = View.GONE
+            return
         }
-        if (info == null) {
+        if (asked) return
+        asked = true
+        background.execute {
+            val info = HelperRuntime.info(hash)
+            handler.post {
+                asked = false
+                showLoadingDetail(hash, info)
+            }
+        }
+    }
+
+    private fun showLoadingDetail(hash: String, info: TorrentStatusInfo?) {
+        // a resposta pode chegar depois de o vídeo começar ou de trocar de versão
+        val current = playing?.url?.let { helperFile(it)?.first }
+        if (info == null || hash != current || status.visibility != View.VISIBLE) {
             statusDetail.visibility = View.GONE
             return
         }
@@ -610,6 +658,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        background.shutdown()
         // a tela fechou com a pergunta aberta (a página parou o vídeo): o torrent que esperava não entra
         asking?.let {
             it.dismiss()
