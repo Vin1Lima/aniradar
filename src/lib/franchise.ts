@@ -56,7 +56,10 @@ export function isOtherAnime(lines: string[], names: string[], family: string[],
     for (const r of relatives) rest = rest.replaceAll(r.name, ' | ')
     if (rest !== place) return !own.some((o) => rest.includes(o))
     // "Bleach S17E01 Thousand-Year Blood War": o nome do parente vem partido
-    if (i === 0 && hasOwn && relatives.some((r) => r.extra.length >= 12 && r.extra.includes(' ') && place.includes(` ${r.extra} `))) {
+    // (se a parte a mais também é nome deste anime, como "Fullmetal Alchemist", não prova nada)
+    const split = (r: Relative) =>
+      r.extra.length >= 12 && r.extra.includes(' ') && place.includes(` ${r.extra} `) && !own.some((o) => o.includes(` ${r.extra} `))
+    if (i === 0 && hasOwn && relatives.some(split)) {
       return true
     }
     if (hasOwn) return false

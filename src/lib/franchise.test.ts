@@ -58,6 +58,13 @@ describe('isOtherAnime', () => {
     expect(isOtherAnime(['Bleach.2004.S17E01.1080p.mkv'], TYBW, BLEACH, 2022)).toBe(false)
     expect(isOtherAnime(['Shingeki no Kyojin 2014 S01E01.mkv'], ['Shingeki no Kyojin'], [], 2013)).toBe(false)
   })
+  it('o que o parente tem a mais pode ser outro nome do próprio anime (Fullmetal Alchemist 2003)', () => {
+    const names = ['Hagane no Renkinjutsushi', 'Fullmetal Alchemist', 'Full Metal Alchemist']
+    const family = ['Hagane no Renkinjutsushi: FULLMETAL ALCHEMIST', 'Fullmetal Alchemist: Brotherhood']
+    expect(isOtherAnime(['Season 1/[Anime Time] Fullmetal Alchemist - 001 - To Challenge The Sun.mkv'], names, family, 2003)).toBe(false)
+    expect(isOtherAnime(['[Erai-raws] Fullmetal Alchemist - Brotherhood - 01 [1080p].mkv'], names, family, 2003)).toBe(true)
+    expect(isOtherAnime(['Hagane no Renkinjutsushi Fullmetal Alchemist - 01.mkv'], names, family, 2003)).toBe(true)
+  })
   it('nome parente que é só um número (ou "TV") não conta: seria o episódio', () => {
     expect(other(['Naruto 2.mkv'], ['Naruto'], ['Naruto 2'])).toBe(false)
     expect(other(['[RTKM] Bleach TV [001].mkv'], ['Bleach'], ['Bleach TV'])).toBe(false)
