@@ -54,6 +54,16 @@
         </LinearLayout>
 
         <Button
+            android:id="@+id/player_tracks_button"
+            style="@style/PlayerButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="0dp"
+            android:drawableStart="@drawable/ic_tracks"
+            android:drawablePadding="8dp"
+            android:text="Áudio e legenda" />
+
+        <Button
             android:id="@+id/player_next"
             style="@style/PlayerButton"
             android:layout_width="wrap_content"
@@ -257,4 +267,5 @@
             android:layout_marginTop="12dp"
             android:text="Voltar" />
     </LinearLayout>
+    <include layout="@layout/player_tracks" />
 </FrameLayout>
