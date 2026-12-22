@@ -225,6 +225,21 @@ class HelperServerTest {
         assertTrue(c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }.contains("Você tem sorte"))
     }
 
+    /** Outro app do celular alcança 127.0.0.1 e pode inventar a origem: sem a chave do caminho, não entra. */
+    @Test fun comChaveSoEntraQuemTemOCaminho() {
+        server.stop()
+        server = HelperServer(engine, fetch = { url, _ -> "<rss>$url</rss>".toByteArray() }, version = "0.5.0", key = "segredo123")
+        server.start()
+        assertEquals(403, request("/status").responseCode)
+        assertEquals(403, request("/feed?url=https://exemplo.com").responseCode)
+        assertEquals(403, request("/stream/$HASH/0", origin = null).responseCode)
+        assertEquals(403, request("/segredo1234/status").responseCode)
+        assertEquals(200, request("/segredo123/status").responseCode)
+        assertEquals(200, request("/segredo123/feed?url=https://exemplo.com").responseCode)
+        assertEquals(200, request("/segredo123/stream/$HASH/0", origin = null).responseCode)
+        assertEquals(403, request("/segredo123/feed?url=https://exemplo.com", origin = null).responseCode)
+    }
+
     @Test fun origemEstranhaEhRecusada() = assertEquals(403, request("/status", origin = "https://site-malicioso.com").responseCode)
 
     @Test fun semOrigemSoStatusEStream() {

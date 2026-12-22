@@ -10,6 +10,7 @@ import com.vin1lima.vistream.player.PlayOptions
 import com.vin1lima.vistream.player.PlayerBus
 import com.vin1lima.vistream.player.PlayerEvents
 import com.vin1lima.vistream.player.PlayerSession
+import com.vin1lima.vistream.player.isWebUrl
 import com.vin1lima.vistream.update.Updater
 import org.json.JSONObject
 
@@ -71,7 +72,8 @@ class ViStreamPlugin : Plugin() {
     fun play(call: PluginCall) {
         val url = call.getString("url")
         if (url.isNullOrEmpty()) return call.reject("Sem endereço do vídeo.")
-        val subs = runCatching { call.getArray("subFiles")?.toList<String>() }.getOrNull().orEmpty()
+        if (!isWebUrl(url)) return call.reject("Este endereço de vídeo não é válido.")
+        val subs = runCatching { call.getArray("subFiles")?.toList<String>() }.getOrNull().orEmpty().filter(::isWebUrl)
         PlayerBus.play(
             context,
             PlayOptions(

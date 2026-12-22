@@ -20,10 +20,16 @@ class VersionsTest {
     @Test fun nomeDoApkDaRelease() {
         val assets = listOf(
             "ViStream-Setup-0.5.0.exe" to "https://x/exe",
-            "ViStream-0.5.0.apk" to "https://x/apk",
+            "ViStream-0.5.0.apk" to "${RELEASES}v0.5.0/ViStream-0.5.0.apk",
             "latest.yml" to "https://x/yml",
         )
-        assertEquals("https://x/apk", apkUrl(assets, "0.5.0"))
+        assertEquals("${RELEASES}v0.5.0/ViStream-0.5.0.apk", apkUrl(assets, "0.5.0"))
+    }
+
+    @Test fun apkDeOutroEnderecoNaoServe() {
+        for (bad in listOf("https://x/apk", "http://github.com/Vin1Lima/aniradar/releases/download/v0.5.0/ViStream-0.5.0.apk")) {
+            assertNull(bad, apkUrl(listOf("ViStream-0.5.0.apk" to bad), "0.5.0"))
+        }
     }
 
     @Test fun releaseSemApk() = assertNull(apkUrl(listOf("ViStream-Setup-0.5.0.exe" to "https://x/exe"), "0.5.0"))

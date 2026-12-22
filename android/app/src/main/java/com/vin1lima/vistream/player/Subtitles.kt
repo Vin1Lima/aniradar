@@ -27,7 +27,10 @@ fun subtitleInfo(fileName: String): SubtitleInfo {
     return SubtitleInfo(mime, null, base)
 }
 
-private val HELPER_STREAM = Regex("^http://127\\.0\\.0\\.1:\\d+/stream/([0-9a-f]{40})/(\\d+)$")
+private val HELPER_STREAM = Regex("^http://127\\.0\\.0\\.1:\\d+(?:/[0-9a-f]+)?/stream/([0-9a-f]{40})/(\\d+)$")
+
+/** Endereço que o player pode abrir: só http e https (os add-ons são de terceiros; nada de arquivos do celular). */
+fun isWebUrl(url: String): Boolean = Regex("^https?://.+", RegexOption.IGNORE_CASE).matches(url)
 
 /** Arquivo do torrent por trás de um endereço do ajudante do celular (hash e índice), ou null. */
 fun helperFile(url: String): Pair<String, Int>? =

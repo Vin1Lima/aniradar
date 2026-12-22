@@ -12,6 +12,9 @@ fun isNewer(latest: String, current: String): Boolean {
     return false
 }
 
-/** Endereço do ViStream-<versão>.apk entre os arquivos (nome, endereço) da release. */
-fun apkUrl(assets: List<Pair<String, String>>, version: String): String? =
-    assets.firstOrNull { it.first == "ViStream-$version.apk" }?.second
+/** Só daqui o app baixa a atualização. */
+const val RELEASES = "https://github.com/Vin1Lima/aniradar/releases/download/"
+
+/** Endereço do ViStream-<versão>.apk entre os arquivos (nome, endereço) da release, se vier de [from]. */
+fun apkUrl(assets: List<Pair<String, String>>, version: String, from: String = RELEASES): String? =
+    assets.firstOrNull { it.first == "ViStream-$version.apk" }?.second?.takeIf { it.startsWith(from) }

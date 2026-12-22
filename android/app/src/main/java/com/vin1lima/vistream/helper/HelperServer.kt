@@ -29,13 +29,19 @@ class HelperServer(
     port: Int = 0,
     /** fora do Wi-Fi, espera a pessoa dizer se pode usar os dados móveis (false = não) */
     private val allowDownload: () -> Boolean = { true },
+    /**
+     * Chave no começo do caminho ("/chave/status"). No celular qualquer app alcança 127.0.0.1 e pode
+     * inventar a origem: sem a chave, sorteada a cada abertura, ele não usa o ajudante. Vazia: sem chave.
+     */
+    private val key: String = "",
 ) : NanoHTTPD("127.0.0.1", port) {
 
     override fun serve(session: IHTTPSession): Response {
         val origin = session.headers["origin"]
-        val path = session.uri
+        val path = if (key.isEmpty()) session.uri else session.uri.removePrefix("/$key")
         val method = session.method
-        if (!allowed(session, origin, path, method)) {
+        val hasKey = key.isEmpty() || session.uri.startsWith("/$key/")
+        if (!hasKey || !allowed(session, origin, path, method)) {
             return json(Response.Status.FORBIDDEN, JSONObject().put("error", "Origem não permitida."))
         }
         val res = try {

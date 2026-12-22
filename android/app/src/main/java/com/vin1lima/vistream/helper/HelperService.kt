@@ -22,6 +22,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.SecureRandom
 
 /**
  * Serviço em primeiro plano enquanto há torrent: o Android não mata o download com a tela apagada
@@ -115,6 +116,8 @@ object HelperRuntime {
     /** player no fundo por mais que isto: o torrent pausa (não gasta dados nem bateria à toa) */
     private const val BACKGROUND_PAUSE_MS = 10 * 60_000L
 
+    /** só a página do app recebe esta chave (ver HelperServer) */
+    private val key = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
     private var server: HelperServer? = null
     private var engine: Engine? = null
     @Volatile private var active: ActiveEngine? = null
@@ -145,14 +148,14 @@ object HelperRuntime {
             val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: ""
             // fora do Wi-Fi, o torrent só entra depois de a pessoa dizer "Assistir" (até 10 min esperando)
             val gate = MobileData.gate(app)
-            HelperServer(torrents, ::download, version, allowDownload = { gate.await(10 * 60_000L) }).also {
+            HelperServer(torrents, ::download, version, allowDownload = { gate.await(10 * 60_000L) }, key = key).also {
                 it.start()
                 engine = torrents
                 active = torrents
                 server = it
             }
         }
-        return "http://127.0.0.1:${running.listeningPort}"
+        return "http://127.0.0.1:${running.listeningPort}/$key"
     }
 
     /** Como está um torrent (pessoas, velocidade) — para o cartão de carregamento do player. */

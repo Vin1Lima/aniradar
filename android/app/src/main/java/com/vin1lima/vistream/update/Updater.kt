@@ -77,7 +77,7 @@ class Updater(private val context: Context, private val emit: (JSObject) -> Unit
                     val a = list.getJSONObject(it)
                     a.getString("name") to a.getString("browser_download_url")
                 }
-                val apk = apkUrl(assets, latest)
+                val apk = if (latestUrl == LATEST) apkUrl(assets, latest) else apkUrl(assets, latest, from = "")
                 set {
                     checkedAt = System.currentTimeMillis()
                     if (apk != null && isNewer(latest, current)) {
