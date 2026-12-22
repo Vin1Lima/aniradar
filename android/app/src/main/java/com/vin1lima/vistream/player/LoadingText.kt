@@ -17,6 +17,12 @@ fun loadingLine(ready: Boolean, peers: Int, bytesPerSecond: Long, elapsedMs: Lon
     return "$people · ${speedText(bytesPerSecond)}"
 }
 
+/**
+ * Só consulta o torrent com o cartão de carregamento na tela: a consulta espera a rede do torrent e
+ * roda na linha principal, então durante o vídeo ela faria os controles engasgarem.
+ */
+inline fun <T> whileLoading(visible: Boolean, query: () -> T?): T? = if (visible) query() else null
+
 private fun speedText(bytesPerSecond: Long): String {
     val mb = bytesPerSecond / (1024.0 * 1024.0)
     if (mb >= 1) return String.format(PT_BR, "%.1f MB/s", mb)

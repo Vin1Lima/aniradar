@@ -534,9 +534,10 @@ class PlayerActivity : AppCompatActivity() {
 
     /** Enquanto carrega um vídeo do torrent: pessoas conectadas e velocidade, a cada segundo. */
     private fun updateLoadingDetail() {
-        val hash = playing?.url?.let { helperFile(it)?.first }
-        val info = hash?.let { HelperRuntime.info(it) }
-        if (status.visibility != View.VISIBLE || info == null) {
+        val info = whileLoading(status.visibility == View.VISIBLE) {
+            playing?.url?.let { helperFile(it)?.first }?.let { HelperRuntime.info(it) }
+        }
+        if (info == null) {
             statusDetail.visibility = View.GONE
             return
         }
