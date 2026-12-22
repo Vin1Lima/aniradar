@@ -10,6 +10,9 @@ class MainActivity : BridgeActivity() {
         registerPlugin(ViStreamPlugin::class.java)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // liga o ajudante já na abertura (fora da tela): a rede do torrent esquenta enquanto se escolhe o episódio
+        val app = applicationContext
+        Thread { runCatching { HelperRuntime.url(app) } }.start()
     }
 
     /** Saiu do app (voltar na primeira tela): encerra o torrent e apaga os arquivos baixados. */

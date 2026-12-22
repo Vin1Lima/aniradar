@@ -137,7 +137,7 @@ object HelperRuntime {
         val app = context.applicationContext
         val running = server ?: run {
             val torrents = ActiveEngine(
-                LibtorrentEngine(File(app.cacheDir, "torrents")),
+                LibtorrentEngine(File(app.cacheDir, "torrents"), StateStore(File(app.filesDir, "torrent-state.bin"))),
                 onActive = { active -> if (active) HelperService.start(app) else HelperService.stop(app) },
                 scheduler = MainScheduler,
                 backgroundPauseMs = BACKGROUND_PAUSE_MS,

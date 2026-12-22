@@ -15,19 +15,26 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
+import java.util.Timer
+import java.util.TimerTask
 
 /**
  * Motor de torrent do celular (libtorrent). Como o do PC: um torrent por vez, download em ordem e,
  * quando o player pede um trecho, as peças daquele ponto vêm primeiro.
  */
-class LibtorrentEngine(private val root: File) : Engine {
+class LibtorrentEngine(private val root: File, private val state: StateStore? = null) : Engine {
     private val session = SessionManager(false)
     private var current: String? = null
+    private val timer = Timer("torrent-state", true)
+    private var saveTask: TimerTask? = null
 
     init {
         root.deleteRecursively()
         root.mkdirs()
-        session.start(SessionParams(streamSettings()))
+        // começa com o que a rede ensinou da última vez (nós do DHT); sem isso, ou estragado, do zero
+        val params = state?.read()?.let { runCatching { SessionParams(it) }.getOrNull() } ?: SessionParams()
+        params.setSettings(streamSettings())
+        session.start(params)
     }
 
     private fun handle(hash: String): TorrentHandle? =
@@ -58,7 +65,22 @@ class LibtorrentEngine(private val root: File) : Engine {
             }
         }
         current = hash
+        scheduleSave()
         return hash
+    }
+
+    /** Guarda o que a sessão sabe da rede (também 2 min depois de um torrent começar: o app pode ser morto). */
+    fun saveState() {
+        val store = state ?: return
+        runCatching { session.saveState()?.let { store.write(it) } }
+    }
+
+    private fun scheduleSave() {
+        if (state == null) return
+        saveTask?.cancel()
+        saveTask = object : TimerTask() {
+            override fun run() = saveState()
+        }.also { timer.schedule(it, SAVE_AFTER_MS) }
     }
 
     override fun info(hash: String): TorrentStatusInfo? {
@@ -133,6 +155,8 @@ class LibtorrentEngine(private val root: File) : Engine {
     @Synchronized
     override fun destroy() {
         current?.let { remove(it) }
+        timer.cancel()
+        saveState()
         runCatching { session.stop() }
         root.deleteRecursively()
     }
@@ -199,6 +223,7 @@ class LibtorrentEngine(private val root: File) : Engine {
         /** A configuração da libtorrent para assistir enquanto baixa (ver [StreamTuning]). */
         fun streamSettings(): SettingsPack {
             val pack = SettingsPack().activeDownloads(1)
+            pack.setDhtBootstrapNodes(StreamTuning.DHT_BOOTSTRAP)
             for ((name, value) in StreamTuning.INT_SETTINGS) {
                 val key = settings_pack.int_types::class.java.getField(name).get(null) as settings_pack.int_types
                 pack.setInteger(key.swigValue(), value)
@@ -210,6 +235,7 @@ class LibtorrentEngine(private val root: File) : Engine {
             return pack
         }
 
+        private const val SAVE_AFTER_MS = 2 * 60_000L
         private const val WAIT_MS = 10 * 60 * 1000L
 
         /** Info hash de um magnet (hex de 40 ou base32 de 32 caracteres), em hex minúsculo. */
