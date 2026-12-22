@@ -1,9 +1,9 @@
 # ViStream
 
 <p>
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.8.1/ViStream-Setup-0.8.1.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.8.2/ViStream-Setup-0.8.2.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
   &nbsp;
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.8.1/ViStream-0.8.1.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.8.2/ViStream-0.8.2.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
 </p>
 
 Animes, filmes e séries num lugar só, sem anúncios. Acompanhe os animes que você está vendo, veja
