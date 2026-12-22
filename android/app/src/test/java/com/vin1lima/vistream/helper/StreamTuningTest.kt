@@ -48,23 +48,26 @@ class StreamTuningTest {
         }
     }
 
-    @Test fun semVelocidadeUsaOMinimo() {
-        assertEquals(8, StreamTuning.aheadPieces(1_048_576, 0))
-    }
-
-    @Test fun acompanhaAVelocidade() {
-        assertEquals(60, StreamTuning.aheadPieces(1_048_576, 2_097_152))
-    }
-
-    @Test fun temTeto() {
-        assertEquals(64, StreamTuning.aheadPieces(262_144, 10_000_000))
+    /** medido no aparelho: mais peças urgentes de uma vez dividem a internet e atrasam a primeira imagem */
+    @Test fun pecasNaFrenteFixas() {
+        assertEquals(8, StreamTuning.AHEAD_PIECES)
     }
 
     @Test fun naoPassaDoFimDoArquivo() {
-        assertEquals(listOf(10, 11, 12), StreamTuning.edgePieces(10, 12, 16_777_216))
+        assertEquals(listOf(10, 12), StreamTuning.edgePieces(10, 12, 16_777_216))
     }
 
+    /** a primeira peça e 1 MB do fim (onde fica o índice do .mp4/.mkv), nada mais */
     @Test fun comecoEFim() {
-        assertEquals(listOf(0, 1, 2, 3, 4, 5, 6, 7, 998, 999), StreamTuning.edgePieces(0, 999, 1_048_576))
+        assertEquals(listOf(0, 999), StreamTuning.edgePieces(0, 999, 1_048_576))
+    }
+
+    @Test fun indiceDoSintelVemJuntoComOComeco() {
+        assertEquals(listOf(0) + (979..986).toList(), StreamTuning.edgePieces(0, 986, 131_072))
+    }
+
+    @Test fun arquivoPequenoSemRepetir() {
+        assertEquals(listOf(0), StreamTuning.edgePieces(0, 0, 1_048_576))
+        assertEquals(listOf(0, 1), StreamTuning.edgePieces(0, 1, 1_048_576))
     }
 }

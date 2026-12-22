@@ -2,7 +2,6 @@ package com.vin1lima.vistream.helper
 
 import java.net.URLDecoder
 import java.net.URLEncoder
-import kotlin.math.ceil
 
 /**
  * Regras do torrent para assistir enquanto baixa: configuração da libtorrent, servidores públicos
@@ -45,11 +44,13 @@ object StreamTuning {
     const val DHT_BOOTSTRAP =
         "router.bittorrent.com:6881,dht.transmissionbt.com:6881,router.utorrent.com:6881,dht.libtorrent.org:25401"
 
-    private const val AHEAD_SECONDS = 30
-    private const val AHEAD_MIN = 8
-    private const val AHEAD_MAX = 64
-    private const val START_BYTES = 8L * 1024 * 1024
-    private const val END_PIECES = 2
+    /**
+     * Peças pedidas com prazo à frente do ponto que o player lê. Medido no aparelho (Sintel, A/B):
+     * pedir mais de uma vez (até 64 pela velocidade, ou 8 MB do começo) dividia a internet entre
+     * muitas peças urgentes e a primeira imagem demorava mais.
+     */
+    const val AHEAD_PIECES = 8
+    private const val END_BYTES = 1L * 1024 * 1024
 
     /** O magnet com os servidores públicos que ele ainda não tem. */
     fun withTrackers(magnet: String): String {
@@ -62,22 +63,15 @@ object StreamTuning {
         return magnet + extra.joinToString("") { "&tr=" + URLEncoder.encode(it, "UTF-8") }
     }
 
-    /** Peças pedidas na frente: cerca de 30 s de vídeo pela velocidade atual, entre 8 e 64. */
-    fun aheadPieces(pieceLength: Int, bytesPerSecond: Long): Int {
-        if (pieceLength <= 0 || bytesPerSecond <= 0) return AHEAD_MIN
-        val pieces = ceil(AHEAD_SECONDS.toDouble() * bytesPerSecond / pieceLength).toInt()
-        return pieces.coerceIn(AHEAD_MIN, AHEAD_MAX)
-    }
-
     /**
-     * Peças que o player pede antes de tocar: o começo do arquivo (até 8 MB, ao menos uma peça) e as
-     * 2 últimas (onde .mkv e .mp4 costumam guardar o índice). Em ordem, sem repetir.
+     * Peças pedidas logo que o arquivo abre, antes de o player chegar nelas: a primeira e 1 MB do fim
+     * (o índice do .mp4 e do .mkv costuma ficar lá, e o player o busca logo depois do começo; sem
+     * isso, ele só começa a ser baixado depois que o começo chega). Sem repetir.
      */
     fun edgePieces(firstPiece: Int, lastPiece: Int, pieceLength: Int): List<Int> {
         if (lastPiece < firstPiece) return emptyList()
-        val startCount = if (pieceLength <= 0) 1 else maxOf(1L, START_BYTES / pieceLength).toInt()
-        val start = firstPiece..minOf(lastPiece, firstPiece + startCount - 1)
-        val end = maxOf(firstPiece, lastPiece - END_PIECES + 1)..lastPiece
-        return (start + end).distinct().sorted()
+        val endCount = if (pieceLength <= 0) 1 else maxOf(1L, (END_BYTES + pieceLength - 1) / pieceLength).toInt()
+        val end = maxOf(firstPiece, lastPiece - endCount + 1)..lastPiece
+        return (listOf(firstPiece) + end).distinct()
     }
 }

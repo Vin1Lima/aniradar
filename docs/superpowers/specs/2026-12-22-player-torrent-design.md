@@ -98,12 +98,13 @@ e só as 8 próximas peças recebem prazo.
      `announce_to_all_tiers` true; `smooth_connects` false.
    - Os valores ficam numa função pura testável, que devolve pares (nome, valor). A aplicação na
      `SettingsPack` fica fina.
-5. **Começo e fim primeiro**: quando o arquivo é aberto (`open`), as primeiras peças (até 8 MB) e as
-   2 últimas peças do arquivo recebem prazo curto. O índice do .mkv/.mp4 costuma estar no fim, e o
-   player o busca antes de tocar.
-6. **Peças adiantadas conforme a velocidade**: em vez de 8 peças fixas, o prazo cobre cerca de 30 s de
-   vídeo pela velocidade atual (`downloadRate`). O mínimo é 8 peças e o máximo 64. É uma função pura
-   (`aheadPieces(pieceLength, bytesPerSecond)`) com testes.
+5. **O índice junto com o começo**: quando o arquivo é aberto (`open`), a primeira peça e 1 MB do
+   fim recebem prazo curto. O .mp4 e o .mkv costumam guardar o índice no fim, e o player o busca
+   logo depois de ler o começo; sem isso, o fim só começa a baixar depois que o começo chega.
+6. **Peças à frente**: continuam 8 peças com prazo à frente do ponto que o player lê
+   (`AHEAD_PIECES`). Medido no aparelho (Sintel, comparação alternada com o app anterior): pedir
+   muitas peças urgentes de uma vez (8 MB do começo, ou até 64 peças pela velocidade, como este
+   desenho previa antes) divide a internet e atrasa a primeira imagem.
 7. **Player começa com menos carregado** (`DefaultLoadControl`): o buffer para começar é de 1,5 s;
    depois de travar, 3 s; o mínimo é 15 s e o máximo 60 s. (Decisão minha: vale para todo vídeo,
    porque o player é criado uma vez só; um endereço http(s) comum também começa mais cedo.)

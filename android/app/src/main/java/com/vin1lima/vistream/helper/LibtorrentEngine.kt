@@ -183,7 +183,7 @@ class LibtorrentEngine(private val root: File, private val state: StateStore? = 
                 val piece = pieceAt(p)
                 if (th.havePiece(piece)) return
                 val last = pieceAt(end)
-                val ahead = StreamTuning.aheadPieces(ti.pieceLength(), th.status().downloadRate().toLong())
+                val ahead = StreamTuning.AHEAD_PIECES
                 for ((i, pc) in (piece..minOf(piece + ahead, last)).withIndex()) th.setPieceDeadline(pc, i * 300)
                 val giveUp = System.currentTimeMillis() + WAIT_MS
                 while (!th.havePiece(piece)) {
