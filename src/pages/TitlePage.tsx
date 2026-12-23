@@ -9,11 +9,11 @@ import PlayerPanel from '../components/PlayerPanel'
 import SeenMark from '../components/SeenMark'
 import TrailerModal from '../components/TrailerModal'
 import VersionList from '../components/VersionList'
-import { addAddon, addonServes, fetchManifest, loadAddons, TORRENTIO_MANIFEST } from '../lib/addons'
+import { addAddon, fetchManifest, loadAddons, TORRENTIO_MANIFEST } from '../lib/addons'
 import type { Addon } from '../lib/addons'
 import { isFinished } from '../lib/resume'
 import { episodeSeen } from '../lib/seen'
-import { gatherTitleVersions } from '../lib/sources'
+import { gatherTitleVersions, servesTitles } from '../lib/sources'
 import { useAsync } from '../lib/useAsync'
 import { useAutoPlay } from '../lib/useAutoPlay'
 import type { NextOf, PlayTarget } from '../lib/useAutoPlay'
@@ -138,6 +138,7 @@ function Title({ title }: { title: TitleDetail }) {
   const gather = (e?: TitleEpisode) => () =>
     gatherTitleVersions({
       imdbId: title.id,
+      tmdbId: title.tmdbId,
       name: title.name,
       year: title.year,
       season: e?.season,
@@ -162,7 +163,7 @@ function Title({ title }: { title: TitleDetail }) {
       label={isMovie ? 'Versões do filme' : `Versões do episódio ${e!.episode}`}
       loadKey={`${target.key}|${addons.length}`}
       gather={gather(e)}
-      sources={addons.filter((a) => addonServes(a, 'tt')).map((a) => a.name)}
+      sources={addons.filter(servesTitles).map((a) => a.name)}
       canPlay={play.helperUp}
       desktop={play.isDesktop}
       busy={play.starting}

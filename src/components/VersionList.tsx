@@ -56,7 +56,7 @@ export default function VersionList({ label, loadKey, gather, sources, canPlay, 
   return (
     <div className="versions" aria-label={label}>
       {!result && sources.length > 0 && <p className="hint">Procurando em {sources.join(', ')}…</p>}
-      {result?.noKitsu && <p className="hint">Os add-ons não conseguem buscar este anime (ele não está no Kitsu).</p>}
+      {result?.noKitsu && <p className="hint">Algum add-on não conseguiu buscar: falta o número deste vídeo no catálogo que ele usa.</p>}
       {result?.noAddon && (
         <p className="hint">
           Nenhum add-on seu busca filmes e séries. Adicione o Torrentio na página <a href="#/torrents">Torrents</a>.

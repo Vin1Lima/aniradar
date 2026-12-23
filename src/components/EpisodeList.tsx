@@ -226,7 +226,7 @@ export default function EpisodeList({ media, startAt }: Props) {
     const versions = found.versions.filter((v) => !isOtherAnime([v.title, ...v.details], names, others, media.seasonYear))
     // num OVA ou especial, "OVA 1" é o próprio episódio
     if (movie || media.format === 'OVA' || media.format === 'SPECIAL') return { ...found, versions }
-    return { ...found, versions: versions.map((v) => ({ ...v, doubt: animeDoubt([v.title, ...v.details], names) })) }
+    return { ...found, versions: versions.map((v) => ({ ...v, doubt: v.doubt ?? animeDoubt([v.title, ...v.details], names) })) }
   }
 
   // o player oferece o próximo episódio se ele já saiu (o AniList diz o total e o próximo a sair)

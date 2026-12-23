@@ -29,6 +29,7 @@ describe('toDetail', () => {
     const d = toDetail(
       {
         imdb_id: 'tt0903747',
+        moviedb_id: 1396,
         name: 'Breaking Bad',
         type: 'series',
         genres: ['Crime', 'Drama'],
@@ -45,6 +46,7 @@ describe('toDetail', () => {
     )!
     expect(d.episodes.map((e) => e.id)).toEqual(['tt0903747:1:1', 'tt0903747:1:2', 'tt0903747:2:1'])
     expect(d.episodes[0]).toMatchObject({ season: 1, episode: 1, name: 'Pilot', thumbnail: 't.jpg' })
+    expect(d.tmdbId).toBe('1396')
     expect(d.trailer).toBe('VFkjBy2b50Q')
     expect(d.genres).toEqual(['Crime', 'Drama'])
     expect(d.cast).toEqual(['Bryan Cranston'])

@@ -75,10 +75,16 @@ describe('parseManifest', () => {
     expect(addonServes(a, 'tt')).toBe(true)
     expect(addonServes(a, 'kitsu')).toBe(false)
   })
-  it('recusa add-on que não usa Kitsu nem IMDb', () => {
+  it('aceita TMDB, e os prefixos escritos com dois-pontos', () => {
+    const read = (idPrefixes: string[]) =>
+      parseManifest({ id: 'x', name: 'X', resources: ['stream'], types: ['series'], idPrefixes }, 'u').idPrefixes
+    expect(read(['tt', 'tmdb'])).toEqual(['tt', 'tmdb'])
+    expect(read(['kitsu:', 'mal:', 'tmdb:'])).toEqual(['kitsu', 'mal', 'tmdb'])
+  })
+  it('recusa add-on que não usa nenhum número que o app conhece', () => {
     expect(() =>
-      parseManifest({ id: 'x', name: 'Outro', resources: ['stream'], types: ['movie'], idPrefixes: ['tmdb'] }, 'u'),
-    ).toThrow(/Kitsu nem pelo IMDb/)
+      parseManifest({ id: 'x', name: 'Outro', resources: ['stream'], types: ['movie'], idPrefixes: ['canal'] }, 'u'),
+    ).toThrow(/IMDb nem pelo TMDB/)
   })
   it('add-on salvo sem idPrefixes é perguntado sobre tudo', () => {
     const a = { id: 'a', name: 'A', manifestUrl: 'u', base: 'b' }

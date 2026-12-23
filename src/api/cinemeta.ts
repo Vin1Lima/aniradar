@@ -25,6 +25,8 @@ export interface TitleEpisode {
 }
 
 export interface TitleDetail extends TitleSummary {
+  /** número no TMDB */
+  tmdbId: string | null
   background: string | null
   logo: string | null
   description: string | null
@@ -177,6 +179,7 @@ export function toDetail(raw: unknown, type: TitleType): TitleDetail | null {
     .sort((a, b) => a.season - b.season || a.episode - b.episode)
   return {
     ...summary,
+    tmdbId: /^\d+$/.test(String(m.moviedb_id ?? '')) ? String(m.moviedb_id) : null,
     background: str(m.background),
     logo: str(m.logo),
     description: str(m.description),

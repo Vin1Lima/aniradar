@@ -411,7 +411,7 @@ it('a Erai-raws entra sozinha como fonte dos animes, pelo número do MAL (mesmo 
     await userEvent.click(await screen.findByRole('button', { name: 'Ver versões do episódio 2' }))
     expect(await screen.findByText(/\[Erai-raws\] Sousou no Frieren - 02/)).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:7010/stream/series/mal:52991:2.json', expect.anything())
-    expect(screen.queryByText(/não está no Kitsu/)).toBeNull()
+    expect(screen.queryByText(/falta o número deste vídeo/)).toBeNull()
   } finally {
     vi.unstubAllGlobals()
   }

@@ -136,8 +136,11 @@ ainda não foram enviadas).
 ### Add-ons do Stremio
 
 Na página **Torrents**, em "Add-ons do Stremio", cole o endereço do `manifest.json` de um add-on de
-torrents (por exemplo o do Torrentio, com a sua configuração). Animes são buscados pelo número no
-Kitsu, filmes e séries pelo número no IMDb. Na página de um filme ou série sem add-on que ache esse
+torrents (por exemplo o do Torrentio, com a sua configuração). O app pergunta a cada add-on pelo número
+que ele entende: animes pelo MyAnimeList, Kitsu, IMDb e TMDB, nessa ordem, até achar; filmes e séries
+pelo IMDb e depois pelo TMDB. O [ani.zip](https://ani.zip) liga os números dos animes aos do IMDb e do
+TMDB. O TMDB às vezes divide as temporadas de outro jeito: da 2ª em diante, o que vem por ele vai para o
+fim da fila, com aviso. Na página de um filme ou série sem add-on que ache esse
 tipo de vídeo, o app oferece adicionar o Torrentio com as fontes padrão num clique.
 
 **▶ Assistir** junta as versões de todos os add-ons (e, nos animes, do seu feed RSS padrão), dá uma

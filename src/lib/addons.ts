@@ -12,14 +12,15 @@ export interface Addon {
   manifestUrl: string
   /** endereço base: o manifest sem o "/manifest.json" */
   base: string
-  /** de que ids ele entende ("kitsu", "tt"); vazio ou ausente = não disse, pergunta sempre */
+  /** de que ids ele entende ("kitsu", "mal", "tt", "tmdb"); vazio ou ausente = não disse, pergunta sempre */
   idPrefixes?: string[]
   /** fonte embutida do ViStream: se não estiver ligada, fica quieta em vez de aparecer como falha */
   builtIn?: boolean
 }
 
-/** Prefixo dos ids: animes pelo Kitsu (ou pelo MyAnimeList), filmes e séries pelo IMDb. */
-export type IdPrefix = 'kitsu' | 'mal' | 'tt'
+/** Prefixo dos ids: animes pelo Kitsu ou pelo MyAnimeList, filmes e séries pelo IMDb ou pelo TMDB. */
+export type IdPrefix = 'kitsu' | 'mal' | 'tt' | 'tmdb'
+const ID_PREFIXES: readonly string[] = ['kitsu', 'mal', 'tt', 'tmdb'] satisfies IdPrefix[]
 
 /** O Torrentio com as fontes padrão: acha filmes, séries e animes. */
 export const TORRENTIO_MANIFEST = 'https://torrentio.strem.fun/manifest.json'
@@ -97,7 +98,7 @@ function asList(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
 }
 
-/** Confere se o add-on entrega vídeos pelo Kitsu (animes) ou pelo IMDb (filmes e séries). */
+/** Confere se o add-on entrega vídeos por algum número que o app conhece (Kitsu, MyAnimeList, IMDb ou TMDB). */
 export function parseManifest(data: unknown, manifestUrl: string): Addon {
   if (!data || typeof data !== 'object') throw new Error('Esse endereço não é de um add-on do Stremio.')
   const m = data as Record<string, unknown>
@@ -112,10 +113,13 @@ export function parseManifest(data: unknown, manifestUrl: string): Addon {
   const res = typeof stream === 'object' ? (stream as Record<string, unknown>) : {}
   const types = asList(res.types ?? m.types)
   const rawPrefixes = res.idPrefixes ?? m.idPrefixes
-  const known = asList(rawPrefixes).filter((p): p is IdPrefix => p === 'kitsu' || p === 'mal' || p === 'tt')
+  // alguns add-ons escrevem "kitsu:" em vez de "kitsu"
+  const known = asList(rawPrefixes)
+    .map((p) => p.replace(/:$/, ''))
+    .filter((p) => ID_PREFIXES.includes(p))
   const usable = rawPrefixes === undefined || known.length > 0
   if (!usable || !types.some((t) => t === 'series' || t === 'anime' || t === 'movie')) {
-    throw new Error(`O add-on ${name} não busca pelo Kitsu nem pelo IMDb, então o ViStream não consegue usá-lo.`)
+    throw new Error(`O add-on ${name} não busca pelo Kitsu, pelo MyAnimeList, pelo IMDb nem pelo TMDB, então o ViStream não consegue usá-lo.`)
   }
   const addon: Addon = { id: m.id, name, manifestUrl, base: manifestUrl.replace(/\/manifest\.json$/i, '') }
   if (known.length) addon.idPrefixes = known
@@ -165,7 +169,7 @@ export function malStreamPath(kind: 'series' | 'movie', idMal: number, episode: 
   return kind === 'movie' || episode == null ? `movie/mal:${idMal}` : `series/mal:${idMal}:${episode}`
 }
 
-/** "movie/tt0111161" ou "series/tt0903747:1:3" */
+/** "movie/tt0111161" ou "series/tt0903747:1:3" (e "series/tmdb:1396:1:3") */
 export function imdbStreamPath(imdbId: string, season?: number, episode?: number): string {
   return season != null && episode != null ? `series/${imdbId}:${season}:${episode}` : `movie/${imdbId}`
 }

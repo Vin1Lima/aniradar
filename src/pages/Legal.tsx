@@ -56,7 +56,7 @@ function Privacy() {
         IX) e com as garantias de segurança do próprio serviço. Não vendemos nem passamos os seus dados para mais ninguém.
       </p>
       <p>
-        Para mostrar o catálogo e tocar os vídeos, o app consulta serviços de terceiros (AniList, Cinemeta, YouTube,
+        Para mostrar o catálogo e tocar os vídeos, o app consulta serviços de terceiros (AniList, ani.zip, Cinemeta, YouTube,
         AniSkip, TheIntroDB e os add-ons e feeds que você escolher). Eles recebem o endereço IP do seu aparelho, como
         qualquer site que você abre, mas não recebem o seu nome nem o seu e-mail.
       </p>
