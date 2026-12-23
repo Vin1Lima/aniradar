@@ -1,6 +1,8 @@
 // Filmes e séries pelo Cinemeta, o catálogo aberto do Stremio (dados do IMDb, sem chave de acesso).
 // Os números do IMDb ("tt…") são os mesmos que os add-ons de torrent usam para achar os vídeos.
 
+import { NotFoundError } from './errors'
+
 export type TitleType = 'movie' | 'series'
 
 export interface TitleSummary {
@@ -190,7 +192,7 @@ export function toDetail(raw: unknown, type: TitleType): TitleDetail | null {
 export async function getTitle(type: TitleType, id: string): Promise<TitleDetail> {
   const data = await getJson(`${BASE}/meta/${type}/${encodeURIComponent(id)}.json`)
   const detail = toDetail(data.meta, type)
-  if (!detail) throw new Error('Esse título não está no catálogo.')
+  if (!detail) throw new NotFoundError('Esse título não está no catálogo.')
   return detail
 }
 

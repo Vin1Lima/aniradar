@@ -10,6 +10,7 @@ import LegalPage from './pages/Legal'
 import { TERMS_VERSION } from './lib/legal'
 import ErrorBoundary from './components/ErrorBoundary'
 import Nav from './components/Nav'
+import NotFound from './components/NotFound'
 import AnimeDetail from './pages/AnimeDetail'
 import Calendar from './pages/Calendar'
 import Catalog from './pages/Catalog'
@@ -20,14 +21,6 @@ import TitlePage from './pages/TitlePage'
 import Titles from './pages/Titles'
 import Torrents from './pages/Torrents'
 import { useSeen } from './lib/useSeen'
-
-function NotFound() {
-  return (
-    <div className="page">
-      <p className="hint">Página não encontrada.</p>
-    </div>
-  )
-}
 
 function Pages() {
   const location = useLocation()
@@ -54,7 +47,7 @@ function Pages() {
         <Route path="/conta" element={<Account />} />
         <Route path="/privacidade" element={<LegalPage doc="privacidade" />} />
         <Route path="/termos" element={<LegalPage doc="termos" />} />
-        <Route path="*" element={<NotFound />} />
+        <Route path="*" element={<div className="page"><NotFound message="Página não encontrada." /></div>} />
       </Routes>
     </ErrorBoundary>
   )

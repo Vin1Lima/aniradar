@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { TitleSummary } from '../api/cinemeta'
 
@@ -82,4 +82,22 @@ it('voltar de um filme mostra os que já tinham carregado, sem consultar de novo
   expect(screen.getByText('Filme 2')).toBeInTheDocument()
   expect(api.getCatalog).toHaveBeenCalledTimes(2)
   vi.unstubAllGlobals()
+})
+
+it('clicar em Filmes no menu depois de uma busca limpa a busca', async () => {
+  api.getCatalog.mockImplementation(async (_t, o) => ((o as { search?: string }).search ? [] : [item(1)]))
+  render(
+    <MemoryRouter initialEntries={['/filmes']}>
+      <Link to="/filmes">menu</Link>
+      <Routes>
+        <Route path="/filmes" element={<Titles type="movie" />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  await screen.findByText('Filme 1')
+  await userEvent.type(screen.getByLabelText('Nome do filme'), 'zzz')
+  expect(await screen.findByText('Nenhum filme encontrado.')).toBeInTheDocument()
+  await userEvent.click(screen.getByText('menu'))
+  expect(await screen.findByText('Filme 1')).toBeInTheDocument()
+  expect(screen.getByLabelText('Nome do filme')).toHaveValue('')
 })

@@ -5,6 +5,7 @@ import Countdown from '../components/Countdown'
 import EpisodeList from '../components/EpisodeList'
 import ErrorBox from '../components/ErrorBox'
 import MalScore from '../components/MalScore'
+import NotFound from '../components/NotFound'
 import StatusControls from '../components/StatusControls'
 import VideoPlayer from '../components/VideoPlayer'
 import { seasonLabel } from '../lib/season'
@@ -25,7 +26,7 @@ export default function AnimeDetail() {
   const q = useAsync(() => getAnime(id), [id])
 
   if (!Number.isInteger(id) || id <= 0) {
-    return <div className="page"><p className="hint">Anime não encontrado.</p></div>
+    return <div className="page"><NotFound message="Anime não encontrado." /></div>
   }
   if (q.error) return <div className="page"><ErrorBox error={q.error} onRetry={q.retry} /></div>
   if (!q.data) return <div className="page"><p className="hint">Carregando…</p></div>

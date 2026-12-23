@@ -1,6 +1,7 @@
 import type { Season } from '../lib/season'
 import type { StreamingEpisode } from '../lib/episodes'
 import type { Airing, Media } from './types'
+import { NotFoundError } from './errors'
 
 const ENDPOINT = 'https://graphql.anilist.co'
 const CACHE_MS = 5 * 60 * 1000
@@ -37,6 +38,7 @@ async function request<T>(query: string, variables: object): Promise<T> {
     throw new AniListError('Sem conexão', 'network')
   }
   if (res.status === 429) throw new AniListError('Limite de consultas', 'rate-limit')
+  if (res.status === 404) throw new NotFoundError('Anime não encontrado.')
   let body: { data?: T; errors?: { message: string }[] }
   try {
     body = await res.json()

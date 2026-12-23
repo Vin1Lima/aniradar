@@ -67,5 +67,5 @@ it('getCatalog usa o servidor de catálogos e o de busca', async () => {
 
 it('getTitle avisa quando o título não existe', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ meta: null }))))
-  await expect(getTitle('movie', 'tt0')).rejects.toThrow('Esse título não está no catálogo.')
+  await expect(getTitle('movie', 'tt0')).rejects.toMatchObject({ name: 'NotFoundError', message: 'Esse título não está no catálogo.' })
 })

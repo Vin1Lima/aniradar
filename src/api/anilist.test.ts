@@ -63,6 +63,10 @@ describe('erros', () => {
     fetchMock.mockResolvedValue(jsonResponse({ data: null, errors: [{ message: 'x' }] }))
     await expect(getAnime(4)).rejects.toMatchObject({ kind: 'server' })
   })
+  it('404 é anime que não existe', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ data: { Media: null }, errors: [{ message: 'Not Found.' }] }), { status: 404 }))
+    await expect(getAnime(999)).rejects.toMatchObject({ name: 'NotFoundError', message: 'Anime não encontrado.' })
+  })
   it('erro não fica no cache', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('offline'))
     await getAnime(5).catch(() => {})

@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeMedia } from '../test/fixtures'
 import type { BrowseFilters, BrowsePage } from '../api/anilist'
@@ -200,4 +200,39 @@ it('abrir outra página pelo menu começa do topo', async () => {
     vi.unstubAllGlobals()
     window.location.hash = ''
   }
+})
+
+it('clicar em Animes no menu depois de uma busca limpa a busca e mostra tudo', async () => {
+  browse.mockImplementation(async (f) => ({
+    media: f.search ? [] : [anime(1, 'Frieren')],
+    hasNextPage: false,
+    total: f.search ? 0 : 1,
+  }))
+  render(
+    <MemoryRouter initialEntries={['/catalogo']}>
+      <Where />
+      <Link to="/catalogo">menu</Link>
+      <Routes>
+        <Route path="/catalogo" element={<Catalog />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  await screen.findByText('Frieren')
+  await userEvent.type(screen.getByLabelText('Nome do anime'), 'zzz ')
+  expect(await screen.findByText('Nenhum anime encontrado.')).toBeInTheDocument()
+  expect(location).toBe('/catalogo?q=zzz')
+  await userEvent.click(screen.getByText('menu'))
+  expect(await screen.findByText('Frieren')).toBeInTheDocument()
+  expect(screen.getByLabelText('Nome do anime')).toHaveValue('')
+  await new Promise((r) => setTimeout(r, 500))
+  expect(location).toBe('/catalogo')
+})
+
+it('trocar o gênero logo depois de digitar não perde nem a busca nem o gênero', async () => {
+  browse.mockResolvedValue({ media: [], hasNextPage: false, total: 0 })
+  renderAt('/catalogo')
+  await userEvent.type(screen.getByLabelText('Nome do anime'), 'mob')
+  await userEvent.selectOptions(screen.getByLabelText('Gênero'), 'Drama')
+  await waitFor(() => expect(location).toBe('/catalogo?genero=Drama&q=mob'))
+  expect(screen.getByLabelText('Nome do anime')).toHaveValue('mob')
 })

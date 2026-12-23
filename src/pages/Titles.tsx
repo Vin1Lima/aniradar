@@ -5,6 +5,7 @@ import type { CatalogSort, TitleSummary, TitleType } from '../api/cinemeta'
 import AnimeCard from '../components/AnimeCard'
 import ErrorBox from '../components/ErrorBox'
 import { useKeep, useKept } from '../lib/keepPages'
+import { useSearchText } from '../lib/useSearchText'
 
 const SERIES_GENRES = [...GENRES, 'Reality-TV', 'Talk-Show', 'Game-Show']
 
@@ -16,15 +17,6 @@ const SORTS: { value: CatalogSort; label: string }[] = [
 const COPY: Record<TitleType, { title: string; search: string; none: string }> = {
   movie: { title: 'Filmes', search: 'Nome do filme…', none: 'Nenhum filme encontrado.' },
   series: { title: 'Séries', search: 'Nome da série…', none: 'Nenhuma série encontrada.' },
-}
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(t)
-  }, [value, ms])
-  return v
 }
 
 interface State {
@@ -41,8 +33,8 @@ const EMPTY: State = { items: [], more: false, loading: true }
 export default function Titles({ type }: { type: TitleType }) {
   const copy = COPY[type]
   const [params, setParams] = useSearchParams()
-  const [text, setText] = useState(params.get('q') ?? '')
-  const search = useDebounced(text, 400).trim()
+  const { text, search: typed, type: onType } = useSearchText()
+  const search = typed.trim()
   const genre = params.get('genero') ?? ''
   const sortParam = params.get('ordem') ?? ''
   const sort = SORTS.some((s) => s.value === sortParam) ? (sortParam as CatalogSort) : 'top'
@@ -65,10 +57,6 @@ export default function Titles({ type }: { type: TitleType }) {
       ),
     [setParams],
   )
-
-  useEffect(() => {
-    if ((params.get('q') ?? '') !== search) setParam('q', search)
-  }, [search, params, setParam])
 
   const load = useCallback(
     (skip: number) => {
@@ -113,7 +101,7 @@ export default function Titles({ type }: { type: TitleType }) {
           placeholder={copy.search}
           aria-label={copy.search.replace('…', '')}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => onType(e.target.value)}
         />
         <select
           aria-label="Gênero"

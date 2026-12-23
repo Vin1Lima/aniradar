@@ -169,6 +169,12 @@ main {
   margin: 8px 0 24px;
 }
 
+.not-found {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
 /* ---------- botões ---------- */
 .btn {
   display: inline-flex;
@@ -223,6 +229,7 @@ main {
 .btn-small {
   padding: 4px 10px;
   font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 .btn-danger {
@@ -616,6 +623,7 @@ input[type='text'],
 input[type='search'],
 input[type='number'],
 input[type='email'],
+input[type='url'],
 input[type='password'],
 input:not([type]) {
   padding: 9px 12px;
@@ -656,7 +664,8 @@ input:not([type]) {
   margin-bottom: 24px;
 }
 
-.filters input[type='search'] {
+.filters input[type='search'],
+.filters input[type='url'] {
   flex: 1 1 260px;
 }
 
@@ -791,10 +800,12 @@ input:not([type]) {
   }
 
   .nav-link {
-    flex: 1 0 64px;
+    /* os sete cabem até em telas de 360 px: cada um com a largura do seu nome e a sobra dividida */
+    flex: 1 0 auto;
+    min-width: 44px;
     flex-direction: column;
     gap: 2px;
-    padding: 6px 4px;
+    padding: 6px 1px;
     font-size: 0.68rem;
     border-radius: 8px;
   }
@@ -809,6 +820,13 @@ input:not([type]) {
     display: block;
     width: 22px;
     height: 22px;
+  }
+
+  /* altura boa para o dedo */
+  .btn-small,
+  .tab,
+  .link-button {
+    min-height: 40px;
   }
 
   .hero h1 {
@@ -1292,6 +1310,8 @@ input:not([type]) {
   }
 
   .episode-meta {
+    /* o que não couber (o link oficial, por exemplo) desce, em vez de empurrar a página para o lado */
+    flex-wrap: wrap;
     width: 100%;
     padding-left: calc(2.5em + 14px);
   }

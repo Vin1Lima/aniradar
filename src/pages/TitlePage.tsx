@@ -4,6 +4,7 @@ import { GENRE_PT, getTitle, seasonsOf } from '../api/cinemeta'
 import type { TitleDetail, TitleEpisode, TitleType } from '../api/cinemeta'
 import ErrorBox from '../components/ErrorBox'
 import ListControls from '../components/ListControls'
+import NotFound from '../components/NotFound'
 import PlayerPanel from '../components/PlayerPanel'
 import SeenMark from '../components/SeenMark'
 import TrailerModal from '../components/TrailerModal'
@@ -31,7 +32,7 @@ export default function TitlePage() {
   if (!ok) {
     return (
       <div className="page">
-        <p className="hint">Título não encontrado.</p>
+        <NotFound message="Título não encontrado." />
       </div>
     )
   }

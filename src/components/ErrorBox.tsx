@@ -1,4 +1,6 @@
 import { AniListError } from '../api/anilist'
+import { NotFoundError } from '../api/errors'
+import NotFound from './NotFound'
 
 function messageFor(error: Error): string {
   if (error instanceof AniListError) {
@@ -9,6 +11,7 @@ function messageFor(error: Error): string {
 }
 
 export default function ErrorBox({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  if (error instanceof NotFoundError) return <NotFound message={error.message} />
   return (
     <div className="error-box" role="alert">
       <p>{messageFor(error)}</p>

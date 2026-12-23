@@ -7,20 +7,12 @@ import AnimeCard from '../components/AnimeCard'
 import ErrorBox from '../components/ErrorBox'
 import { useKeep, useKept } from '../lib/keepPages'
 import { displayTitle } from '../lib/text'
+import { useSearchText } from '../lib/useSearchText'
 
 // o AniList não informa totais acima disso
 const TOTAL_CAP = 5000
 
 const FORMAT_LABEL = Object.fromEntries(FORMATS.map((f) => [f.value, f.label]))
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(t)
-  }, [value, ms])
-  return v
-}
 
 function readYear(text: string | null): number | undefined {
   const n = Number(text)
@@ -40,8 +32,7 @@ const EMPTY: State = { media: [], page: 0, hasNextPage: false, total: null, load
 
 export default function Catalog() {
   const [params, setParams] = useSearchParams()
-  const [text, setText] = useState(params.get('q') ?? '')
-  const search = useDebounced(text, 400)
+  const { text, search, type } = useSearchText()
 
   const genre = params.get('genero') ?? ''
   const yearText = params.get('ano') ?? ''
@@ -80,11 +71,6 @@ export default function Catalog() {
     },
     [setParams],
   )
-
-  // a busca digitada vai para a URL depois da pausa, para voltar do anime sem perder nada
-  useEffect(() => {
-    if ((params.get('q') ?? '') !== search.trim()) setParam('q', search.trim())
-  }, [search, params, setParam])
 
   const load = useCallback(
     (page: number) => {
@@ -132,7 +118,7 @@ export default function Catalog() {
           placeholder="Nome do anime…"
           aria-label="Nome do anime"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => type(e.target.value)}
         />
         <select aria-label="Gênero" value={genre} onChange={(e) => setParam('genero', e.target.value)}>
           <option value="">Todos os gêneros</option>
