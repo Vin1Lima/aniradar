@@ -11,6 +11,7 @@ import TrailerModal from '../components/TrailerModal'
 import VersionList from '../components/VersionList'
 import { addAddon, fetchManifest, loadAddons, TORRENTIO_MANIFEST } from '../lib/addons'
 import type { Addon } from '../lib/addons'
+import { seasonFile } from '../lib/franchise'
 import { isFinished } from '../lib/resume'
 import { episodeSeen } from '../lib/seen'
 import { gatherTitleVersions, servesTitles } from '../lib/sources'
@@ -134,6 +135,7 @@ function Title({ title }: { title: TitleDetail }) {
     label: `o episódio ${e.episode} da temporada ${e.season}`,
     ordinal: inOrder.indexOf(e) + 1 || undefined,
     skip: { imdbId: title.id, season: e.season, episode: e.episode },
+    pickFile: (videos) => seasonFile(videos, e.season, e.episode),
   })
   const gather = (e?: TitleEpisode) => () =>
     gatherTitleVersions({

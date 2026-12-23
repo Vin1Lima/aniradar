@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { episodeFile, isOtherAnime } from './franchise'
+import { episodeFile, isOtherAnime, seasonFile } from './franchise'
 
 // nomes reais do AniList e arquivos reais do Torrentio (kitsu:244:1)
 const BLEACH = ['BLEACH', 'Bleach', 'ブリーチ']
@@ -92,4 +92,16 @@ describe('episodeFile', () => {
   it('sem o número no nome, não adivinha', () => {
     expect(pick(files('a.mkv', 'b.mkv'), 1)).toBeUndefined()
   })
+})
+
+it('seasonFile: num pacote de série, o arquivo da temporada e do episódio pedidos', () => {
+  const files = ['Show.S01E01.mkv', 'Show.S01E02.mkv', 'Show.S02E02.mkv', 'Extras/Sample S01E02.mkv'].map((name, i) => ({ name, length: 100 - i }))
+  expect(seasonFile(files, 1, 2)?.name).toBe('Show.S01E02.mkv')
+  expect(seasonFile(files, 2, 2)?.name).toBe('Show.S02E02.mkv')
+  expect(seasonFile(files, 3, 1)).toBeNull()
+  for (const style of ['Show 1x0N.mkv', 'Show.T01E0N.mkv']) {
+    const named = [1, 2].map((n) => ({ name: style.replace('N', String(n)), length: 10 - n }))
+    expect(seasonFile(named, 1, 2)).toBe(named[1])
+  }
+  expect(seasonFile([{ name: '01.mkv', length: 9 }, { name: '02.mkv', length: 1 }], 1, 2)?.name).toBe('02.mkv')
 })

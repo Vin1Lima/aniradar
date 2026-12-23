@@ -1,4 +1,6 @@
-# Add-on da Erai-raws no Render (plano grátis). No Render: New → Blueprint → este repositório.
+# Add-ons no Render (plano grátis). No Render: New → Blueprint → este repositório.
+#
+# erai-addon: a Erai-raws.
 # Os segredos não ficam aqui: o Render pede ERAI_USER, ERAI_PASS, ERAI_FEED e ERAI_KEY ao criar
 # o serviço. O endereço do add-on fica https://SERVICO.onrender.com/ERAI_KEY/manifest.json
 services:
@@ -25,4 +27,30 @@ services:
         sync: false
       # chave secreta do endereço: só letras, números, - e _ (16+ caracteres)
       - key: ERAI_KEY
+        sync: false
+
+  # Add-on do seu site. O Render pede MEU_ADDON_SITE e MEU_ADDON_KEY ao criar o serviço.
+  # O endereço fica https://SERVICO.onrender.com/MEU_ADDON_KEY/manifest.json
+  - type: web
+    name: meu-addon
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./meu-addon/Dockerfile
+    # a raiz do projeto: ele usa um arquivo do erai-addon
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - meu-addon/**
+        - erai-addon/parse.ts
+        - erai-addon/server.ts
+        - render.yaml
+    envVars:
+      # a página inicial do seu site
+      - key: MEU_ADDON_SITE
+        sync: false
+      # chave secreta do endereço: só letras, números, - e _ (16+ caracteres)
+      - key: MEU_ADDON_KEY
         sync: false

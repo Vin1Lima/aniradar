@@ -75,7 +75,7 @@ function numberIn(fileName: string): { season: number | null; episode: number } 
   // sem os colchetes (grupo, resolução, código); se o número só está neles, com eles
   for (const text of [base.replace(/\[[^\]]*\]|\([^)]*\)/g, ' '), base]) {
     const t = norm(text)
-    let m = t.match(/\bs(\d{1,2}) ?e(\d{1,4})(?:v\d)?\b/)
+    let m = t.match(/\b[st](\d{1,2}) ?e(\d{1,4})(?:v\d)?\b/) ?? t.match(/ (\d{1,2})x(\d{2,3})(?= )/)
     if (m) return { season: Number(m[1]), episode: Number(m[2]) }
     m =
       t.match(/ - (\d{1,4})(?:v\d)?(?= )/) ??
@@ -103,4 +103,15 @@ export function episodeFile<T extends { name: string; length: number }>(
   })
   found.sort((a, b) => a.season - b.season || b.file.length - a.file.length)
   return found[0]?.file ?? null
+}
+
+/** O mesmo para séries, em que o pacote costuma trazer várias temporadas: valem as duas, temporada e episódio. */
+export function seasonFile<T extends { name: string; length: number }>(videos: T[], season: number, episode: number): T | null {
+  const found = videos.filter((file) => {
+    const n = numberIn(file.name)
+    return n?.episode === episode && (n.season === null || n.season === season) && !EXTRAS.test(file.name)
+  })
+  // "S01E02" diz mais que um "02" solto
+  const says = (f: T) => Number(numberIn(f.name)!.season !== null)
+  return found.sort((a, b) => says(b) - says(a) || b.length - a.length)[0] ?? null
 }

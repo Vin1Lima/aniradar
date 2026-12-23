@@ -8,6 +8,9 @@ dist-electron
 release
 erai-addon/.env
 erai-addon/.cache
+meu-addon/torrents.json
+meu-addon/config.json
+meu-addon/.site.json
 .env
 .env.local
 .env.*.local

@@ -1,0 +1,5 @@
+*
+!erai-addon/parse.ts
+!erai-addon/server.ts
+!meu-addon/*.ts
+!meu-addon/config.exemplo.json

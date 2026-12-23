@@ -1,0 +1,12 @@
+{
+  "nome": "Meu Site",
+  "torrents": [
+    {
+      "titulo": "Night of the Living Dead (1968) 1080p",
+      "imdb": "tt0063350",
+      "tamanho": "1.51 GB",
+      "arquivo": 0,
+      "link": "magnet:?xt=urn:btih:11ea02584fa6351956f35671962ab46354d99060"
+    }
+  ]
+}
