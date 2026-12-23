@@ -3,6 +3,7 @@ import { kitsuIdFromMal } from '../api/kitsu'
 import { addonServes, fetchStreams, imdbStreamPath, malStreamPath, streamPath } from './addons'
 import { norm } from './match'
 import type { Addon, IdPrefix } from './addons'
+import { titleDoubt } from './doubt'
 import { fromAddon } from './versions'
 import type { Version } from './versions'
 
@@ -90,7 +91,14 @@ export async function gatherTitleVersions(q: TitleQuery): Promise<Gathered> {
   const addons = q.addons.filter((a) => addonServes(a, prefix))
   if (addons.length === 0) return { versions: [], failed: [], noKitsu: false, noAddon: true }
   const { versions, failed } = await askAddons(addons, imdbStreamPath(q.imdbId, q.season, q.episode))
-  return { versions: versions.filter((v) => matchesTitle(v, q)), failed, noKitsu: false }
+  const { name, season, episode } = q
+  const found = versions.filter((v) => matchesTitle(v, q))
+  if (season == null || episode == null) return { versions: found, failed, noKitsu: false }
+  return {
+    versions: found.map((v) => ({ ...v, doubt: titleDoubt([v.title, ...v.details], name, season, episode) })),
+    failed,
+    noKitsu: false,
+  }
 }
 
 /**

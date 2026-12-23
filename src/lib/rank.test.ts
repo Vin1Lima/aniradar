@@ -156,3 +156,10 @@ describe('preferir dublado em português', () => {
     expect(r.reasons).toContain('dublado em português')
   })
 })
+
+it('a versão suspeita fica no fim, mesmo com nota melhor, e diz por quê', () => {
+  const odd = { ...rapta, doubt: 'parece ser um extra' }
+  const ranked = rankVersions([odd, dead], { desktop: true })
+  expect(ranked.map((r) => r.version)).toEqual([dead, odd])
+  expect(ranked[1].reasons[0]).toBe('parece ser um extra')
+})

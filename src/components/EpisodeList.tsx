@@ -10,6 +10,7 @@ import { loadAddons, withBuiltInAddons } from '../lib/addons'
 import { desktop } from '../lib/desktop'
 import { parseFeed } from '../lib/feed'
 import type { FeedItem } from '../lib/feed'
+import { animeDoubt } from '../lib/doubt'
 import { episodeFile, isOtherAnime } from '../lib/franchise'
 import { getDefaultFeed } from '../lib/feeds'
 import { helperOnline, loadFeedXml } from '../lib/helper'
@@ -222,7 +223,10 @@ export default function EpisodeList({ media, startAt }: Props) {
       gatherVersions({ episode: n, idMal, movie, addons, feedVersions: releases.get(n) ?? inFeed(n) }),
       Promise.race([relatedRef.current, new Promise<string[]>((r) => setTimeout(() => r(NO_NAMES), RELATED_WAIT_MS))]),
     ])
-    return { ...found, versions: found.versions.filter((v) => !isOtherAnime([v.title, ...v.details], names, others, media.seasonYear)) }
+    const versions = found.versions.filter((v) => !isOtherAnime([v.title, ...v.details], names, others, media.seasonYear))
+    // num OVA ou especial, "OVA 1" é o próprio episódio
+    if (movie || media.format === 'OVA' || media.format === 'SPECIAL') return { ...found, versions }
+    return { ...found, versions: versions.map((v) => ({ ...v, doubt: animeDoubt([v.title, ...v.details], names) })) }
   }
 
   // o player oferece o próximo episódio se ele já saiu (o AniList diz o total e o próximo a sair)

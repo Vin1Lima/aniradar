@@ -17,6 +17,8 @@ export interface Version {
   fileIdx?: number
   /** vídeo direto por http */
   url?: string
+  /** por que parece não ser o que a pessoa pediu ("parece ser um extra"): vai para o fim da fila */
+  doubt?: string
 }
 
 export function fromFeed(item: FeedItem, feedTitle: string): Version {

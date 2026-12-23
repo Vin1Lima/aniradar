@@ -5,7 +5,7 @@ import { norm } from './match'
 /** Como no match, mas sem hífens: "Kessen-hen" e "Kessen Hen" são o mesmo nome. */
 const plain = (text: string) => ` ${norm(text).replace(/[-~]+/g, ' ').replace(/\s+/g, ' ').trim()} `
 
-const VIDEO = /\.(mkv|mp4|avi|webm|m4v|ts|ogm|mpg|wmv|rmvb|flv|mov)\s*$/i
+export const VIDEO = /\.(mkv|mp4|avi|webm|m4v|ts|ogm|mpg|wmv|rmvb|flv|mov)\s*$/i
 /** o que o nome do parente tem a mais e não prova nada: um número (seria o episódio) ou "TV" */
 const WEAK = /^(?:\d{1,3}|(?:the )?tv)$/
 

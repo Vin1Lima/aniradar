@@ -74,7 +74,7 @@ export function analyze(v: Version): Traits {
 
 export function scoreVersion(v: Version, ctx: RankContext): Ranked {
   const t = analyze(v)
-  const reasons: string[] = []
+  const reasons: string[] = v.doubt ? [v.doubt] : []
   let score = 0
 
   // vídeo direto (debrid): começa na hora, sem depender de seeds
@@ -138,10 +138,10 @@ export function scoreVersion(v: Version, ctx: RankContext): Ranked {
   return { version: v, score, reasons }
 }
 
-/** Da melhor para a pior. Empate fica na ordem em que veio. */
+/** Da melhor para a pior, com as suspeitas no fim. Empate fica na ordem em que veio. */
 export function rankVersions(list: Version[], ctx: RankContext): Ranked[] {
   return list
     .map((v, i) => ({ r: scoreVersion(v, ctx), i }))
-    .sort((a, b) => b.r.score - a.r.score || a.i - b.i)
+    .sort((a, b) => Number(!!a.r.version.doubt) - Number(!!b.r.version.doubt) || b.r.score - a.r.score || a.i - b.i)
     .map(({ r }) => r)
 }

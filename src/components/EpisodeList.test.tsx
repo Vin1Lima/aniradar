@@ -493,6 +493,20 @@ describe('anime com continuação de nome parecido (Bleach)', () => {
     expect(within(screen.getByLabelText('Versões do episódio 1')).getAllByRole('listitem')).toHaveLength(1)
   })
 
+  it('um extra do pacote não passa na frente do episódio, mas continua na lista', async () => {
+    const extra = { title: 'Bleach 1080p\nSpecials/Bleach - 01.mkv\n👤 900 💾 1.04 GB\nDual Audio / 🇵🇹', infoHash: HASHES.sequel, fileIdx: 6 }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ streams: [extra, streams.streams[1]] }))))
+    api.getAniListEpisodeInfo.mockResolvedValue({ official: [], aired: [], related: [] })
+    render(<EpisodeList media={bleach()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Assistir episódio 1' }))
+    await screen.findByLabelText('Player')
+    expect(helper.addTorrent).toHaveBeenCalledWith({ magnet: expect.stringContaining(HASHES.right) })
+    await userEvent.click(screen.getByRole('button', { name: 'Escolher outra versão' }))
+    const items = within(screen.getByLabelText('Versões do episódio 1')).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[1]).toHaveTextContent('parece ser um extra')
+  })
+
   it('clicar antes de o AniList responder espera os nomes da franquia', async () => {
     let extras!: (v: AniListEpisodeInfo) => void
     api.getAniListEpisodeInfo.mockReturnValue(new Promise((r) => (extras = r)))
