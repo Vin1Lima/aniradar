@@ -63,7 +63,8 @@ export function analyze(v: Version): Traits {
   if (/\b(2160p|4k|uhd)\b/.test(low)) resolution = 2160
   else if (/\b1080p\b/.test(low)) resolution = 1080
   else if (/\b720p\b/.test(low)) resolution = 720
-  else if (/\b(480p|360p)\b/.test(low)) resolution = 480
+  else if (/\b480p\b/.test(low)) resolution = 480
+  else if (/\b360p\b/.test(low)) resolution = 360
 
   let codec: Traits['codec'] = null
   if (/\bav1\b/.test(low)) codec = 'av1'
@@ -78,7 +79,7 @@ export function analyze(v: Version): Traits {
       /\bdublado\b|\bnacional\b/i.test(text) || (DUBBISH.test(text) && PT_MARK.test(text) && !SUBS_TALK.test(text)),
     subs: /legend|\bsub(s|bed|title|titles)?\b|softsub|multi-?sub/i.test(text),
     multiSubs: /multi[- ]?subs?|multisub|multiple[- ]subtitle/i.test(text),
-    dualAudio: /dual[- ]?audio|multi[- ]?audio|dublado|\bdubbed\b/i.test(text),
+    dualAudio: /dual[- ]?audio|multi[- ]?audio/i.test(text),
     pack: /\bbatch\b|\bcomplete\b|\b\d{1,3}\s*~\s*\d{1,3}\b|\b\d{2,3}-\d{2,3}\b|\bseason \d+\b(?![^\n]*\be\d)|\bs\d{2}\b(?!e)/i.test(
       v.title,
     ),

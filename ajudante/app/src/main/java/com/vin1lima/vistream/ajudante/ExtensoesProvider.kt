@@ -6,9 +6,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 
 /** A porta do ajudante. Só responde ao ViStream: a permissão é de assinatura. */
 class ExtensoesProvider : ContentProvider() {
@@ -17,7 +16,7 @@ class ExtensoesProvider : ContentProvider() {
     }
     private val repo by lazy { Repositorio(meta.getString("repositorio").orEmpty()) }
     private val carregador by lazy { Carregador(context!!, meta.getString("assinatura").orEmpty().removePrefix("sha256:")) }
-    private val buscador by lazy { Buscador(carregador::fontes) }
+    private val buscador by lazy { Buscador(carregador::instaladas) }
 
     override fun onCreate() = true
 
@@ -28,28 +27,38 @@ class ExtensoesProvider : ContentProvider() {
         try {
             when (method) {
                 "streams" -> out.putString("streams", buscador.streams(arg.orEmpty()).toString())
-                "lista" -> out.putString("lista", lista().toString())
+                "lista" -> lista(out)
                 "instalar" -> instalar(arg.orEmpty())
-                "remover" -> carregador.remover(arg.orEmpty())
+                "remover" -> {
+                    buscador.fechar(arg.orEmpty())
+                    carregador.remover(arg.orEmpty())
+                }
                 else -> return null
             }
         } catch (e: Exception) {
             Log.w("AJUDANTE", "$method $arg", e)
-            out.putString("erro", e.message ?: e.javaClass.simpleName)
+            out.putString("erro", motivo(e))
         }
         return out
     }
 
-    /** O que o repositório oferece em português e o que já está instalado. */
-    private fun lista(): JSONArray {
-        val tem = carregador.instaladas().associateBy { it.pkg }
-        return JSONArray(
-            repo.ofertas().map { o ->
-                val i = tem[o.pkg]
-                JSONObject().put("pkg", o.pkg).put("nome", o.nome).put("versao", o.versao).put("adulto", o.adulto)
-                    .put("instalada", i != null).put("atualizar", i != null && i.codigo < o.codigo).put("erro", i?.erro)
-            },
-        )
+    /** O que o repositório oferece em português e o que já está instalado; sem internet, só as instaladas. */
+    private fun lista(out: Bundle) {
+        val tem = carregador.instaladas()
+        val ofertas = try {
+            repo.ofertas()
+        } catch (e: IOException) {
+            if (tem.isEmpty()) throw e
+            out.putString("aviso", motivo(e))
+            emptyList()
+        }
+        out.putString("lista", juntar(ofertas, tem).toString())
+    }
+
+    /** As falhas da rede vêm em inglês e com endereços; as daqui já dizem o que houve. */
+    private fun motivo(e: Exception): String = when {
+        e is IOException && e.javaClass != IOException::class.java -> "sem resposta do repositório, confira a internet"
+        else -> e.message ?: e.javaClass.simpleName
     }
 
     private fun instalar(pkg: String) {
@@ -57,6 +66,7 @@ class ExtensoesProvider : ContentProvider() {
         val baixado = File.createTempFile("ext", ".apk", context!!.cacheDir)
         try {
             repo.baixar(oferta, baixado)
+            buscador.fechar(pkg)
             carregador.instalar(baixado, pkg)
         } finally {
             baixado.delete()

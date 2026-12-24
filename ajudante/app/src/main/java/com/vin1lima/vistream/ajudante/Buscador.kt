@@ -24,14 +24,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /** Transforma "series/kitsu:46474:1" em vídeos: número do Kitsu -> nome -> busca -> episódio -> vídeos. */
-class Buscador(private val fontes: () -> List<AnimeSource>) {
+class Buscador(private val instaladas: () -> List<Carregador.Instalada>) {
     private val client = OkHttpClient.Builder().callTimeout(6, TimeUnit.SECONDS).build()
     private val servidores = HashMap<Long, HttpServer>()
     private val listasHls = ConcurrentHashMap<Long, Boolean>()
 
     fun streams(path: String): JSONArray {
         val m = PATH.matchEntire(path) ?: return JSONArray()
-        val lista = fontes()
+        val lista = instaladas().flatMap { it.fontes }
         if (lista.isEmpty()) return JSONArray()
         val titulos = titulos(m.groupValues[1])
         if (titulos.isEmpty()) return JSONArray()
@@ -124,6 +124,13 @@ class Buscador(private val fontes: () -> List<AnimeSource>) {
     private fun servidor(fonte: AnimeHttpSource): HttpServer? = synchronized(servidores) {
         servidores[fonte.id]?.takeIf { it.isRunning() }
             ?: fonte.createHttpServer()?.also { it.start(); servidores[fonte.id] = it }?.takeIf { it.isRunning() }
+    }
+
+    /** Antes de atualizar ou remover: o servidor de vídeo aberto é da versão antiga da extensão. */
+    fun fechar(pkg: String) {
+        val ids = instaladas().filter { it.pkg == pkg }.flatMap { it.fontes }.map { it.id }
+        synchronized(servidores) { ids.forEach { servidores.remove(it)?.stop() } }
+        ids.forEach(listasHls::remove)
     }
 
     private fun temServidores(fonte: AnimeHttpSource): Boolean {

@@ -3,6 +3,7 @@ package com.vin1lima.vistream.helper
 import android.content.ContentProviderClient
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Bundle
 import android.os.DeadObjectException
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,16 +25,26 @@ object Extensions {
     private var client: ContentProviderClient? = null
 
     /** Os vídeos que as extensões acham para "series/kitsu:ID:EPISÓDIO"; "[]" sem o ajudante instalado. */
-    fun streams(context: Context, path: String): String {
-        val open = connect(context) ?: return "[]"
-        val answer = try {
-            open.call("streams", path, null)
+    fun streams(context: Context, path: String): String = ask(context, "streams", path)?.getString("streams") ?: "[]"
+
+    /** "lista", "instalar" ou "remover": as fontes que o ajudante conhece; null sem ele instalado. */
+    fun sources(context: Context, action: String, pkg: String): JSONObject? {
+        val answer = ask(context, action, pkg) ?: return null
+        answer.getString("erro")?.let { throw HelperException(502, it) }
+        val out = JSONObject().put("instalado", true).put("aviso", answer.getString("aviso"))
+        answer.getString("lista")?.let { out.put("fontes", JSONArray(it)) }
+        return out
+    }
+
+    private fun ask(context: Context, method: String, arg: String): Bundle? {
+        val open = connect(context) ?: return null
+        return try {
+            open.call(method, arg, null)
         } catch (_: DeadObjectException) {
             // o ajudante caiu ou foi atualizado: liga de novo, uma vez
             drop(open)
-            connect(context)?.call("streams", path, null)
+            connect(context)?.call(method, arg, null)
         }
-        return answer?.getString("streams") ?: "[]"
     }
 
     @Synchronized

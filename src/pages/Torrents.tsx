@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import AddonManager from '../components/AddonManager'
+import ExtensionSources from '../components/ExtensionSources'
 import Playback from '../components/Playback'
 import { desktop } from '../lib/desktop'
 import { formatBytes, parseFeed } from '../lib/feed'
@@ -381,6 +382,7 @@ export default function Torrents() {
       )}
 
       <AddonManager />
+      <ExtensionSources />
 
       {!feed && !active && (
         <p className="hint">

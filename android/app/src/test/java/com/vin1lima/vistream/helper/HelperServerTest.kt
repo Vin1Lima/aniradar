@@ -274,6 +274,33 @@ class HelperServerTest {
         assertEquals("https://site.test/lista/9?t=1", ExtensionVideos.find(urls[0])!!.url)
     }
 
+    @Test fun fontesDasExtensoes() {
+        server.stop()
+        val asked = mutableListOf<String>()
+        server = HelperServer(engine, fetch = { _, _ -> ByteArray(0) }, version = "0", key = "k1", sources = { action, pkg ->
+            asked += "$action $pkg"
+            if (pkg == "a.b.ruim") throw HelperException(502, "sem espaço")
+            JSONObject().put("instalado", true)
+        })
+        server.start()
+        assertEquals("""{"instalado":true}""", request("/k1/ext/fontes").text())
+        assertEquals(200, request("/k1/ext/fontes/a.b.fogo", "POST").responseCode)
+        assertEquals(200, request("/k1/ext/fontes/a.b.fogo", "DELETE").responseCode)
+        assertEquals(listOf("lista ", "instalar a.b.fogo", "remover a.b.fogo"), asked)
+        assertEquals(502, request("/k1/ext/fontes/a.b.ruim", "POST").responseCode)
+        // nada além de um nome de pacote chega ao ajudante, e só a página do app pede
+        assertEquals(404, request("/k1/ext/fontes/fogo", "POST").responseCode)
+        assertEquals(404, request("/k1/ext/fontes/a..b", "POST").responseCode)
+        assertEquals(404, request("/k1/ext/fontes/a.b.fogo").responseCode)
+        assertEquals(403, request("/k1/ext/fontes", origin = null).responseCode)
+        assertEquals(4, asked.size)
+    }
+
+    @Test fun semAjudanteNaoHaFontes() {
+        assertEquals(false, JSONObject(request("/ext/fontes").text()).getBoolean("instalado"))
+        assertEquals(409, request("/ext/fontes/a.b.fogo", "POST").responseCode)
+    }
+
     @Test fun semAjudanteDeExtensoesNaoHaVideos() =
         assertEquals("""{"streams":[]}""", request("/ext/stream/series/kitsu:1:1.json").text())
 

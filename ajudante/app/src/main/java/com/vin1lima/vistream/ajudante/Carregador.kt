@@ -18,7 +18,15 @@ import java.security.MessageDigest
  * rodam aqui, num app sem conta e sem dados, e não no ViStream.
  */
 class Carregador(private val context: Context, private val assinatura: String) {
-    class Instalada(val pkg: String, val codigo: Long, val fontes: List<AnimeSource>, val erro: String?)
+    class Instalada(
+        val pkg: String,
+        val codigo: Long,
+        val versao: String,
+        val nome: String,
+        val adulta: Boolean,
+        val fontes: List<AnimeSource>,
+        val erro: String?,
+    )
 
     private val pasta = File(context.filesDir, "exts").apply { mkdirs() }
 
@@ -29,8 +37,6 @@ class Carregador(private val context: Context, private val assinatura: String) {
     fun instaladas(): List<Instalada> = pasta.listFiles().orEmpty().filter { it.extension == "ext" }.map { f ->
         abertas.getOrPut(f.nameWithoutExtension) { abrir(f) }
     }
-
-    fun fontes(): List<AnimeSource> = instaladas().flatMap { it.fontes }
 
     /** Confere o arquivo baixado e só então o guarda; quem não passa é apagado sem ser aberto. */
     @Synchronized
@@ -72,9 +78,13 @@ class Carregador(private val context: Context, private val assinatura: String) {
     private fun abrir(f: File): Instalada {
         val pkg = f.nameWithoutExtension
         var codigo = 0L
+        var versao = ""
+        var adulta = false
         return try {
             val info = ler(f) ?: throw IOException("arquivo estragado")
             codigo = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+            versao = info.versionName.orEmpty()
+            adulta = info.applicationInfo?.metaData?.getInt("tachiyomi.animeextension.nsfw") == 1
             conferir(info) // de novo: o arquivo ficou guardado desde a última vez
             val classes = info.applicationInfo?.metaData?.getString("tachiyomi.animeextension.class")
                 ?: throw IOException("não diz qual classe abrir")
@@ -90,11 +100,11 @@ class Carregador(private val context: Context, private val assinatura: String) {
             }
             val fontes = todas.filter { it.lang == Repositorio.IDIOMA }
             Log.i(TAG, "$pkg: aberta, fontes ${fontes.map(AnimeSource::name)}")
-            Instalada(pkg, codigo, fontes, null)
+            Instalada(pkg, codigo, versao, fontes.firstOrNull()?.name ?: pkg.substringAfterLast('.'), adulta, fontes, null)
         } catch (e: Throwable) {
             // código de terceiros: uma extensão quebrada não derruba as outras
             Log.w(TAG, "$pkg: não abriu", e)
-            Instalada(pkg, codigo, emptyList(), e.message ?: e.javaClass.simpleName)
+            Instalada(pkg, codigo, versao, pkg.substringAfterLast('.'), adulta, emptyList(), e.message ?: e.javaClass.simpleName)
         }
     }
 

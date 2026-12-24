@@ -2839,6 +2839,21 @@ html.player-page #root {
   }
 }
 
+/* o nome e um botão curto cabem lado a lado também no celular */
+.source-item {
+  flex-direction: row;
+  align-items: center;
+}
+
+.source-error {
+  font-size: 0.85rem;
+  color: var(--bad);
+}
+
+.source-adults {
+  margin-top: 14px;
+}
+
 .addon-defaults {
   display: flex;
   flex-wrap: wrap;

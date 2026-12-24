@@ -51,6 +51,20 @@ describe('analyze', () => {
   })
 })
 
+describe('etiquetas', () => {
+  const reasons = (title: string) => scoreVersion(v(title, { url: 'https://site.test/1' }), { desktop: true }).reasons
+
+  it('dublado sozinho não é áudio duplo', () => {
+    expect(reasons('Anime Fire · Dublado - 1080p')).toEqual(['vídeo direto', 'dublado em português', '1080p'])
+    expect(reasons('Frieren 1080p Dual Audio Dublado')).toContain('áudio duplo')
+  })
+
+  it('360p aparece como 360p', () => {
+    expect(reasons('Anime Fire · Legendado - 360p')).toContain('360p')
+    expect(reasons('Anime Fire · Legendado - 480p')).toContain('480p')
+  })
+})
+
 describe('rankVersions', () => {
   it('no app de desktop prefere seeds + legenda em português + 1080p', () => {
     const ranked = rankVersions([uhd, subsplease, remux, dead, rapta], { desktop: true })

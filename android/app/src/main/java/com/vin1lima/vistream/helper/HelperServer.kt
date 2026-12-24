@@ -17,6 +17,8 @@ private val TORRENT_PATH = Regex("^/torrents/([0-9a-f]{40})$")
 /** Legendas maiores que isso não são legendas de verdade: vão como arquivo comum. */
 private const val MAX_SUBTITLE = 4L * 1024 * 1024
 private val EXT_PATH = Regex("^/ext/stream/((?:series|movie)/[a-z]+:\\d+(?::\\d+)?)\\.json$")
+/** Uma fonte das extensões, pelo nome do pacote ("eu.kanade.fonte"). */
+private val SOURCE_PATH = Regex("^/ext/fontes/([A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+)$")
 private val STREAM_PATH = Regex("^/stream/([0-9a-f]{40})/(\\d+)$")
 
 /**
@@ -37,6 +39,8 @@ class HelperServer(
     private val key: String = "",
     /** vídeos das extensões do Aniyomi, pelo app ajudante (ver Extensions) */
     private val extensions: (path: String) -> String = { "[]" },
+    /** "lista", "instalar" ou "remover" uma fonte das extensões; null sem o app ajudante */
+    private val sources: (action: String, pkg: String) -> JSONObject? = { _, _ -> null },
 ) : NanoHTTPD("127.0.0.1", port) {
 
     override fun serve(session: IHTTPSession): Response {
@@ -90,6 +94,19 @@ class HelperServer(
             if (!isRead) return@let
             val base = "http://127.0.0.1:$listeningPort" + if (key.isEmpty()) "" else "/$key"
             return json(Response.Status.OK, ExtensionVideos.toStreams(extensions(m.groupValues[1]), base))
+        }
+        if (isRead && path == "/ext/fontes") {
+            val none = JSONObject().put("instalado", false).put("fontes", JSONArray())
+            return json(Response.Status.OK, sources("lista", "") ?: none)
+        }
+        SOURCE_PATH.matchEntire(path)?.let { m ->
+            val action = when (method) {
+                Method.POST -> "instalar"
+                Method.DELETE -> "remover"
+                else -> return@let
+            }
+            val done = sources(action, m.groupValues[1]) ?: throw HelperException(409, "o app ViStream Extensões não está instalado")
+            return json(Response.Status.OK, done)
         }
         if (method == Method.POST && path == "/torrents") {
             if (!allowDownload()) throw HelperException(409, "Você escolheu não usar os dados móveis.")

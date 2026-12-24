@@ -22,6 +22,22 @@ class RegrasTest {
         assertEquals(3L, lista[1].codigo)
     }
 
+    @Test fun `a lista diz o que esta instalado, o que tem versao nova e o que saiu do repositorio`() {
+        fun oferta(pkg: String, codigo: Long) = Oferta(pkg, pkg.uppercase(), "$pkg.apk", codigo, "16.$codigo", false)
+        val tem = listOf(
+            Carregador.Instalada("a.velha", 1, "16.1", "Velha", false, emptyList(), null),
+            Carregador.Instalada("a.sumida", 1, "16.1", "Sumida", true, emptyList(), "quebrou"),
+        )
+        val lista = juntar(listOf(oferta("a.nova", 3), oferta("a.velha", 2)), tem)
+        val linhas = (0 until lista.length()).map { lista.getJSONObject(it) }
+        assertEquals(listOf("a.nova", "a.velha", "a.sumida"), linhas.map { it.getString("pkg") })
+        assertEquals(listOf(false, true, true), linhas.map { it.getBoolean("instalada") })
+        assertEquals(listOf(false, true, false), linhas.map { it.getBoolean("atualizar") })
+        assertEquals("Sumida", linhas[2].getString("nome"))
+        assertEquals(true, linhas[2].getBoolean("adulto"))
+        assertEquals("quebrou", linhas[2].getString("erro"))
+    }
+
     @Test fun `nomes que sairiam da pasta sao recusados`() {
         fun um(pkg: String, apk: String) = Repositorio.ler("""[{"pkg":"$pkg","apk":"$apk","lang":"pt-BR"}]""")
         assertEquals(emptyList<Oferta>(), um("../../x", "a.apk"))

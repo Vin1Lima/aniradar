@@ -3,12 +3,28 @@ package com.vin1lima.vistream.ajudante
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** Uma extensão da lista do repositório. */
 data class Oferta(val pkg: String, val nome: String, val apk: String, val codigo: Long, val versao: String, val adulto: Boolean)
+
+/** Uma linha da tela para cada extensão: as do repositório e as instaladas que ele não oferece mais. */
+fun juntar(ofertas: List<Oferta>, instaladas: List<Carregador.Instalada>): JSONArray {
+    val tem = instaladas.associateBy { it.pkg }
+    val oferecidas = ofertas.map { o ->
+        val i = tem[o.pkg]
+        JSONObject().put("pkg", o.pkg).put("nome", o.nome).put("versao", (i?.versao ?: o.versao)).put("adulto", o.adulto)
+            .put("instalada", i != null).put("atualizar", i != null && i.codigo < o.codigo).put("erro", i?.erro)
+    }
+    val sobras = instaladas.filter { i -> ofertas.none { it.pkg == i.pkg } }.map { i ->
+        JSONObject().put("pkg", i.pkg).put("nome", i.nome).put("versao", i.versao).put("adulto", i.adulta)
+            .put("instalada", true).put("atualizar", false).put("erro", i.erro)
+    }
+    return JSONArray(oferecidas + sobras)
+}
 
 /** A lista de extensões do Yūzōnō, só com as fontes em português do Brasil. */
 class Repositorio(private val base: String) {
