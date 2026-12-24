@@ -5,16 +5,23 @@ android {
     compileSdk = 37
     defaultConfig {
         applicationId 'com.vin1lima.vistream.ajudante'
-        minSdkVersion 26
+        minSdkVersion 27
         targetSdkVersion 37
         versionCode 1
         versionName '0.0.1'
-        // TESTE: a assinatura (SHA-256) aceita; no app de verdade ela vem do repo.json que a pessoa adicionar
-        manifestPlaceholders = [assinaturaConfiavel: findProperty('assinaturaConfiavel') ?: '']
+        // o repositório Yūzōnō e a assinatura que ele publica no repo.json; os testes trocam pelos deles
+        manifestPlaceholders = [
+            repositorio: findProperty('repositorio') ?: 'https://raw.githubusercontent.com/yuzono/anime-repo/repo',
+            assinatura: findProperty('assinatura') ?: 'cbec121aa82ebb02aaa73806992e0368a97d47b5451ed6524816d03084c45905',
+        ]
     }
+    // as extensões procuram as classes daqui pelo nome: nada pode ser encolhido nem renomeado
+    buildTypes { release { minifyEnabled false } }
+    packaging { resources { excludes += ['META-INF/*.kotlin_module', 'META-INF/INDEX.LIST', 'META-INF/versions/**'] } }
 }
 
 dependencies {
     implementation project(':api')
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0@jar'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20261213'
 }

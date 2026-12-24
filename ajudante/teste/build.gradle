@@ -7,10 +7,10 @@ android {
     compileSdk = 37
     defaultConfig {
         applicationId 'com.vin1lima.extensaoteste'
-        minSdkVersion 26
+        minSdkVersion 27
         targetSdkVersion 37
         versionCode 1
-        versionName '14.1'
+        versionName '16.1'
     }
     def chaves = findProperty('chavesDeTeste')
     signingConfigs {

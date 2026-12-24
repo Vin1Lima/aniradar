@@ -1,7 +1,9 @@
 package com.vin1lima.vistream.helper
 
+import android.content.ContentProviderClient
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.DeadObjectException
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicInteger
@@ -14,15 +16,41 @@ object Extensions {
     private const val PACKAGE = "com.vin1lima.vistream.ajudante"
     private const val AUTHORITY = "$PACKAGE.extensoes"
 
+    /**
+     * A ligação fica aberta: algumas extensões entregam o vídeo por um servidor delas, e o Android
+     * congelaria o ajudante, sem tela, no meio do episódio. "Unstable": se uma extensão derrubar o
+     * ajudante, o ViStream continua de pé.
+     */
+    private var client: ContentProviderClient? = null
+
     /** Os vídeos que as extensões acham para "series/kitsu:ID:EPISÓDIO"; "[]" sem o ajudante instalado. */
     fun streams(context: Context, path: String): String {
+        val open = connect(context) ?: return "[]"
+        val answer = try {
+            open.call("streams", path, null)
+        } catch (_: DeadObjectException) {
+            // o ajudante caiu ou foi atualizado: liga de novo, uma vez
+            drop(open)
+            connect(context)?.call("streams", path, null)
+        }
+        return answer?.getString("streams") ?: "[]"
+    }
+
+    @Synchronized
+    private fun connect(context: Context): ContentProviderClient? {
+        client?.let { return it }
         val pm = context.packageManager
         // outro app poderia usar o mesmo endereço: vale só o assinado com a mesma chave do ViStream
-        if (pm.resolveContentProvider(AUTHORITY, 0)?.packageName != PACKAGE) return "[]"
-        if (pm.checkSignatures(context.packageName, PACKAGE) != PackageManager.SIGNATURE_MATCH) return "[]"
-        // "unstable": se uma extensão derrubar o ajudante, o ViStream continua de pé
-        val client = context.contentResolver.acquireUnstableContentProviderClient(AUTHORITY) ?: return "[]"
-        return client.use { it.call("streams", path, null)?.getString("streams") } ?: "[]"
+        if (pm.resolveContentProvider(AUTHORITY, 0)?.packageName != PACKAGE) return null
+        if (pm.checkSignatures(context.packageName, PACKAGE) != PackageManager.SIGNATURE_MATCH) return null
+        client = context.contentResolver.acquireUnstableContentProviderClient(AUTHORITY)
+        return client
+    }
+
+    @Synchronized
+    private fun drop(dead: ContentProviderClient) {
+        if (client === dead) client = null
+        dead.close()
     }
 }
 

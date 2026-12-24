@@ -2,63 +2,139 @@ package com.vin1lima.vistream.ajudante
 
 import android.util.Log
 import eu.kanade.tachiyomi.animesource.AnimeSource
+import eu.kanade.tachiyomi.animesource.model.Hoster.Companion.toHosterList
+import eu.kanade.tachiyomi.animesource.model.HttpServer
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.animesource.model.Video
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.animesource.online.ParsedAnimeHttpSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.Normalizer
+import java.util.concurrent.TimeUnit
 
 /** Transforma "series/kitsu:46474:1" em vídeos: número do Kitsu -> nome -> busca -> episódio -> vídeos. */
-class Buscador(private val sources: () -> List<AnimeSource>) {
-    private val client = OkHttpClient()
+class Buscador(private val fontes: () -> List<AnimeSource>) {
+    private val client = OkHttpClient.Builder().callTimeout(6, TimeUnit.SECONDS).build()
+    private val servidores = HashMap<Long, HttpServer>()
 
     fun streams(path: String): JSONArray {
         val m = PATH.matchEntire(path) ?: return JSONArray()
-        val episode = m.groupValues[2].toIntOrNull() ?: 1
-        val titles = titles(m.groupValues[1])
-        if (titles.isEmpty()) return JSONArray()
-        val found = runBlocking(Dispatchers.IO) {
-            sources().map { s -> async { withTimeoutOrNull(TIMEOUT_MS) { ask(s, titles, episode) }.orEmpty() } }.awaitAll().flatten()
+        val lista = fontes()
+        if (lista.isEmpty()) return JSONArray()
+        val titulos = titulos(m.groupValues[1])
+        if (titulos.isEmpty()) return JSONArray()
+        val numero = m.groupValues[2].toIntOrNull() ?: 1
+        val achados = runBlocking(Dispatchers.IO) {
+            lista.map { f -> async { perguntar(f, titulos, numero) } }.awaitAll().flatten()
         }
-        return JSONArray(found)
+        return JSONArray(achados)
     }
 
-    private suspend fun ask(source: AnimeSource, titles: List<String>, episode: Int): List<JSONObject> = try {
-        val wanted = titles.map(::plain).toSet()
-        // só o nome igual: as fontes devolvem parecidos, e outro anime é pior do que nada
-        val anime = titles.firstNotNullOfOrNull { t ->
-            source.getSearchAnime(1, t).animes.firstOrNull { plain(it.title) in wanted }
+    private suspend fun perguntar(fonte: AnimeSource, titulos: List<String>, numero: Int): List<JSONObject> {
+        val inicio = System.currentTimeMillis()
+        val videos = tentar(fonte, "busca") {
+            withTimeoutOrNull(TIMEOUT_MS) {
+                val animes = titulos.firstNotNullOfOrNull { t ->
+                    val achados = tentar(fonte, "busca \"$t\"") { fonte.getSearchAnime(1, t, fonte.getFilterList()).animes }.orEmpty()
+                    Escolha.animes(achados, titulos).ifEmpty { null }
+                }.orEmpty()
+                coroutineScope {
+                    animes.map { a -> async { tentar(fonte, a.title) { doAnime(fonte, a, numero) }.orEmpty() } }.awaitAll().flatten()
+                }
+            }
         }
-        val ep = anime?.let { source.getEpisodeList(it) }?.firstOrNull { it.episode_number == episode.toFloat() }
-        ep?.let { source.getVideoList(it) }.orEmpty().map { v ->
+        Log.i(TAG, "${fonte.name}: ${videos?.size ?: "sem resposta a tempo"} em ${System.currentTimeMillis() - inicio} ms")
+        return videos.orEmpty()
+    }
+
+    private suspend fun doAnime(fonte: AnimeSource, anime: SAnime, numero: Int): List<JSONObject> {
+        val eps = fonte.getAnimeEpisodeUpdate(anime, emptyList(), fetchDetails = false, fetchEpisodes = true).episodes
+        val ep = Escolha.episodio(eps, numero) ?: return emptyList()
+        return videos(fonte, ep).map { v ->
+            val cabecalhos = v.headers ?: (fonte as? AnimeHttpSource)?.headers
             JSONObject()
-                .put("title", "${anime!!.title} - ${ep!!.name}\n${source.name} · ${v.videoTitle}")
+                .put("title", "${anime.title} - Episódio $numero\n${fonte.name} · ${v.videoTitle}")
                 .put("url", v.videoUrl)
-                .put("headers", JSONObject(v.headers?.toMap().orEmpty()))
+                .put("headers", JSONObject(cabecalhos?.toMap().orEmpty()))
         }
-    } catch (e: Throwable) {
-        Log.w("AJUDANTE", "${source.name}: $e")
-        emptyList()
     }
 
-    private fun titles(kitsuId: String): List<String> = runCatching {
-        val req = Request.Builder().url("https://kitsu.io/api/edge/anime/$kitsuId").header("Accept", "application/vnd.api+json").build()
-        val attrs = client.newCall(req).execute().use { JSONObject(it.body!!.string()) }.getJSONObject("data").getJSONObject("attributes")
-        val all = attrs.getJSONObject("titles")
-        (listOf(attrs.optString("canonicalTitle")) + listOf("en_jp", "en").map { all.optString(it) })
-            .filter { it.isNotBlank() && it != "null" }.distinct()
-    }.onFailure { Log.w("AJUDANTE", "Kitsu: $it") }.getOrDefault(emptyList())
+    /** Na ordem em que o Aniyomi pede: servidores, vídeos de cada um e o endereço final de cada vídeo. */
+    private suspend fun videos(fonte: AnimeSource, ep: SEpisode): List<Video> = coroutineScope {
+        if (fonte !is AnimeHttpSource) return@coroutineScope emptyList()
+        val servidores = if (temServidores(fonte)) {
+            fonte.run { getHosterList(ep).sortHosters() }
+        } else {
+            @Suppress("DEPRECATION")
+            fonte.run { getVideoList(ep).sortVideos() }.toHosterList()
+        }
+        servidores.map { h ->
+            async {
+                tentar(fonte, "servidor ${h.hosterName}") {
+                    val lista = h.videoList ?: fonte.run { getVideoList(h).sortVideos() }
+                    lista.take(MAX_POR_SERVIDOR).map { v -> async { tentar(fonte, v.videoTitle) { endereco(fonte, v) } } }.awaitAll()
+                }.orEmpty().filterNotNull()
+            }
+        }.awaitAll().flatten()
+    }
 
-    private fun plain(text: String) =
-        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFKD).replace(Regex("[^\\p{L}\\p{N}]+"), "")
+    private suspend fun endereco(fonte: AnimeHttpSource, video: Video): Video? {
+        // extensões antigas entregam "null" e o endereço vem de outro pedido
+        val com = if (video.videoUrl == "null") video.copy(videoUrl = fonte.getVideoUrl(video)) else video
+        val pronto = (if (com.initialized) com else fonte.resolveVideo(com)) ?: return null
+        if (!pronto.usesHttpServer()) return pronto.takeIf { it.videoUrl.startsWith("http") }
+        return servidor(fonte)?.let { pronto.copyHttpServer(it.listeningPort) }
+    }
+
+    /** Algumas extensões entregam o vídeo por um servidor próprio, que o app liga e mantém. */
+    private fun servidor(fonte: AnimeHttpSource): HttpServer? = synchronized(servidores) {
+        servidores[fonte.id]?.takeIf { it.isRunning() }
+            ?: fonte.createHttpServer()?.also { it.start(); servidores[fonte.id] = it }?.takeIf { it.isRunning() }
+    }
+
+    private fun temServidores(fonte: AnimeHttpSource): Boolean {
+        var classe: Class<*>? = fonte.javaClass
+        while (classe != null && classe != AnimeHttpSource::class.java && classe != ParsedAnimeHttpSource::class.java) {
+            if (classe.declaredMethods.any { it.name in SERVIDORES }) return true
+            classe = classe.superclass
+        }
+        return false
+    }
+
+    /** O código é de terceiros: um erro numa fonte vira "nada achado" e não derruba as outras. */
+    private suspend fun <T> tentar(fonte: AnimeSource, oque: String, faz: suspend () -> T): T? = try {
+        faz()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Log.w(TAG, "${fonte.name}, $oque: $e")
+        null
+    }
+
+    private fun titulos(kitsuId: String): List<String> = runCatching {
+        val req = Request.Builder().url("https://kitsu.io/api/edge/anime/$kitsuId").header("Accept", "application/vnd.api+json").build()
+        val attrs = client.newCall(req).execute().use { JSONObject(it.body.string()) }.getJSONObject("data").getJSONObject("attributes")
+        val nomes = attrs.getJSONObject("titles")
+        (listOf(attrs.optString("canonicalTitle")) + listOf("pt_br", "en", "en_jp", "en_us").map { nomes.optString(it) })
+            .filter { it.isNotBlank() && it != "null" }.distinct()
+    }.onFailure { Log.w(TAG, "Kitsu: $it") }.getOrDefault(emptyList())
 
     private companion object {
+        const val TAG = "AJUDANTE"
         val PATH = Regex("(?:series|movie)/kitsu:(\\d+)(?::(\\d+))?")
+        val SERVIDORES = listOf("getHosterList", "hosterListRequest", "hosterListParse")
+        const val MAX_POR_SERVIDOR = 8
+        /** o ViStream espera 15 s pela resposta inteira */
         const val TIMEOUT_MS = 12_000L
     }
 }
