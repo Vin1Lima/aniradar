@@ -1,9 +1,9 @@
 # ViStream
 
 <p>
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.8.3/ViStream-Setup-0.8.3.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.9.0/ViStream-Setup-0.9.0.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
   &nbsp;
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.8.3/ViStream-0.8.3.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.9.0/ViStream-0.9.0.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
 </p>
 
 Animes, filmes e séries num lugar só, sem anúncios. Acompanhe os animes que você está vendo, veja
@@ -195,12 +195,27 @@ lista e ponto em que você parou. De 2019 em diante o torrent deve rodar dentro 
 2017 e 2018 a Samsung só libera isso para parceiros, e o app toca apenas vídeos diretos. O vídeo usa o player da
 Samsung, com troca de áudio e legendas, *Pular abertura* e *Próximo episódio*.
 
-> Testado no navegador do PC, inclusive sem os recursos que as TVs antigas não têm. Falta testar numa TV de verdade.
+> Testado numa TU8000 (2020, Tizen 5.5). Nos outros anos, só no navegador do PC, imitando o que as TVs antigas não têm.
+
+**Baixar:** [ViStream-TV-0.9.0.wgt](https://github.com/Vin1Lima/aniradar/releases/download/v0.9.0/ViStream-TV-0.9.0.wgt)
+
+### Instalar pelo celular Android
+
+Usa o [EasyTizen](https://github.com/volnalabs/EasyTizen), um programa de terceiros, de código aberto e ainda pouco usado.
+O celular e a TV precisam estar na mesma rede.
+
+1. No celular, baixe o `.wgt` acima e instale o EasyTizen. Ele mostra o IP do celular.
+2. Na TV: **Apps**, digite `12345` no controle, ligue o **Developer mode**, ponha o IP **do celular** e reinicie a TV
+   segurando o botão de ligar.
+3. No EasyTizen, conecte na TV, escolha o `.wgt`, crie o certificado e toque em **Install on TV**. Só as TVs de 2023 em
+   diante pedem uma conta Samsung. Guarde o certificado: é com ele que uma versão nova entra por cima da antiga.
+
+### Instalar pelo PC
 
 Gerar o pacote: `npm run build:tv` → `release/ViStream-TV-<versão>.wgt`. Para ver no PC com setas, Enter e Esc:
-`npm run tv:pc` e abra `http://localhost:8788` (com `/?velho`, imita uma TV de 2017).
+`npm run tv:pc` e abra `http://localhost:8788` (com `/?velho`, imita uma TV de 2017; com `/?2020`, uma de 2020).
 
-Instalar (a TV só aceita um pacote assinado para ela, com uma conta Samsung):
+A TV só aceita um pacote assinado:
 
 1. Na TV: **Apps**, digite `12345` no controle, ligue o **Developer mode**, ponha o IP do PC e reinicie a TV.
 2. No PC: instale o [Tizen Studio](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/installing-tv-sdk.html)
@@ -209,13 +224,13 @@ Instalar (a TV só aceita um pacote assinado para ela, com uma conta Samsung):
 4. Assine e instale (troque o nome do certificado e da TV; `sdb devices` mostra o da TV):
 
 ```bash
-tizen package -t wgt -s MeuCertificado -- release/ViStream-TV-0.8.3.wgt
-tizen install -n ViStream-TV-0.8.3.wgt -t NOME-DA-TV -- release
+tizen package -t wgt -s MeuCertificado -- release/ViStream-TV-0.9.0.wgt
+tizen install -n ViStream-TV-0.9.0.wgt -t NOME-DA-TV -- release
 ```
 
 O app fica fora da loja da Samsung. Ao abrir, ele procura versão nova das telas no site do ViStream, pergunta e se
 atualiza sozinho; se a nova não abrir, volta para a anterior. Só quando muda o serviço de torrent ou o `config.xml`
-é preciso instalar o pacote novo pelo PC, por cima do antigo, e o app avisa. Versões com som DTS ou TrueHD vão
+é preciso instalar o pacote novo, por cima do antigo, e o app avisa. Versões com som DTS ou TrueHD vão
 para o fim da fila, porque as TVs Samsung não tocam.
 
 ## Assistir torrents (ajudante local)

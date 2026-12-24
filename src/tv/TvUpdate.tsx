@@ -37,7 +37,7 @@ function Ask({ update, onClose }: { update: Update; onClose: () => void }) {
       <div className="tv-ask" role="dialog" aria-label="Atualização do ViStream" data-scope>
         <h2>{busy ? `Baixando o ViStream ${update.version}…` : `ViStream ${update.version} disponível`}</h2>
         {update.byPc ? (
-          <p>Esta versão mexe em partes que a TV não troca sozinha. Instale o pacote novo pelo PC quando puder; até lá, tudo continua funcionando.</p>
+          <p>Esta versão mexe em partes que a TV não troca sozinha. Instale o pacote novo quando puder, do mesmo jeito que instalou o app (pelo celular ou pelo PC); até lá, tudo continua funcionando.</p>
         ) : busy ? (
           <p role="status">O ViStream reabre sozinho na versão nova.</p>
         ) : (
@@ -98,7 +98,7 @@ export function TvUpdateStatus() {
     findUpdate().then(
       (u) => {
         setUpdate(u && !u.byPc ? u : null)
-        setText(!u ? 'Você está na versão mais recente.' : u.byPc ? `A versão ${u.version} precisa ser instalada pelo PC.` : `A versão ${u.version} está disponível.`)
+        setText(!u ? 'Você está na versão mais recente.' : u.byPc ? `A versão ${u.version} precisa ser instalada de novo, pelo celular ou pelo PC.` : `A versão ${u.version} está disponível.`)
       },
       () => setText('Não consegui procurar agora. Confira a internet da TV.'),
     )
