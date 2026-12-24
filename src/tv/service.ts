@@ -15,6 +15,7 @@ interface Options {
 }
 
 const EVERY_MS = 300
+const REFUSED_MS = 2000
 
 export function createService({ online, launch, waitMs = 12_000 }: Options): TvService {
   let pending: Promise<boolean> | null = null
@@ -23,17 +24,17 @@ export function createService({ online, launch, waitMs = 12_000 }: Options): TvS
   async function start(): Promise<boolean> {
     if (await online()) return true
     if (!launch || refused) return false
-    try {
-      await launch()
-    } catch {
-      refused = true
-      return false
-    }
-    const until = Date.now() + waitMs
+    let failed = false
+    await launch().catch(() => {
+      failed = true
+    })
+    // algumas TVs dizem que deu erro mesmo tendo aberto: a resposta do serviço é que vale
+    const until = Date.now() + (failed ? REFUSED_MS : waitMs)
     while (Date.now() < until) {
       if (await online()) return true
       await new Promise((r) => setTimeout(r, EVERY_MS))
     }
+    refused = failed
     return false
   }
 

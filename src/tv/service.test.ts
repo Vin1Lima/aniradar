@@ -41,6 +41,19 @@ it('a TV recusou abrir: não insiste e o app sabe que não há torrent', async (
   expect(s.supported()).toBe(false)
 })
 
+it('a TV diz que deu erro, mas o serviço abriu: vale a resposta dele', async () => {
+  let up = false
+  const launch = vi.fn(async () => {
+    setTimeout(() => (up = true), 800)
+    throw new Error('já aberto')
+  })
+  const s = createService({ online: async () => up, launch })
+  const first = s.wake()
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(await first).toBe(true)
+  expect(s.supported()).toBe(true)
+})
+
 it('abriu mas nunca respondeu: desiste no prazo, e tenta de novo na próxima', async () => {
   const launch = vi.fn(async () => {})
   const s = createService({ online: async () => false, launch, waitMs: 5000 })
