@@ -41,3 +41,5 @@ jobs:
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
       - working-directory: android
         run: bash ./gradlew --no-daemon testDebugUnitTest
+      - name: ViStream Extensões (app ajudante)
+        run: bash android/gradlew --no-daemon -p ajudante :app:testDebugUnitTest :app:assembleRelease

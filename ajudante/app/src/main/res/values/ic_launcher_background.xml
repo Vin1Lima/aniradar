@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- o símbolo do ViStream em fundo escuro, para não confundir os dois na lista de aplicativos -->
+<resources>
+    <color name="ic_launcher_background">#132330</color>
+</resources>

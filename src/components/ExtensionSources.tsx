@@ -1,11 +1,41 @@
 import { useCallback, useEffect, useState } from 'react'
-import { hasExtensions, installSource, listSources, removeSource } from '../lib/extensions'
-import type { ExtensionSource, SourceList } from '../lib/extensions'
+import { desktop } from '../lib/desktop'
+import { installSource, listSources, removeSource } from '../lib/extensions'
+import type { ExtensionSource, ExtensionsAppState, SourceList } from '../lib/extensions'
 
 const reason = (err: unknown) => (err instanceof Error && err.message ? err.message : 'algo deu errado')
 
-/** No celular, escolhe em quais sites brasileiros o ViStream procura. Some sem o app ajudante. */
+/** Instala ou atualiza o app à parte que roda as fontes. */
+function HelperApp({ app }: { app: ExtensionsAppState }) {
+  const outdated = app.status === 'outdated'
+  const waiting = app.status === 'downloading' || app.status === 'installing'
+  return (
+    <div className="source-app">
+      <p className="hint">
+        {outdated
+          ? 'Há uma versão nova do ViStream Extensões, o aplicativo que roda as fontes.'
+          : 'As fontes rodam num aplicativo à parte, o ViStream Extensões (cerca de 8 MB), que não tem acesso à sua conta. O Android vai pedir para você confirmar a instalação.'}
+      </p>
+      <button className="btn btn-primary" disabled={waiting} onClick={() => void desktop()?.extensions?.install()}>
+        {app.status === 'downloading'
+          ? `Baixando… ${app.percent ?? 0}%`
+          : app.status === 'installing'
+            ? 'Instalando…'
+            : `${outdated ? 'Atualizar' : 'Instalar'} ViStream Extensões`}
+      </button>
+      {app.status === 'installing' && <p className="hint">Confirme no aviso do Android.</p>}
+      {app.error && (
+        <p className="source-error" role="alert">
+          {app.error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** No celular, escolhe em quais sites brasileiros o ViStream procura. */
 export default function ExtensionSources() {
+  const [app, setApp] = useState<ExtensionsAppState | null>(null)
   const [list, setList] = useState<SourceList | null>(null)
   const [adults, setAdults] = useState(false)
   /** a fonte sendo instalada ou removida: uma por vez */
@@ -28,8 +58,29 @@ export default function ExtensionSources() {
   }, [])
 
   useEffect(() => {
-    if (hasExtensions()) void load()
-  }, [load])
+    const extensions = desktop()?.extensions
+    if (!extensions) return
+    let heard = false
+    const off = extensions.onState((s) => {
+      heard = true
+      setApp(s)
+    })
+    // um aviso que chegou enquanto se perguntava é mais novo que a resposta
+    void extensions.state().then((s) => !heard && setApp(s))
+    return () => {
+      heard = true
+      off()
+    }
+  }, [])
+
+  const status = app?.status
+  useEffect(() => {
+    if (status === 'ready' || status === 'outdated') void load()
+    if (status === 'missing') {
+      setList(null)
+      setError(null)
+    }
+  }, [status, load])
 
   async function change(s: ExtensionSource, action: 'instalar' | 'atualizar' | 'remover') {
     setBusy({ pkg: s.pkg, text: { instalar: 'Instalando…', atualizar: 'Atualizando…', remover: 'Removendo…' }[action] })
@@ -53,7 +104,8 @@ export default function ExtensionSources() {
     }
   }
 
-  if (!hasExtensions() || (list && !list.instalado) || (!list && !error)) return null
+  if (!app || status === 'unsupported') return null
+  const usable = status === 'ready' || status === 'outdated'
 
   const sources = list?.fontes ?? []
   const hidden = sources.filter((s) => s.adulto && !s.instalada).length
@@ -71,6 +123,8 @@ export default function ExtensionSources() {
         “▶ Assistir”, junto com os add-ons. São feitas por outras pessoas (repositório Yūzōnō) e podem parar de
         funcionar quando o site muda.
       </p>
+      {status !== 'ready' && <HelperApp app={app} />}
+      {usable && !list && !error && <p className="hint">Buscando a lista de fontes…</p>}
       {error && !error.pkg && (
         <div className="error-box" role="alert">
           <p>{error.text}</p>

@@ -1,5 +1,6 @@
 // O que o app de desktop (Electron) expõe para a página. No site, `desktop()` é null.
 
+import type { ExtensionsAppState } from './extensions'
 import type { MpvTrack, PlayerCommand, PlayerState } from './playerState'
 import type { SkipPart } from './skip'
 import type { SubStyle } from './subStyle'
@@ -108,6 +109,13 @@ export interface DesktopBridge {
     /** fecha o app, instala a versão baixada e abre de novo */
     install(): Promise<boolean>
     onState(cb: (s: UpdateState) => void): () => void
+  }
+  /** só no Android: o app à parte que roda as fontes em português */
+  extensions?: {
+    state(): Promise<ExtensionsAppState>
+    /** baixa e abre o instalador do Android; o andamento chega por onState */
+    install(): Promise<boolean>
+    onState(cb: (s: ExtensionsAppState) => void): () => void
   }
 }
 

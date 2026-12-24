@@ -10,6 +10,7 @@
     <application
         android:name=".Ajudante"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="ViStream Extensões"
         android:usesCleartextTraffic="true">
         <meta-data android:name="repositorio" android:value="${repositorio}" />

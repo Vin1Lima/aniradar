@@ -20,6 +20,8 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode appVersionCode
         versionName appVersion
+        // a versão do app ajudante (ajudante/) que este ViStream espera: se o celular tem uma mais velha, oferece atualizar
+        buildConfigField 'long', 'EXTENSIONS_VERSION', rootProject.file('../ajudante/versao.txt').text.trim() + 'L'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -27,6 +29,7 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures { buildConfig = true }
     // assinatura da release: a chave fica fora do repositório (no PC, C:\Users\vinic\Android;
     // no GitHub, nos segredos). Sem as variáveis, o assembleRelease sai sem assinatura e a publicação falha.
     def keystoreFile = System.getenv('ANDROID_KEYSTORE_FILE')

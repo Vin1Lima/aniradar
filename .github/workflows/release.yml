@@ -56,6 +56,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          # com o histórico: compara o ajudante com o da versão anterior
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
@@ -72,6 +74,16 @@ jobs:
             exit 1
           fi
       - run: npm ci
+      # sem o número novo, quem já tem o ajudante nunca receberia a mudança
+      - name: Conferir a versão do ViStream Extensões
+        run: |
+          antes="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)"
+          velha="$(git show "$antes:ajudante/versao.txt" 2>/dev/null || echo 0)"
+          nova="$(cat ajudante/versao.txt)"
+          if [ "$nova" -lt "$velha" ] || { [ "$nova" -eq "$velha" ] && ! git diff --quiet "$antes" HEAD -- ajudante; }; then
+            echo "A pasta ajudante/ mudou desde $antes: aumente o número em ajudante/versao.txt (está em $nova)."
+            exit 1
+          fi
       - name: Telas do app (modo android) e cópia para o projeto Android
         run: npx vite build --mode android && npx cap sync android
       - name: Pacotes do Android SDK
@@ -79,10 +91,16 @@ jobs:
       - name: Testes e app ainda sem assinatura
         working-directory: android
         run: bash ./gradlew --no-daemon testDebugUnitTest assembleRelease
+      - name: ViStream Extensões (app ajudante), também sem assinatura
+        run: |
+          bash android/gradlew --no-daemon -p ajudante :app:testDebugUnitTest :app:assembleRelease
+          mkdir sem-assinatura
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk sem-assinatura/ViStream.apk
+          cp ajudante/app/build/outputs/apk/release/app-release-unsigned.apk sem-assinatura/ViStream-Extensoes.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sem-assinatura
-          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          path: sem-assinatura/*.apk
           if-no-files-found: error
           retention-days: 1
 
@@ -113,20 +131,24 @@ jobs:
           trap 'rm -f "$jks"' EXIT
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$jks"
           mkdir -p release
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$jks" --ks-key-alias "$ANDROID_KEY_ALIAS" \
-            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
-            --out "release/ViStream-${GITHUB_REF_NAME#v}.apk" app-release-unsigned.apk
+          for app in ViStream ViStream-Extensoes; do
+            "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$jks" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+              --out "release/$app-${GITHUB_REF_NAME#v}.apk" "$app.apk"
+          done
       # só o .apk assinado com a chave do ViStream entra: o celular recusa atualizar um app assinado
-      # com outra chave
+      # com outra chave, e o ViStream só conversa com o ajudante assinado com a mesma
       - name: Conferir a assinatura
         run: |
-          apk="release/ViStream-${GITHUB_REF_NAME#v}.apk"
-          certs="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk")"
-          echo "$certs" | grep -q "SHA-256 digest: d40aba43434ba840828ccaf476d367a8b65bd66bd679c882ea3780c762222e3c" || {
-            echo "O .apk não está assinado com a chave do ViStream."
-            echo "$certs"
-            exit 1
-          }
+          for app in ViStream ViStream-Extensoes; do
+            apk="release/$app-${GITHUB_REF_NAME#v}.apk"
+            certs="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk")"
+            echo "$certs" | grep -q "SHA-256 digest: d40aba43434ba840828ccaf476d367a8b65bd66bd679c882ea3780c762222e3c" || {
+              echo "$apk não está assinado com a chave do ViStream."
+              echo "$certs"
+              exit 1
+            }
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android
@@ -172,7 +194,8 @@ jobs:
             "release/ViStream-Setup-$v.exe.blockmap" \
             release/latest.yml \
             "release/ViStream-$v.apk" \
+            "release/ViStream-Extensoes-$v.apk" \
             "release/ViStream-TV-$v.wgt" \
             --repo "$GITHUB_REPOSITORY" \
             --title "ViStream $v" \
-            --notes "No Windows, instale pelo ViStream-Setup-$v.exe. No Android, baixe e abra o ViStream-$v.apk no celular. Na TV Samsung, siga o README para instalar o ViStream-TV-$v.wgt. Quem já tem o app recebe esta versão sozinho."
+            --notes "No Windows, instale pelo ViStream-Setup-$v.exe. No Android, baixe e abra o ViStream-$v.apk no celular. Na TV Samsung, siga o README para instalar o ViStream-TV-$v.wgt. Quem já tem o app recebe esta versão sozinho. O ViStream-Extensoes-$v.apk são as fontes em português do Android: o próprio ViStream instala, na aba Torrents."

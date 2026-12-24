@@ -2,6 +2,14 @@
 // Extensões" baixa, confere e roda; aqui só se pede a lista e o que instalar ou remover.
 import { desktop } from './desktop'
 
+/** O app ajudante no celular (ExtensionsApp.kt). */
+export interface ExtensionsAppState {
+  /** unsupported: Android antigo demais; outdated: funciona, mas este ViStream traz um mais novo */
+  status: 'unsupported' | 'missing' | 'outdated' | 'ready' | 'downloading' | 'installing'
+  percent?: number
+  error?: string
+}
+
 export interface ExtensionSource {
   pkg: string
   nome: string
@@ -15,14 +23,10 @@ export interface ExtensionSource {
 }
 
 export interface SourceList {
-  /** falso quando o app ajudante não está no celular */
-  instalado: boolean
   /** a lista do repositório não veio: só as instaladas aparecem */
   aviso?: string
   fontes: ExtensionSource[]
 }
-
-export const hasExtensions = () => desktop()?.platform === 'android' && !!desktop()?.helperUrl
 
 async function ask(path: string, method: string, timeoutMs: number): Promise<unknown> {
   let res: Response

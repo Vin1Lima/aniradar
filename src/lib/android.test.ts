@@ -17,6 +17,8 @@ function fakePlugin() {
     updateCheck: vi.fn(async () => ({ status: 'checking' as const, current: '0.5.0' })),
     updateDownload: vi.fn(async () => ({ ok: true })),
     updateInstall: vi.fn(async () => ({ ok: true })),
+    extensionsState: vi.fn(async () => ({ status: 'missing' as const })),
+    extensionsInstall: vi.fn(async () => ({ ok: true })),
     addListener: vi.fn(async (event: string, cb: Listener) => {
       ;(listeners[event] ??= []).push(cb)
       return {
@@ -90,4 +92,15 @@ it('a atualização do celular usa o mesmo formato do PC', async () => {
   expect(states).toEqual([{ status: 'available', current: '0.5.0', version: '0.6.0' }])
   expect(await bridge.updates!.download()).toBe(true)
   expect(plugin.updateDownload).toHaveBeenCalled()
+})
+
+it('instala o app das fontes em português e acompanha o andamento', async () => {
+  const { plugin, emit } = fakePlugin()
+  const { extensions } = await androidBridge(plugin)
+  const got: unknown[] = []
+  extensions!.onState((s) => got.push(s))
+  expect(await extensions!.state()).toEqual({ status: 'missing' })
+  expect(await extensions!.install()).toBe(true)
+  emit('extensions', { status: 'downloading', percent: 10 })
+  expect(got).toEqual([{ status: 'downloading', percent: 10 }])
 })

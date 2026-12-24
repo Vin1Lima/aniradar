@@ -2,6 +2,7 @@
 // desktop (window.aniradar). O ajudante de torrent e o player são os do celular; o resto das telas
 // (DesktopPlayer, useAutoPlay, helper.ts) funciona sem saber que está no Android.
 import type { DesktopBridge, MpvEvent, PlayerSession, SkipInfo } from './desktop'
+import type { ExtensionsAppState } from './extensions'
 import { saveResume } from './resume'
 import type { UpdateState } from './updateState'
 
@@ -21,13 +22,16 @@ export interface ViStreamPlugin {
   updateCheck(): Promise<UpdateState>
   updateDownload(): Promise<{ ok: boolean }>
   updateInstall(): Promise<{ ok: boolean }>
+  extensionsState(): Promise<ExtensionsAppState>
+  extensionsInstall(): Promise<{ ok: boolean }>
   addListener(event: 'mpv', cb: (ev: MpvEvent) => void): Promise<Handle>
   addListener(event: 'progress', cb: (p: { key: string; time: number; duration: number | null }) => void): Promise<Handle>
   addListener(event: 'update', cb: (s: UpdateState) => void): Promise<Handle>
+  addListener(event: 'extensions', cb: (s: ExtensionsAppState) => void): Promise<Handle>
 }
 
 /** Liga um ouvinte do plugin e devolve a função de desligar (síncrona, como a ponte do desktop). */
-function listen<T>(plugin: ViStreamPlugin, event: 'mpv' | 'progress' | 'update', cb: (v: T) => void): () => void {
+function listen<T>(plugin: ViStreamPlugin, event: 'mpv' | 'progress' | 'update' | 'extensions', cb: (v: T) => void): () => void {
   let handle: Handle | null = null
   let off = false
   void (plugin.addListener as (e: string, c: (v: T) => void) => Promise<Handle>)(event, (v) => {
@@ -70,6 +74,11 @@ export async function androidBridge(plugin: ViStreamPlugin): Promise<DesktopBrid
       download: async () => (await plugin.updateDownload()).ok,
       install: async () => (await plugin.updateInstall()).ok,
       onState: (cb) => listen<UpdateState>(plugin, 'update', cb),
+    },
+    extensions: {
+      state: () => plugin.extensionsState(),
+      install: async () => (await plugin.extensionsInstall()).ok,
+      onState: (cb) => listen<ExtensionsAppState>(plugin, 'extensions', cb),
     },
   }
 }

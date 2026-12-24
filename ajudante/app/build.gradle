@@ -1,5 +1,9 @@
 apply plugin: 'com.android.application'
 
+// versao.txt: um número que sobe a cada mudança nesta pasta. O ViStream o compara com o instalado no
+// celular para oferecer a atualização; a publicação falha se a pasta mudou e ele não.
+def versao = rootProject.file('versao.txt').text.trim() as int
+
 android {
     namespace = 'com.vin1lima.vistream.ajudante'
     compileSdk = 37
@@ -7,16 +11,33 @@ android {
         applicationId 'com.vin1lima.vistream.ajudante'
         minSdkVersion 27
         targetSdkVersion 37
-        versionCode 1
-        versionName '0.0.1'
+        versionCode versao
+        versionName "$versao"
         // o repositório Yūzōnō e a assinatura que ele publica no repo.json; os testes trocam pelos deles
         manifestPlaceholders = [
             repositorio: findProperty('repositorio') ?: 'https://raw.githubusercontent.com/yuzono/anime-repo/repo',
             assinatura: findProperty('assinatura') ?: 'cbec121aa82ebb02aaa73806992e0368a97d47b5451ed6524816d03084c45905',
         ]
     }
-    // as extensões procuram as classes daqui pelo nome: nada pode ser encolhido nem renomeado
-    buildTypes { release { minifyEnabled false } }
+    // a mesma chave do ViStream, pelas mesmas variáveis (android/app/build.gradle): sem ela os dois não conversam
+    def chave = System.getenv('ANDROID_KEYSTORE_FILE')
+    signingConfigs {
+        release {
+            if (chave) {
+                storeFile file(chave)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (chave) signingConfig signingConfigs.release
+            // as extensões procuram as classes daqui pelo nome: nada pode ser encolhido nem renomeado
+            minifyEnabled false
+        }
+    }
     packaging { resources { excludes += ['META-INF/*.kotlin_module', 'META-INF/INDEX.LIST', 'META-INF/versions/**'] } }
 }
 

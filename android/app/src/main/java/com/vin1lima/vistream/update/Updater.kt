@@ -1,12 +1,7 @@
 package com.vin1lima.vistream.update
 
 import android.content.Context
-import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings
-import androidx.core.content.FileProvider
 import com.getcapacitor.JSObject
 import org.json.JSONObject
 import java.io.File
@@ -106,29 +101,7 @@ class Updater(private val context: Context, private val emit: (JSObject) -> Unit
             try {
                 val dir = File(context.cacheDir, "updates").apply { deleteRecursively(); mkdirs() }
                 val out = File(dir, "ViStream-$version.apk")
-                val c = URL(target).openConnection() as HttpURLConnection
-                c.connectTimeout = 15_000
-                c.readTimeout = 30_000
-                c.setRequestProperty("User-Agent", "ViStream")
-                val total = c.contentLengthLong
-                var done = 0L
-                c.inputStream.use { input ->
-                    out.outputStream().use { output ->
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            output.write(buf, 0, n)
-                            done += n
-                            if (total > 0) {
-                                val p = (done * 100 / total).toInt()
-                                if (p != percent) set { percent = p }
-                            }
-                        }
-                    }
-                }
-                c.disconnect()
-                if (total > 0 && done != total) throw IllegalStateException("O download parou no meio.")
+                downloadApk(target, out) { p -> set { percent = p } }
                 file = out
                 set { status = "ready"; percent = 100 }
                 install()
@@ -142,28 +115,14 @@ class Updater(private val context: Context, private val emit: (JSObject) -> Unit
     /** Abre o instalador do Android; se faltar a permissão de instalar apps, leva até ela primeiro. */
     fun install(): Boolean {
         val apk = file ?: return false
-        if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-            waitingPermission = true
-            context.startActivity(
-                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-            return true
-        }
-        waitingPermission = false
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        waitingPermission = !openInstaller(context, apk)
         return true
     }
 
     /** Voltou da tela de permissão: se liberou, segue para o instalador. */
     fun resume() {
         if (!waitingPermission) return
-        if (Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()) install()
+        if (context.packageManager.canRequestPackageInstalls()) install()
     }
 
     private fun get(url: URL): String {

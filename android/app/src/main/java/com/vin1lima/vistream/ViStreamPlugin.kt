@@ -15,6 +15,7 @@ import com.vin1lima.vistream.player.SubStyle
 import com.vin1lima.vistream.player.isWebUrl
 import com.vin1lima.vistream.player.skipPart
 import com.vin1lima.vistream.player.subStyle
+import com.vin1lima.vistream.update.ExtensionsApp
 import com.vin1lima.vistream.update.Updater
 import org.json.JSONObject
 
@@ -25,9 +26,11 @@ import org.json.JSONObject
 @CapacitorPlugin(name = "ViStream")
 class ViStreamPlugin : Plugin() {
     private lateinit var updater: Updater
+    private lateinit var extensions: ExtensionsApp
 
     override fun load() {
         updater = Updater(context) { notifyListeners("update", it) }
+        extensions = ExtensionsApp(context.applicationContext) { notifyListeners("extensions", it) }
         PlayerBus.events = object : PlayerEvents {
             override fun started() = mpv("started")
 
@@ -138,9 +141,21 @@ class ViStreamPlugin : Plugin() {
     @PluginMethod
     fun updateInstall(call: PluginCall) = call.resolve(JSObject().put("ok", updater.install()))
 
+    @PluginMethod
+    fun extensionsState(call: PluginCall) = call.resolve(extensions.state())
+
+    @PluginMethod
+    fun extensionsInstall(call: PluginCall) = call.resolve(JSObject().put("ok", extensions.install()))
+
     override fun handleOnResume() {
         super.handleOnResume()
         updater.resume()
+        extensions.resume()
+    }
+
+    override fun handleOnDestroy() {
+        extensions.close()
+        super.handleOnDestroy()
     }
 
     private companion object {

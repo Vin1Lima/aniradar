@@ -65,6 +65,10 @@ function Privacy() {
         abre um vídeo no app do PC ou do celular, o app pergunta a eles só pelo número do título (do MyAnimeList ou do IMDb),
         a temporada e o episódio.
       </p>
+      <p>
+        No Android, as fontes em português são opcionais e rodam num aplicativo à parte, o ViStream Extensões. Ele recebe só
+        o número do anime e do episódio, e consulta o Kitsu, o repositório Yūzōnō e os sites das fontes que você instalar.
+      </p>
 
       <h2>Neste computador</h2>
       <p>

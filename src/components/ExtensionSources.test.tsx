@@ -1,6 +1,7 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
+import type { ExtensionsAppState } from '../lib/extensions'
 import ExtensionSources from './ExtensionSources'
 
 const FIRE = { pkg: 'a.pt.fire', nome: 'Anime Fire', versao: '16.12', adulto: false, instalada: false, atualizar: false }
@@ -10,13 +11,12 @@ const ADULT = { pkg: 'a.pt.adulta', nome: 'Fonte Adulta', versao: '16.4', adulto
 type Row = typeof FIRE & { erro?: string }
 
 /** Ajudante de mentira: guarda o que está instalado, como o de verdade. */
-function helper(rows: Row[], opts: { missing?: boolean; fail?: string } = {}) {
+function helper(rows: Row[], opts: { fail?: string } = {}) {
   const calls: string[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url).split('/ext/fontes')[1]
     const method = init?.method ?? 'GET'
     calls.push(`${method} ${path}`)
-    if (opts.missing) return new Response(JSON.stringify({ instalado: false, fontes: [] }))
     if (method === 'GET') return new Response(JSON.stringify({ instalado: true, fontes: rows }))
     if (opts.fail) return new Response(JSON.stringify({ error: opts.fail }), { status: 502 })
     rows = rows.map((r) => (path === `/${r.pkg}` ? { ...r, instalada: method === 'POST', atualizar: false } : r))
@@ -25,8 +25,20 @@ function helper(rows: Row[], opts: { missing?: boolean; fail?: string } = {}) {
   return calls
 }
 
-const android = () => {
-  window.aniradar = { desktop: true, platform: 'android', helperUrl: 'http://127.0.0.1:1/k' } as never
+/** O app ajudante de mentira: devolve como mudar o estado dele, como faz o Android. */
+function android(first: ExtensionsAppState = { status: 'ready' }) {
+  let tell: (s: ExtensionsAppState) => void = () => {}
+  const install = vi.fn(async () => true)
+  const extensions = {
+    state: async () => first,
+    install,
+    onState: (cb: typeof tell) => {
+      tell = cb
+      return () => {}
+    },
+  }
+  window.aniradar = { desktop: true, platform: 'android', helperUrl: 'http://127.0.0.1:1/k', extensions } as never
+  return { install, app: (s: ExtensionsAppState) => act(() => tell(s)) }
 }
 const row = (name: string) => within(screen.getByText(name).closest('li')!)
 
@@ -107,12 +119,48 @@ it('sem a lista, deixa tentar de novo', async () => {
   expect(await screen.findByText('Anime Fire')).toBeInTheDocument()
 })
 
-it('não aparece sem o app ajudante nem fora do Android', async () => {
-  const calls = helper([], { missing: true })
-  const { container, rerender } = render(<ExtensionSources />)
+it('sem o app ajudante, instala por aqui e depois mostra a lista', async () => {
+  const { install, app } = android({ status: 'missing' })
+  const calls = helper([FIRE])
+  render(<ExtensionSources />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Instalar ViStream Extensões' }))
+  expect(install).toHaveBeenCalled()
   expect(calls).toEqual([])
-  android()
-  rerender(<ExtensionSources key="android" />)
-  await vi.waitFor(() => expect(calls).toHaveLength(1))
+  app({ status: 'downloading', percent: 40 })
+  expect(screen.getByRole('button', { name: 'Baixando… 40%' })).toBeDisabled()
+  app({ status: 'installing' })
+  expect(screen.getByText(/Confirme no aviso do Android/)).toBeInTheDocument()
+  app({ status: 'ready' })
+  expect(await screen.findByText('Anime Fire')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /ViStream Extensões/ })).toBeNull()
+})
+
+it('conta por que o app ajudante não foi instalado e deixa tentar de novo', async () => {
+  const { app } = android({ status: 'missing' })
+  helper([])
+  render(<ExtensionSources />)
+  await screen.findByRole('button', { name: 'Instalar ViStream Extensões' })
+  app({ status: 'missing', error: 'O GitHub respondeu 404.' })
+  expect(screen.getByRole('alert')).toHaveTextContent('O GitHub respondeu 404.')
+  expect(screen.getByRole('button', { name: 'Instalar ViStream Extensões' })).toBeEnabled()
+})
+
+it('com o app ajudante velho, oferece atualizar sem esconder as fontes', async () => {
+  const { install } = android({ status: 'outdated' })
+  helper([FIRE])
+  render(<ExtensionSources />)
+  expect(await screen.findByText('Anime Fire')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Atualizar ViStream Extensões' }))
+  expect(install).toHaveBeenCalled()
+})
+
+it('não aparece fora do Android nem no Android que não roda as extensões', async () => {
+  const calls = helper([])
+  const { container, rerender } = render(<ExtensionSources />)
   expect(container).toBeEmptyDOMElement()
+  android({ status: 'unsupported' })
+  rerender(<ExtensionSources key="android" />)
+  await act(async () => {})
+  expect(container).toBeEmptyDOMElement()
+  expect(calls).toEqual([])
 })

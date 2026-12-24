@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- O instalador do Android só recebe acesso ao .apk da atualização. -->
+<!-- O instalador do Android só recebe acesso ao .apk da atualização e ao do ViStream Extensões. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="updates" path="updates/" />
+    <cache-path name="ajudante" path="ajudante/" />
 </paths>

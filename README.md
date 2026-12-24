@@ -171,6 +171,13 @@ Instalação: na release do GitHub, abra o `ViStream-<versão>.apk` no celular e
 dessa origem. Dali em diante, o app avisa das versões novas como no PC; o Android pede para confirmar
 a instalação.
 
+**Fontes em português:** na aba **Torrents**, em "Fontes em português", o app instala o **ViStream Extensões**
+(pasta `ajudante/`, Android 8.1 ou mais novo) e mostra as extensões do Aniyomi em português do repositório
+[Yūzōnō](https://github.com/yuzono/anime-repo), para instalar, atualizar e remover. Elas são código de outras
+pessoas: por isso rodam nesse aplicativo à parte, que não tem acesso à conta nem aos dados do ViStream e só aceita
+arquivos com a assinatura do repositório. O que elas acham entra em **▶ Assistir** com os add-ons. Mudou algo em
+`ajudante/`? Aumente o número em `ajudante/versao.txt`, senão a publicação falha.
+
 Limites: vídeo ou som num formato que o celular não decodifica (comum: HEVC 10 bits em aparelhos
 simples, som DTS) mostra "Este celular não consegue tocar o formato deste vídeo" ou "… o som deste
 vídeo"; sem começar a tocar, o app passa sozinho para outra versão, como num torrent travado.

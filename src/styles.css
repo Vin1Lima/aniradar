@@ -2839,6 +2839,11 @@ html.player-page #root {
   }
 }
 
+/* instalar ou atualizar o app que roda as fontes */
+.source-app {
+  margin-bottom: 20px;
+}
+
 /* o nome e um botão curto cabem lado a lado também no celular */
 .source-item {
   flex-direction: row;
