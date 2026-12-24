@@ -75,6 +75,11 @@ export function awake(on: boolean) {
   }
 }
 
+/** Reabre o app (na versão nova, se uma foi baixada). */
+export function restart() {
+  location.reload()
+}
+
 export function exit() {
   if (tizen) tizen.application.getCurrentApplication().exit()
   else location.reload()

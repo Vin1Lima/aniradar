@@ -30,6 +30,11 @@ jobs:
           # valores públicos do Supabase (vão dentro do app); a chave secreta nunca entra aqui
           VITE_SUPABASE_URL: https://olilhwxjrmlifhzrwgwz.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_9o1c8wSaN8WG_yookRTpvA_81TENwqm
+      # as TVs Samsung instaladas procuram aqui a versão nova das telas
+      - run: node scripts/tv.mjs --web dist/tv
+        env:
+          VITE_SUPABASE_URL: https://olilhwxjrmlifhzrwgwz.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_9o1c8wSaN8WG_yookRTpvA_81TENwqm
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: dist

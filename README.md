@@ -213,7 +213,9 @@ tizen package -t wgt -s MeuCertificado -- release/ViStream-TV-0.8.3.wgt
 tizen install -n ViStream-TV-0.8.3.wgt -t NOME-DA-TV -- release
 ```
 
-Para atualizar, instale o pacote novo por cima. O app fica fora da loja da Samsung. Versões com som DTS ou TrueHD vão
+O app fica fora da loja da Samsung. Ao abrir, ele procura versão nova das telas no site do ViStream, pergunta e se
+atualiza sozinho; se a nova não abrir, volta para a anterior. Só quando muda o serviço de torrent ou o `config.xml`
+é preciso instalar o pacote novo pelo PC, por cima do antigo, e o app avisa. Versões com som DTS ou TrueHD vão
 para o fim da fila, porque as TVs Samsung não tocam.
 
 ## Assistir torrents (ajudante local)

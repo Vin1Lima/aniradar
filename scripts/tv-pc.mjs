@@ -51,6 +51,11 @@ http
       res.on('close', () => ask.destroy())
       return void req.pipe(ask)
     }
+    // versão nova de teste: `node scripts/tv.mjs --web dist-tv/update` com outra versão no package.json
+    if (url.pathname.startsWith('/update/')) {
+      const at = path.join('dist-tv', 'update', path.basename(url.pathname))
+      return void (fs.existsSync(at) ? fs.createReadStream(at).pipe(res) : res.writeHead(404).end())
+    }
     const name = path.basename(url.pathname) || 'index.html'
     if (!fs.existsSync(file(name))) return void res.writeHead(404).end()
     if (url.search === '?velho' && name === 'index.html') {

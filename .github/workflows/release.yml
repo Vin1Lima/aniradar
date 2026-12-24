@@ -133,8 +133,27 @@ jobs:
           path: release/ViStream-*.apk
           if-no-files-found: error
 
+  # sem assinatura: a Samsung exige o certificado do dono de cada TV
+  tv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:tv
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tv
+          path: release/ViStream-TV-*.wgt
+          if-no-files-found: error
+
   publish:
-    needs: [windows, assinar]
+    needs: [windows, assinar, tv]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -153,6 +172,7 @@ jobs:
             "release/ViStream-Setup-$v.exe.blockmap" \
             release/latest.yml \
             "release/ViStream-$v.apk" \
+            "release/ViStream-TV-$v.wgt" \
             --repo "$GITHUB_REPOSITORY" \
             --title "ViStream $v" \
             --notes "No Windows, instale pelo ViStream-Setup-$v.exe. No Android, baixe e abra o ViStream-$v.apk no celular. Quem já tem o app recebe esta versão sozinho."

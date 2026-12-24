@@ -248,6 +248,7 @@ input[type='checkbox']:checked::after { content: ''; position: absolute; left: 1
 .tv-picker-list { max-height: 700px; margin: 0 -14px; padding: 10px 14px; overflow: hidden; }
 .tv-picker-list button { display: block; width: 100%; margin-bottom: 10px; padding: 16px 24px; border: 0; border-radius: 10px; background: #1c3142; text-align: left; }
 .tv-picker-list button[aria-pressed='true'] { color: #ffc94d; }
+.tv-ask p { margin: 0 0 12px; font-size: 26px; line-height: 1.5; }
 .tv-ask .btn { display: block; width: 100%; margin-top: 18px; }
 .tv-offline { position: fixed; left: 310px; right: 0; bottom: 0; z-index: 35; margin: 0; padding: 20px 54px; background: #4a3412; color: #ffe3a6; font-weight: 600; }
 

@@ -23,6 +23,7 @@ import TvNav from './TvNav'
 import TvPlayer from './TvPlayer'
 import TvSearch from './TvSearch'
 import TvSettings from './TvSettings'
+import TvUpdate from './TvUpdate'
 
 function Pages() {
   const { pathname } = useLocation()
@@ -198,6 +199,7 @@ export default function TvApp({ tv, client }: { tv: Tv; client?: SupabaseClient 
           <Picker />
           <Offline />
           <Remote />
+          <TvUpdate />
           <TvPlayer />
         </HashRouter>
       </AccountProvider>

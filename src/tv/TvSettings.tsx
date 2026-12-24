@@ -6,6 +6,7 @@ import { useAccount } from '../lib/account/AccountProvider'
 import { addAddon, fetchManifest, loadAddons, TORRENTIO_MANIFEST } from '../lib/addons'
 import { canTorrent, desktop } from '../lib/desktop'
 import { usePrefs, withSubStyle } from '../lib/prefs'
+import { TvUpdateStatus } from './TvUpdate'
 
 function Addons() {
   const [addons, setAddons] = useState(() => loadAddons(localStorage))
@@ -78,7 +79,7 @@ function ThisTv() {
     <section>
       <h2 className="section-title">Esta TV</h2>
       <p>Torrent: {state}</p>
-      <p className="hint">ViStream {import.meta.env.VITE_TV_VERSION ?? ''}</p>
+      <TvUpdateStatus />
     </section>
   )
 }
