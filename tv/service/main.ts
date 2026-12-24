@@ -52,8 +52,6 @@ function start() {
 // a queda de uma conexão qualquer não pode derrubar o serviço no meio do vídeo
 process.on('uncaughtException', (err) => console.error('[serviço]', err && err.stack))
 
+// quem a TV chama é o que o scripts/tv-service.mjs põe em volta
 export const onStart = start
-/** as TVs chamam isto a cada pedido do app para ligar o serviço */
-export const onRequest = start
 export const onStop = stop
-export const onExit = stop

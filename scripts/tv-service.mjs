@@ -3,7 +3,39 @@ import { builtinModules } from 'node:module'
 import { transformAsync } from '@babel/core'
 import { build } from 'vite'
 
-export async function buildService() {
+/**
+ * Se o serviço não conseguir carregar, a TV não conta a ninguém: ele só não responde. Por isso o que ele tem
+ * dentro roda protegido, e um erro ao ligar é respondido no mesmo endereço, para o app mostrar em Ajustes.
+ */
+const wrap = (code) => `var vistreamError = null, vistreamService = {}, vistreamTeller = null;
+try { (function (exports) {
+${code}
+})(vistreamService); } catch (err) { vistreamError = err; }
+function vistreamStart() {
+  if (!vistreamError) {
+    try { return vistreamService.onStart(); } catch (err) { vistreamError = err; }
+  }
+  if (vistreamTeller) return;
+  var text = 'O serviço não ligou (Node ' + process.version + '): ' + String((vistreamError && vistreamError.stack) || vistreamError).slice(0, 400);
+  vistreamTeller = require('http').createServer(function (req, res) {
+    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+    res.end(JSON.stringify({ error: text }));
+  });
+  vistreamTeller.on('error', function () { vistreamTeller = null; });
+  vistreamTeller.listen(8787, '127.0.0.1');
+}
+function vistreamStop() {
+  if (vistreamTeller) vistreamTeller.close();
+  vistreamTeller = null;
+  if (vistreamService.onStop) vistreamService.onStop();
+}
+exports.onStart = vistreamStart;
+exports.onRequest = vistreamStart;
+exports.onStop = vistreamStop;
+exports.onExit = vistreamStop;
+`
+
+export async function buildService(entry = 'tv/service/main.ts') {
   const out = await build({
     configFile: false,
     logLevel: 'warn',
@@ -23,7 +55,7 @@ export async function buildService() {
       write: false,
       minify: false,
       target: 'esnext',
-      ssr: 'tv/service/main.ts',
+      ssr: entry,
       rollupOptions: { external: [...builtinModules, /^node:/], output: { format: 'cjs', codeSplitting: false } },
     },
   })
@@ -36,5 +68,5 @@ export async function buildService() {
     comments: false,
     presets: [['@babel/preset-env', { targets: { node: '4.4' }, modules: false, forceAllTransforms: true }]],
   })
-  return old
+  return wrap(old)
 }

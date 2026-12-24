@@ -25,7 +25,7 @@ const service = createService({
   launch: launchService,
   online: () =>
     Promise.race([
-      fetch(`${helperUrl}/status`).then((r) => r.ok),
+      fetch(`${helperUrl}/status`).then<boolean | string>((r) => (r.ok ? true : r.json().then((d: { error?: string }) => d.error || false))),
       new Promise<boolean>((r) => setTimeout(() => r(false), 1500)),
     ]).catch(() => false),
 })

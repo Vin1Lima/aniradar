@@ -82,6 +82,8 @@ export interface DesktopBridge {
   wake?(): Promise<boolean>
   /** só na TV: false quando ela não deixa o serviço de torrent rodar (modelos antigos) */
   torrents?(): boolean
+  /** só na TV: por que o serviço de torrent não abriu da última vez */
+  torrentProblem?(): string | null
   mpv: {
     status(): Promise<MpvStatus>
     choose(): Promise<MpvStatus>

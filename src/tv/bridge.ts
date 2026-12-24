@@ -61,6 +61,7 @@ export function createTvBridge(
     helperUrl,
     wake: () => service.wake(),
     torrents: () => service.supported(),
+    torrentProblem: () => service.problem(),
     mpv: {
       status: async () => ({ found: true }),
       choose: async () => ({ found: true }),

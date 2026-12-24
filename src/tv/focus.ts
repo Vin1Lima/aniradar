@@ -43,8 +43,9 @@ export function createFocus({
     const r = rect(el)
     return r.width > 0 && r.height > 0
   }
-  const usable = (scope: ParentNode, selector = FOCUSABLE) =>
-    all(scope, selector).filter((el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= -1 && el.getAttribute('data-skip') === null && visible(el))
+  const enabled = (scope: ParentNode, selector = FOCUSABLE) =>
+    all(scope, selector).filter((el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= -1 && el.getAttribute('data-skip') === null)
+  const usable = (scope: ParentNode, selector = FOCUSABLE) => enabled(scope, selector).filter(visible)
 
   const scope = (): HTMLElement => all(document, '[data-scope], [aria-modal="true"]').pop() ?? document.body
   const zoneOf = (el: Element | null) => (el ? el.closest<HTMLElement>('[data-zone]') : null)
@@ -60,6 +61,7 @@ export function createFocus({
     let low = Infinity
     for (const el of list) {
       const to = rect(el)
+      if (!(to.width > 0 && to.height > 0)) continue
       const ahead = dir === 'right' ? to.left - from.right : dir === 'left' ? from.left - to.right : dir === 'down' ? to.top - from.bottom : from.top - to.bottom
       const middle = across
         ? (to.left + to.right - from.left - from.right) * (dir === 'right' ? 1 : -1)
@@ -151,7 +153,8 @@ export function createFocus({
     const zone = here === document.body ? zoneOf(from) : null
     const inside = zone ?? here
     const row = dir === 'left' || dir === 'right' ? from.closest<HTMLElement>('.row-scroll') : null
-    const others = usable(row ?? inside).filter((el) => el !== from && (zone || !here.contains(zoneOf(el)) || here !== document.body))
+    // quem não aparece sai em best(), que já mede: medir duas vezes pesa na TV
+    const others = enabled(row ?? inside).filter((el) => el !== from && (zone || !here.contains(zoneOf(el)) || here !== document.body))
     let next = best(rect(from), others, dir)
     if (!next && zone) {
       const kind = zone.getAttribute('data-zone')

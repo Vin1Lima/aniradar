@@ -26,7 +26,7 @@ let off = () => {}
 
 function start() {
   const player = { get: () => ({ state: INITIAL_STATE, lines: { top: [], bottom: [] } }), subscribe: () => () => {}, open: vi.fn(), command: vi.fn(), close: vi.fn(), hide: vi.fn(), show: vi.fn() }
-  const { bridge, store } = createTvBridge(() => player, { wake: async () => true, supported: () => true }, 'http://127.0.0.1:8787')
+  const { bridge, store } = createTvBridge(() => player, { wake: async () => true, supported: () => true, problem: () => null }, 'http://127.0.0.1:8787')
   window.aniradar = bridge as DesktopBridge
   const keys = createKeys()
   // uma coluna só: descer vai para o próximo na ordem da página

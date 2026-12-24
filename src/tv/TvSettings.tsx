@@ -63,12 +63,14 @@ function Account() {
 
 function ThisTv() {
   const [state, setState] = useState('conferindo…')
+  const [why, setWhy] = useState<string | null>(null)
   useEffect(() => {
     let alive = true
     void desktop()
       ?.wake?.()
       .then((ok) => {
         if (!alive) return
+        setWhy(ok ? null : (desktop()?.torrentProblem?.() ?? null))
         setState(ok ? 'funcionando' : canTorrent() ? 'não abriu agora; feche o ViStream e abra de novo' : 'esta TV não deixa (só vídeos diretos)')
       })
     return () => {
@@ -79,6 +81,7 @@ function ThisTv() {
     <section>
       <h2 className="section-title">Esta TV</h2>
       <p>Torrent: {state}</p>
+      {why && <p className="hint">Motivo: {why}</p>}
       <TvUpdateStatus />
     </section>
   )

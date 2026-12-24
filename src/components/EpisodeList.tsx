@@ -28,6 +28,7 @@ import { currentEpisode } from '../lib/watched'
 import { fromFeed, sortVersions } from '../lib/versions'
 import type { Version } from '../lib/versions'
 import Countdown from './Countdown'
+import LazyImg from './LazyImg'
 import PlayerPanel from './PlayerPanel'
 import SeenMark from './SeenMark'
 import VersionList from './VersionList'
@@ -423,7 +424,7 @@ export default function EpisodeList({ media, startAt }: Props) {
                   aria-current={e.number === here ? 'true' : undefined}
                 >
                   <span className="episode-number">{e.number}</span>
-                  {thumb && <img className="episode-thumb" src={thumb} alt="" loading="lazy" />}
+                  {thumb && <LazyImg className="episode-thumb" src={thumb} />}
                   <div className="episode-text">
                     <span className="episode-title">{title ?? `Episódio ${e.number}`}</span>
                     {e.altTitle && <span className="episode-romaji">{e.altTitle}</span>}

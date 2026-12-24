@@ -86,3 +86,27 @@ it('a TV disse que recusou, mas o serviço apareceu bem depois: o torrent volta 
   expect(await s.wake()).toBe(true)
   expect(s.supported()).toBe(true)
 })
+
+it('o serviço respondeu que quebrou: desiste na hora e guarda o motivo', async () => {
+  let up = false
+  const launch = vi.fn(async () => void (up = true))
+  const s = createService({ online: async () => (up ? 'O serviço não ligou (Node v4.4.3): defeito' : false), launch })
+  expect(await s.wake()).toBe(false)
+  expect(s.problem()).toBe('O serviço não ligou (Node v4.4.3): defeito')
+  // não é a TV que não deixa: vale tentar de novo depois
+  expect(s.supported()).toBe(true)
+})
+
+it('conta se a TV recusou abrir ou se abriu e ficou mudo', async () => {
+  const mute = createService({ online: async () => false, launch: async () => {} })
+  const a = mute.wake()
+  await vi.advanceTimersByTimeAsync(13_000)
+  expect(await a).toBe(false)
+  expect(mute.problem()).toBe('a TV abriu o serviço, mas ele não respondeu')
+
+  const refused = createService({ online: async () => false, launch: () => Promise.reject({ name: 'SecurityError' }) })
+  const b = refused.wake()
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(await b).toBe(false)
+  expect(refused.problem()).toBe('a TV não deixou abrir o serviço (SecurityError)')
+})

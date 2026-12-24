@@ -6,7 +6,7 @@ import type { TvPlayerEvents } from './player'
 
 let hooks: TvPlayerEvents
 const player = { get: () => ({ state: INITIAL_STATE, lines: { top: [], bottom: [] } }), subscribe: () => () => {}, open: vi.fn(), command: vi.fn(), close: vi.fn(), hide: vi.fn(), show: vi.fn() }
-const service = { wake: vi.fn(async () => true), supported: vi.fn(() => true) }
+const service = { wake: vi.fn(async () => true), supported: vi.fn(() => true), problem: () => null }
 const make = () => {
   const { bridge, store } = createTvBridge((h) => ((hooks = h), player), service, 'http://127.0.0.1:8787')
   const events: MpvEvent[] = []

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import LazyImg from './LazyImg'
 
 interface Props {
   id?: number
@@ -17,7 +18,7 @@ export default function AnimeCard({ id, to, title, cover, subtitle, action }: Pr
     <div className="card">
       <Link to={to ?? `/anime/${id}`} className="card-link" title={title}>
         <div className="card-cover">
-          {cover ? <img src={cover} alt="" loading="lazy" /> : <span className="card-noimg">{title}</span>}
+          {cover ? <LazyImg src={cover} /> : <span className="card-noimg">{title}</span>}
         </div>
         <div className="card-title">{title}</div>
       </Link>

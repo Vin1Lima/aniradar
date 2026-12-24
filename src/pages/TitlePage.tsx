@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { GENRE_PT, getTitle, seasonsOf } from '../api/cinemeta'
 import type { TitleDetail, TitleEpisode, TitleType } from '../api/cinemeta'
 import ErrorBox from '../components/ErrorBox'
+import LazyImg from '../components/LazyImg'
 import ListControls from '../components/ListControls'
 import NotFound from '../components/NotFound'
 import PlayerPanel from '../components/PlayerPanel'
@@ -295,7 +296,7 @@ function Title({ title }: { title: TitleDetail }) {
                         aria-current={e === here ? 'true' : undefined}
                       >
                         <span className="episode-number">{e.episode}</span>
-                        {e.thumbnail && <img className="episode-thumb" src={e.thumbnail} alt="" loading="lazy" />}
+                        {e.thumbnail && <LazyImg className="episode-thumb" src={e.thumbnail} />}
                         <div className="episode-text">
                           <span className="episode-title">{e.name}</span>
                           {e.overview && <span className="episode-overview">{e.overview}</span>}

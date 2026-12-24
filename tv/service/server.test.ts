@@ -98,11 +98,21 @@ describe('servidor da TV', () => {
   it('só o app manda nele: outra origem é recusada', async () => {
     const evil = { Origin: 'https://exemplo.com' }
     expect((await fetch(`${base}/torrents/${fake.infoHash}`, { headers: evil })).status).toBe(403)
-    expect((await fetch(`${base}/torrents/${fake.infoHash}`)).status).toBe(403)
+    // uma imagem num site não manda Origin, mas manda de onde veio
+    const image = { Referer: 'https://exemplo.com/pagina' }
+    expect((await fetch(`${base}/feed?url=http://192.168.0.1/`, { headers: image })).status).toBe(403)
     expect((await fetch(`${base}/torrents`, { method: 'POST', headers: evil, body: 'x' })).status).toBe(403)
     const res = await fetch(`${base}/torrents`, { method: 'OPTIONS', headers: APP })
     expect(res.status).toBe(204)
     expect(res.headers.get('access-control-allow-origin')).toBe('*')
+  })
+
+  it('aceita o app seja qual for a origem que a TV der a ele', async () => {
+    await add()
+    for (const Origin of ['file://', 'null', 'app://vistream', undefined]) {
+      const res = await fetch(`${base}/torrents/${fake.infoHash}`, { headers: Origin ? { Origin } : {} })
+      expect(res.status, String(Origin)).toBe(200)
+    }
   })
 
   it('responde os erros em português', async () => {

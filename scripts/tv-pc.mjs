@@ -1,6 +1,6 @@
 // O app da TV no navegador do PC, com setas, Enter e Esc: `npm run build:tv` e depois `npm run tv:pc`.
 // Serve a pasta dist-tv/ e repassa o torrent ao mesmo serviço que vai para a TV.
-// Em http://localhost:8788/?velho o navegador fica sem o que o das TVs de 2017 não tem.
+// Em http://localhost:8788/?velho o navegador fica sem o que o das TVs de 2017 não tem; em /?2020, o das de 2020.
 import fs from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
@@ -30,6 +30,8 @@ const OLD = `<script>(function () {
   if (left.length) console.log('continuam: ' + left.join(', '));
 })()</script>`
 
+const YEAR_2020 = '<script>delete HTMLImageElement.prototype.loading; delete window.ResizeObserver; delete Promise.allSettled</script>'
+
 const load = { exports: {} }
 new Function('module', 'exports', 'require', fs.readFileSync(file('service.js'), 'utf8'))(load, load.exports, createRequire(import.meta.url))
 load.exports.onStart()
@@ -58,9 +60,10 @@ http
     }
     const name = path.basename(url.pathname) || 'index.html'
     if (!fs.existsSync(file(name))) return void res.writeHead(404).end()
-    if (url.search === '?velho' && name === 'index.html') {
+    const older = { '?velho': OLD, '?2020': YEAR_2020 }[url.search]
+    if (older && name === 'index.html') {
       res.writeHead(200, { 'content-type': TYPES.html })
-      return void res.end(fs.readFileSync(file(name), 'utf8').replace('<head>', `<head>${OLD}`))
+      return void res.end(fs.readFileSync(file(name), 'utf8').replace('<head>', `<head>${older}`))
     }
     res.writeHead(200, { 'content-type': TYPES[name.split('.').pop()] ?? 'application/octet-stream' })
     fs.createReadStream(file(name)).pipe(res)

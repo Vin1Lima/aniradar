@@ -4,19 +4,23 @@ import http from 'http'
 import type { IncomingMessage, Server, ServerResponse } from 'http'
 import https from 'https'
 import { parse as parseUrl, resolve as resolveUrl } from 'url'
-import { contentType, isAllowed, parseRange } from '../../helper/http.ts'
+import { contentType, parseRange } from '../../helper/http.ts'
 import type { OpenStream, TvEngine } from './engine.ts'
 import { openMkv } from './mkv.ts'
 import type { Mkv } from './mkv.ts'
+import { ROOTS } from './roots.ts'
 
 const FEED_MAX = 5 * 1024 * 1024
 const TORRENT_MAX = 2 * 1024 * 1024
 const FETCH_TIMEOUT = 15000
 /**
- * O app instalado na TV não tem endereço de site: a origem dele é "file://" (ou "null"). Um site aberto no
- * navegador da TV tem a sua própria e é recusado.
+ * O app instalado não tem endereço de site: conforme a TV, a origem dele é "file://", "null", outra coisa ou nem
+ * vem. Um site aberto no navegador da TV sempre se mostra (Origin, ou Referer numa imagem) e é recusado.
  */
-const APP_ORIGINS = ['file://', 'null']
+function fromSite(req: IncomingMessage, allowed: string[]): boolean {
+  const from = (req.headers.origin as string | undefined) || (req.headers.referer as string | undefined) || ''
+  return /^https?:/i.test(from) && allowed.indexOf(from) < 0
+}
 
 export interface TvServerOptions {
   engine: TvEngine
@@ -36,7 +40,7 @@ class HttpError extends Error {
 }
 
 /** Baixa um endereço, seguindo até 5 desvios. */
-function download(url: string, max: number, hops = 5): Promise<Buffer> {
+function download(url: string, max: number, hops = 5, ca?: string[]): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const target = parseUrl(url)
     if (target.protocol !== 'http:' && target.protocol !== 'https:') {
@@ -45,7 +49,7 @@ function download(url: string, max: number, hops = 5): Promise<Buffer> {
     const fail = () => reject(new HttpError(502, 'Não consegui abrir esse endereço.'))
     const get = target.protocol === 'https:' ? https.get : http.get
     const req = get(
-      { protocol: target.protocol, hostname: target.hostname, port: target.port, path: target.path, headers: { 'User-Agent': 'ViStream' } } as http.RequestOptions,
+      { protocol: target.protocol, hostname: target.hostname, port: target.port, path: target.path, headers: { 'User-Agent': 'ViStream' }, ca } as http.RequestOptions,
       (res) => {
         const status = res.statusCode || 0
         if (status >= 300 && status < 400 && res.headers.location && hops > 0) {
@@ -63,7 +67,12 @@ function download(url: string, max: number, hops = 5): Promise<Buffer> {
       req.abort()
       fail()
     }, FETCH_TIMEOUT)
-    req.on('error', fail)
+    req.on('error', (err: { code?: string }) => {
+      clearTimeout(timer)
+      // certificado de uma autoridade mais nova que o Node da TV: confere de novo com as que ele não tem
+      if (!ca && /ISSUER|SELF_SIGNED|UNTRUSTED/.test(err.code || '')) return download(url, max, hops, ROOTS).then(resolve, reject)
+      fail()
+    })
     req.on('close', () => clearTimeout(timer))
   })
 }
@@ -89,7 +98,7 @@ function collect(from: IncomingMessage, max: number): Promise<Buffer> {
 
 export function createTvServer(opts: TvServerOptions): Server {
   const { engine } = opts
-  const origins = APP_ORIGINS.concat(opts.origins || [])
+  const origins = opts.origins || []
   const idleMs = opts.idleMs || 180000
   let current: string | null = null
   let idleTimer: ReturnType<typeof setTimeout> | null = null
@@ -238,8 +247,11 @@ export function createTvServer(opts: TvServerOptions): Server {
     const url = parseUrl(req.url || '/', true)
     const path = url.pathname || '/'
 
+    // o endereço tem de ser o da própria TV: um site com nome apontado para ela não passa
+    if ((host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) || fromSite(req, origins)) {
+      throw new HttpError(403, 'Origem não permitida.')
+    }
     if (method === 'OPTIONS') {
-      if (!origin || !isAllowed({ method, path, host, origin }, { port, origins })) throw new HttpError(403, 'Origem não permitida.')
       res.writeHead(204, {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
@@ -250,7 +262,6 @@ export function createTvServer(opts: TvServerOptions): Server {
       res.end()
       return
     }
-    if (!isAllowed({ method, path, host, origin }, { port, origins })) throw new HttpError(403, 'Origem não permitida.')
     // quem não podia já foi recusado; "file://" escrito aqui não é aceito por todos os navegadores
     if (origin) res.setHeader('Access-Control-Allow-Origin', '*')
 
