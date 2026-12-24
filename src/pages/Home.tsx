@@ -8,6 +8,7 @@ import Countdown from '../components/Countdown'
 import ErrorBox from '../components/ErrorBox'
 import Row from '../components/Row'
 import TrailerModal from '../components/TrailerModal'
+import { isTv } from '../lib/desktop'
 import { isAnime } from '../lib/list'
 import { resumeLeft } from '../lib/resume'
 import { currentSeason, seasonLabel } from '../lib/season'
@@ -62,7 +63,7 @@ export default function Home() {
   }, [idsKey])
 
   const hero = seasonQ.data?.find((m) => m.bannerImage) ?? seasonQ.data?.[0]
-  const heroTrailer = hero ? getVideoSources(hero).find((s) => s.kind === 'trailer') : undefined
+  const heroTrailer = hero && !isTv() ? getVideoSources(hero).find((s) => s.kind === 'trailer') : undefined
   const [showTrailer, setShowTrailer] = useState(false)
   const closeTrailer = useCallback(() => setShowTrailer(false), [])
 

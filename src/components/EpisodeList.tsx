@@ -7,7 +7,7 @@ import type { Media } from '../api/types'
 import { buildAniListEpisodes, parseStreamingEpisodes } from '../lib/episodes'
 import type { Episode, EpisodePage, OfficialEpisode } from '../lib/episodes'
 import { loadAddons, withBuiltInAddons } from '../lib/addons'
-import { desktop } from '../lib/desktop'
+import { desktop, isTv } from '../lib/desktop'
 import { parseFeed } from '../lib/feed'
 import type { FeedItem } from '../lib/feed'
 import { animeDoubt } from '../lib/doubt'
@@ -456,7 +456,7 @@ export default function EpisodeList({ media, startAt }: Props) {
                         </button>
                       </>
                     )}
-                    {off && (
+                    {off && !isTv() && (
                       <a className="episode-watch" href={off.url} target="_blank" rel="noopener noreferrer">
                         Assistir na {off.site} ↗
                       </a>

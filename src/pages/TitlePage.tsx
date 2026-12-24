@@ -11,6 +11,7 @@ import TrailerModal from '../components/TrailerModal'
 import VersionList from '../components/VersionList'
 import { addAddon, addonServes, fetchManifest, loadAddons, TORRENTIO_MANIFEST } from '../lib/addons'
 import type { Addon } from '../lib/addons'
+import { isTv } from '../lib/desktop'
 import { isFinished } from '../lib/resume'
 import { episodeSeen } from '../lib/seen'
 import { gatherTitleVersions } from '../lib/sources'
@@ -230,14 +231,14 @@ function Title({ title }: { title: TitleDetail }) {
                 </button>
               </>
             )}
-            {trailer && (
+            {trailer && !isTv() && (
               <button className="btn" onClick={() => setShowTrailer(true)}>
                 Trailer
               </button>
             )}
-            <a className="btn btn-ghost" href={`https://www.imdb.com/title/${title.id}/`} target="_blank" rel="noopener noreferrer">
+            {!isTv() && <a className="btn btn-ghost" href={`https://www.imdb.com/title/${title.id}/`} target="_blank" rel="noopener noreferrer">
               IMDb ↗
-            </a>
+            </a>}
           </div>
         </div>
       </section>

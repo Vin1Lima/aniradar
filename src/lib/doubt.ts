@@ -70,14 +70,19 @@ function episodeIn(text: string): { season: number; from: number; to: number } |
 }
 
 const SEASON = 'season|temporada|temp|stagione|saison|sezon|seizoen|сезон'
-const SEASON_FIRST = new RegExp(`(?<= )(?:s|t|(?:${SEASON}) ?)(\\d{1,2})(?= )(?! \\d{1,2} )`, 'g')
-const SEASON_LAST = new RegExp(`(?<! \\d{1,2} )(?<= )(\\d{1,2})[ao]? (?:${SEASON})(?= )`, 'g')
-const SEASON_ANY = new RegExp(`(?<= )(?:s|t|(?:${SEASON}) ?)\\d{1,2}(?= )|(?<= )\\d{1,2}[ao]? (?:${SEASON})(?= )`)
+// sem "olhar para trás" na expressão: os navegadores das TVs Samsung de 2017 e 2018 não entendem
+const SEASON_FIRST = new RegExp(` (?:s|t|(?:${SEASON}) ?)(\\d{1,2})(?= )(?! \\d{1,2} )`, 'g')
+/** o primeiro grupo é outro número logo antes ("1 2 3 temporada"): aí o nome cita várias */
+const SEASON_LAST = new RegExp(`( \\d{1,2})? (\\d{1,2})[ao]? (?:${SEASON})(?= )`, 'g')
+const SEASON_ANY = new RegExp(` (?:s|t|(?:${SEASON}) ?)\\d{1,2}(?= )| \\d{1,2}[ao]? (?:${SEASON})(?= )`)
 
 /** A temporada que um nome diz; null se não diz ou se cita várias ("S01-05", "Season 1 2 3"). */
 function seasonIn(text: string): number | null {
   if (!SEASON_ANY.test(text)) return null
-  const found = new Set([...text.matchAll(SEASON_FIRST), ...text.matchAll(SEASON_LAST)].map((m) => Number(m[1])))
+  const found = new Set([
+    ...[...text.matchAll(SEASON_FIRST)].map((m) => Number(m[1])),
+    ...[...text.matchAll(SEASON_LAST)].filter((m) => !m[1]).map((m) => Number(m[2])),
+  ])
   return found.size === 1 ? [...found][0] : null
 }
 

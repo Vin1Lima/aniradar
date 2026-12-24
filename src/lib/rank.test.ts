@@ -163,3 +163,30 @@ it('a versão suspeita fica no fim, mesmo com nota melhor, e diz por quê', () =
   expect(ranked.map((r) => r.version)).toEqual([dead, odd])
   expect(ranked[1].reasons[0]).toBe('parece ser um extra')
 })
+
+describe('na TV Samsung', () => {
+  const tv = { desktop: true, tv: true }
+  const v = (title: string, seeders = 50): Version => ({ key: title, source: 'Fonte', title, details: [], seeders, magnet: `magnet:${title}` })
+  const order = (...titles: string[]) => rankVersions(titles.map((t) => v(t)), tv).map((r) => r.version.title)
+
+  it('som que a TV não toca vai para o fim da fila, com o motivo', () => {
+    const list = [v('Filme 1080p DTS-HD MA Dublado', 900), v('Filme 720p AAC', 3)]
+    const ranked = rankVersions(list, tv)
+    expect(ranked.map((r) => r.version.title)).toEqual(['Filme 720p AAC', 'Filme 1080p DTS-HD MA Dublado'])
+    expect(ranked[1].reasons.join(' ')).toContain('som em DTS')
+    // no PC nada muda
+    expect(rankVersions(list, { desktop: true })[0].version.title).toBe('Filme 1080p DTS-HD MA Dublado')
+  })
+
+  it('TrueHD, FLAC, H.264 de 10 bits e DivX também', () => {
+    for (const bad of ['Filme 1080p TrueHD Atmos', 'Anime 1080p FLAC', 'Anime 1080p Hi10P', 'Anime 1080p x264 10bit', 'Filme XviD']) {
+      expect(order(bad, 'Filme 480p AAC')[0]).toBe('Filme 480p AAC')
+    }
+  })
+
+  it('HEVC de 10 bits e Dolby Digital tocam', () => {
+    for (const good of ['Filme 1080p HEVC 10bit', 'Filme 1080p DDP5.1 Atmos']) {
+      expect(order('Filme 480p AAC', good)[0]).toBe(good)
+    }
+  })
+})

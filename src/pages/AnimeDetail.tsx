@@ -8,6 +8,7 @@ import MalScore from '../components/MalScore'
 import NotFound from '../components/NotFound'
 import StatusControls from '../components/StatusControls'
 import VideoPlayer from '../components/VideoPlayer'
+import { isTv } from '../lib/desktop'
 import { seasonLabel } from '../lib/season'
 import { cleanDescription, displayTitle } from '../lib/text'
 import { useAsync } from '../lib/useAsync'
@@ -89,15 +90,16 @@ function Detail({ media }: { media: Media }) {
               </div>
             )}
 
-            {videos.length > 0 && (
+            {/* a TV não abre os sites oficiais nem os vídeos do YouTube dentro do app */}
+            {videos.length > 0 && !isTv() && (
               <>
                 <h2 className="section-title">Assistir</h2>
                 <VideoPlayer sources={videos} />
               </>
             )}
 
-            <h2 className="section-title">Onde assistir</h2>
-            {streaming.length === 0 ? (
+            {!isTv() && <h2 className="section-title">Onde assistir</h2>}
+            {isTv() ? null : streaming.length === 0 ? (
               <p className="hint">Nenhum link oficial conhecido.</p>
             ) : (
               <div className="watch-links">

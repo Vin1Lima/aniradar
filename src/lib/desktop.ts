@@ -75,9 +75,13 @@ export interface PlayerBridge {
 
 export interface DesktopBridge {
   desktop: true
-  /** onde o app roda: Windows (Electron) ou Android (Capacitor); pontes antigas não dizem */
-  platform?: 'windows' | 'android'
+  /** onde o app roda: Windows (Electron), Android (Capacitor) ou TV Samsung; pontes antigas não dizem */
+  platform?: 'windows' | 'android' | 'tv'
   helperUrl: string
+  /** só na TV: liga o serviço de torrent, que fecha sozinho quando ninguém usa. false: ele não abriu */
+  wake?(): Promise<boolean>
+  /** só na TV: false quando ela não deixa o serviço de torrent rodar (modelos antigos) */
+  torrents?(): boolean
   mpv: {
     status(): Promise<MpvStatus>
     choose(): Promise<MpvStatus>
@@ -114,6 +118,11 @@ declare global {
 export function desktop(): DesktopBridge | null {
   return typeof window !== 'undefined' && window.aniradar?.desktop ? window.aniradar : null
 }
+
+export const isTv = (): boolean => desktop()?.platform === 'tv'
+
+/** Dá para tocar torrent neste aparelho? Só algumas TVs antigas não deixam. */
+export const canTorrent = (): boolean => desktop()?.torrents?.() !== false
 
 const LANGS: Record<string, string> = {
   'pt-br': 'Português (Brasil)',

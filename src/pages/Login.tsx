@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { MIN_PASSWORD, useAccount } from '../lib/account/AccountProvider'
+import { isTv } from '../lib/desktop'
 import PosterWall from '../components/PosterWall'
 import { LegalSheet, type LegalDoc } from './Legal'
 
@@ -21,7 +22,8 @@ export function LoginScreen({
 }) {
   return (
     <main className="login">
-      <PosterWall />
+      {/* na TV, 40 capas de fundo pesam mais do que enfeitam */}
+      {!isTv() && <PosterWall />}
       <form className="login-card" onSubmit={onSubmit} aria-label={label}>
         <div className="login-head">
           <img className="login-mark" src="./icon.svg" alt="" />

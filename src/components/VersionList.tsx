@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { canTorrent, isTv } from '../lib/desktop'
 import { usePrefs } from '../lib/prefs'
 import { analyze, rankVersions } from '../lib/rank'
 import type { Ranked } from '../lib/rank'
@@ -47,8 +48,8 @@ export default function VersionList({ label, loadKey, gather, sources, canPlay, 
 
   const ranked: Ranked[] = result
     ? rankVersions(
-        result.versions.filter((v) => desktop || !v.url),
-        { desktop, preferDub: prefs.ptDub },
+        result.versions.filter((v) => (v.url ? desktop : canTorrent())),
+        { desktop, tv: isTv(), preferDub: prefs.ptDub },
       )
     : []
   const noDub = !!prefs.ptDub && ranked.length > 0 && !ranked.some((r) => analyze(r.version).ptDub)

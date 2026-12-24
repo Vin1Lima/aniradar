@@ -6,6 +6,8 @@ import type { Version } from './versions'
 export interface RankContext {
   /** no app de desktop o mpv toca qualquer formato; no site, o navegador não toca HEVC nem AV1 */
   desktop: boolean
+  /** TV Samsung: o player dela não toca alguns formatos de som e de vídeo */
+  tv?: boolean
   /** a pessoa ligou "Preferir dublado em português" */
   preferDub?: boolean
 }
@@ -41,6 +43,18 @@ const DUBBISH = /\bdual[- ]?(audio|áudio)|\bdual\b[ .-]*\d\.\d|\bdub(bed)?\b|\b
 const PT_MARK = /\b(pt-?br|ptbr)\b|portugu[eê]s\b|🇧🇷/i
 /** o texto fala de legendas: aí o português de PT_MARK é da legenda, não do áudio */
 const SUBS_TALK = /multi[- ]?subs?|\bsubs?\b|\besubs?\b|softsub|legenda/i
+
+/** O que a TV Samsung não toca: aí a versão vai para o fim da fila (o nome pode estar errado, então ela não some). */
+function tvBlock(v: Version, t: Traits): string | null {
+  const text = [v.title, ...v.details].join(' ')
+  const sound = text.match(/\b(dts|true-?hd|flac)(?=\b|-|x\b|hd\b)/i)
+  if (sound) return `som em ${sound[1].toUpperCase().replace('TRUE-HD', 'TRUEHD')}, que a TV não toca`
+  if (/\bhi10p?\b/i.test(text) || (t.codec === 'avc' && /\b10[- ]?bits?\b/i.test(text))) return 'H.264 de 10 bits, que a TV não toca'
+  if (/\b(xvid|divx)\b/i.test(text)) return 'vídeo em DivX, que a TV não toca'
+  return null
+}
+/** maior que qualquer soma das outras notas */
+const TV_BLOCK = 500
 
 export function analyze(v: Version): Traits {
   const text = [v.title, ...v.details].join(' ')
@@ -105,7 +119,7 @@ export function scoreVersion(v: Version, ctx: RankContext): Ranked {
 
   if (t.resolution === 1080) score += 25
   else if (t.resolution === 720) score += 15
-  else if (t.resolution === 2160) score += ctx.desktop ? 5 : -10
+  else if (t.resolution === 2160) score += ctx.desktop && !ctx.tv ? 5 : -10
   else if (t.resolution === null) score += 8
   if (t.resolution) reasons.push(t.resolution === 2160 ? '4K' : `${t.resolution}p`)
 
@@ -124,7 +138,13 @@ export function scoreVersion(v: Version, ctx: RankContext): Ranked {
   if (t.remux) score -= 5
 
   if (ctx.desktop) {
-    if (t.codec === 'av1') score -= 3
+    // só as TVs de 2020 em diante tocam AV1
+    if (t.codec === 'av1') score -= ctx.tv ? 25 : 3
+    const block = ctx.tv ? tvBlock(v, t) : null
+    if (block) {
+      score -= TV_BLOCK
+      reasons.push(block)
+    }
   } else if (t.codec === 'hevc' || t.codec === 'av1') {
     score -= 30
     reasons.push(`${t.codec.toUpperCase()} (o navegador pode não tocar)`)

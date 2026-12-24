@@ -2,7 +2,7 @@ import type { TorrentFile, TorrentInfo } from '../../helper/types.ts'
 
 export type { TorrentFile, TorrentInfo }
 
-import { desktop } from './desktop'
+import { desktop, isTv } from './desktop'
 
 /** No app de desktop o ajudante roda por dentro, numa porta escolhida na hora. */
 export const HELPER_URL = desktop()?.helperUrl || 'http://127.0.0.1:8787'
@@ -30,6 +30,8 @@ async function fail(res: Response): Promise<never> {
 
 /** true quando o ajudante local está respondendo. Nunca rejeita. */
 export async function helperOnline(): Promise<boolean> {
+  const wake = desktop()?.wake
+  if (wake) return wake()
   try {
     const res = await fetch(`${HELPER_URL}/status`, { signal: AbortSignal.timeout(1500) })
     return res.ok
@@ -46,6 +48,10 @@ export async function fetchFeedText(url: string): Promise<string> {
 
 /** O XML de um feed: pelo ajudante quando ligado (sem bloqueio de CORS), senão direto. */
 export async function loadFeedXml(url: string): Promise<string> {
+  if (isTv()) {
+    const direct = await download(url)
+    if (direct) return direct.text()
+  }
   if (await helperOnline()) return fetchFeedText(url)
   try {
     const res = await fetch(url)
@@ -56,8 +62,22 @@ export async function loadFeedXml(url: string): Promise<string> {
   }
 }
 
-export async function addTorrent(input: { magnet: string } | { url: string } | File): Promise<string> {
-  const isFile = typeof File !== 'undefined' && input instanceof File
+/** O serviço da TV roda num Node antigo, que não reconhece os certificados novos; a página da TV reconhece. */
+async function download(url: string): Promise<Response | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000) })
+    return res.ok ? res : null
+  } catch {
+    return null
+  }
+}
+
+export async function addTorrent(input: { magnet: string } | { url: string } | Blob): Promise<string> {
+  if (isTv() && 'url' in input) {
+    const file = await download(input.url)
+    if (file) return addTorrent(await file.blob())
+  }
+  const isFile = typeof Blob !== 'undefined' && input instanceof Blob
   const res = await fetch(`${HELPER_URL}/torrents`, {
     method: 'POST',
     headers: { 'Content-Type': isFile ? 'application/x-bittorrent' : 'application/json' },

@@ -81,8 +81,9 @@ export default function DesktopPlayer({
   onNext,
 }: Props) {
   const bridge = desktop()!
-  // no celular o player é o nativo do próprio app; no Windows, o mpv
-  const playerName = bridge.platform === 'android' ? 'player' : 'mpv'
+  // no celular e na TV o player é o do próprio aparelho; no Windows, o mpv
+  const tv = bridge.platform === 'tv'
+  const playerName = tv || bridge.platform === 'android' ? 'player' : 'mpv'
   const [mpv, setMpv] = useState<MpvStatus | null>(null)
   const [info, setInfo] = useState<TorrentInfo | null>(null)
   const [failures, setFailures] = useState(0)
@@ -261,7 +262,7 @@ export default function DesktopPlayer({
             </>
           )}
         </span>
-        {launched && !error && (
+        {launched && !error && !tv && (
           <button className="btn btn-small" onClick={() => void bridge.mpv.show()}>
             Mostrar o player
           </button>
@@ -283,7 +284,7 @@ export default function DesktopPlayer({
             ? 'Fechar o player também para o download. O torrent envia pedaços para outros peers enquanto baixa.'
             : 'Fechar o player encerra o vídeo.'}
         </span>
-        {link && <a href={link}>Abrir no cliente de torrent ↗</a>}
+        {link && !tv && <a href={link}>Abrir no cliente de torrent ↗</a>}
       </div>
     </section>
   )

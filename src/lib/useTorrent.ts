@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isTv } from './desktop'
 import { addTorrent, helperOnline, removeTorrent } from './helper'
 import type { TorrentFile } from './helper'
 
@@ -68,7 +69,11 @@ export function useTorrent() {
       }
       waitingRef.current = my
       if (!(await helperOnline())) {
-        throw new HelperOffError('O ajudante está desligado. Ligue com "npm run torrent" e tente de novo.')
+        throw new HelperOffError(
+          isTv()
+            ? 'O serviço de torrent da TV não abriu. Feche o ViStream, abra de novo e tente outra vez.'
+            : 'O ajudante está desligado. Ligue com "npm run torrent" e tente de novo.',
+        )
       }
       if (my !== runRef.current) return false
       const infoHash = await addTorrent(source)

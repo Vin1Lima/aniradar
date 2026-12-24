@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { desktop } from './desktop'
+import { canTorrent, desktop, isTv } from './desktop'
 import { helperOnline } from './helper'
 import { readPrefs } from './prefs'
 import { rankVersions } from './rank'
@@ -46,6 +46,9 @@ export type NextOf = (target: PlayTarget) => NextUp | null
  */
 const notTheVersion = (err: unknown) =>
   err instanceof HelperOffError || [409, 507].includes((err as { status?: number } | null)?.status ?? 0)
+
+const OLD_TV =
+  'Esta TV não deixa o ViStream tocar torrents. Aqui só funcionam as versões que vêm prontas de um add-on, sem torrent.'
 
 interface Session {
   target: PlayTarget
@@ -230,14 +233,16 @@ export function useAutoPlay(show?: WatchedShow) {
       const found = await gather()
       if (my !== run.current) return
       const ranked = rankVersions(
-        found.versions.filter((v) => isDesktop || !v.url),
-        { desktop: isDesktop, preferDub: readPrefs(localStorage).ptDub },
+        found.versions.filter((v) => (v.url ? isDesktop : canTorrent())),
+        { desktop: isDesktop, tv: isTv(), preferDub: readPrefs(localStorage).ptDub },
       )
       // sem nenhuma versão, ou sem como tocar aqui (site sem ajudante): mostra a lista
       if (ranked.length === 0 || (!helperUp && !ranked.some((r) => r.version.url))) {
         if (ranked.length === 0) {
           setError(
-            found.noAddon
+            !canTorrent() && found.versions.length > 0
+              ? OLD_TV
+              : found.noAddon
               ? 'Nenhum add-on seu busca filmes e séries. Adicione o Torrentio na página Torrents.'
               : `Nenhuma versão encontrada para ${target.label}.`,
           )
