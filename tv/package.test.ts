@@ -21,7 +21,7 @@ it('leva tudo o que a página e o config.xml pedem', () => {
     ...[...text('index.html').matchAll(/(?:src|href)="([^"$]+)"/g)].map((m) => m[1]),
     ...[...text('config.xml').matchAll(/src="([^"]+)"/g)].map((m) => m[1]),
     ...[...text('app.css').matchAll(/url\(["']?([^"')]+)/g)].map((m) => m[1].replace('./', '')),
-  ]
+  ].filter((name) => !name.startsWith('data:'))
   expect(asked.length).toBeGreaterThan(6)
   for (const name of asked) expect(Object.keys(files)).toContain(name)
 })

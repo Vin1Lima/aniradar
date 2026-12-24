@@ -110,10 +110,10 @@ function Remote() {
   const onKey: KeyHandler = (key, e) => {
     const editing = focus.editing()
     if (key === 'back') {
-      const modal = document.querySelector('[aria-modal="true"]')
+      const modal = document.querySelector<HTMLElement>('[aria-modal="true"] button')
       if (editing) focus.stopEditing()
-      // as janelas que também existem no PC fecham com Esc
-      else if (modal) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      // as janelas que também existem no PC: o primeiro botão delas é o de fechar
+      else if (modal) modal.click()
       else if (pathname === '/') setLeaving(true)
       else if ((history.state as { idx?: number } | null)?.idx) navigate(-1)
       else navigate('/', { replace: true })

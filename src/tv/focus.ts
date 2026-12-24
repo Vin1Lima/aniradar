@@ -175,8 +175,9 @@ export function createFocus({
   /** O foco nunca se perde: ao abrir uma página ou janela, e quando o botão focado some. */
   function ensure(now = false): void {
     if (location.hash !== path) {
+      // só os filtros mudaram ("?genero=…"): é a mesma página
+      if (location.hash.split('?')[0] !== path.split('?')[0]) touched = false
       path = location.hash
-      touched = false
       lostAt = 0
     }
     const here = scope()
@@ -184,11 +185,10 @@ export function createFocus({
     const kept = from && (from.hasAttribute('data-holder') || (visible(from) && !(from as HTMLButtonElement).disabled))
     if (kept) {
       lostAt = 0
-      // a página ainda estava chegando: o botão de continuar é melhor que o que já tinha foco
+      // a página ainda estava chegando: o que veio agora pode ser melhor que o que já tinha foco
       if (touched || editing || here !== document.body || memory[path] || !zoneOf(from) || zoneOf(from)!.getAttribute('data-zone') === 'nav') return
-      if (from.classList.contains('btn-big')) return
-      const big = usable(main() ?? here, '.btn-big')[0]
-      if (big) put(big)
+      const better = first(main() ?? here)
+      if (better && better !== from) put(better)
       return
     }
     if (here !== document.body) {

@@ -129,6 +129,26 @@ it('o botão de continuar chega depois e pega o foco, se a pessoa ainda não mex
   expect(focus()).toBe('add')
 })
 
+it('os filmes chegaram antes do destaque: o foco sobe para ele quando aparece', () => {
+  page('<main data-zone="main"><a id="film" class="card-link" href="#f" data-box="300 1800 200 300"></a></main>')
+  f.ensure()
+  expect(focus()).toBe('film')
+  document.querySelector('main')!.insertAdjacentHTML('afterbegin', '<section class="hero"><a id="hero" class="btn" href="#h" data-box="300 300 200 60"></a></section>')
+  f.ensure()
+  expect(focus()).toBe('hero')
+})
+
+it('escolher um filtro muda o endereço, mas não tira o foco do filtro', () => {
+  location.hash = '#/filmes'
+  page('<main data-zone="main"><select id="s" data-box="300 100 200 60"></select><button id="x" data-box="600 100 200 60"></button></main>')
+  at('x')
+  f.move('left')
+  location.hash = '#/filmes?genero=Drama'
+  document.querySelector('main')!.insertAdjacentHTML('beforeend', '<a id="c" class="card-link" href="#1" data-box="300 300 200 300"></a>')
+  f.ensure()
+  expect(focus()).toBe('s')
+})
+
 it('chegar num campo de texto não abre o teclado; OK abre, e sair fecha', () => {
   page('<main data-zone="main"><button id="b" data-box="300 100 200 60"></button><input id="i" data-box="300 200 200 60"></main>')
   at('b')

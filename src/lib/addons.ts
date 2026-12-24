@@ -5,6 +5,7 @@ import { parseSize } from './feed'
 import { fetchFeedText, helperOnline } from './helper'
 import { buildMagnet } from './magnet'
 import { noteWrite } from './account/writes'
+import { isTv } from './desktop'
 
 export interface Addon {
   id: string
@@ -46,7 +47,9 @@ export const isErai = (a: Addon) => a.id === ERAI_ADDON.id || a.base.replace('lo
  * Só a embutida deste computador fica quieta quando não responde: a adicionada avisa.
  */
 export function withBuiltInAddons(list: Addon[]): Addon[] {
-  if (!list.some(isErai)) return [...list, ERAI_ADDON]
+  // na TV não há add-on rodando no próprio aparelho: esperar por ele só atrasa
+  if (isTv()) list = list.filter((a) => a.base.replace('localhost', '127.0.0.1') !== ERAI_ADDON.base)
+  else if (!list.some(isErai)) return [...list, ERAI_ADDON]
   return list.map((a) =>
     isErai(a)
       ? { ...a, name: ERAI_ADDON.name, idPrefixes: ERAI_ADDON.idPrefixes, ...(a.base === ERAI_ADDON.base ? { builtIn: true } : {}) }

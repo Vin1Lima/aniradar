@@ -184,3 +184,16 @@ describe('withBuiltInAddons', () => {
     expect(list[0].builtIn).toBeUndefined()
   })
 })
+
+it('na TV a Erai-raws do próprio aparelho não existe; a de um túnel vale', () => {
+  window.aniradar = { desktop: true, platform: 'tv' } as never
+  try {
+    const mine = { id: 'x', name: 'X', manifestUrl: 'https://x/manifest.json', base: 'https://x' }
+    expect(withBuiltInAddons([mine])).toEqual([mine])
+    expect(withBuiltInAddons([mine, ERAI_ADDON])).toEqual([mine])
+    const tunnel = { ...ERAI_ADDON, base: 'https://erai.trycloudflare.com', manifestUrl: 'https://erai.trycloudflare.com/manifest.json' }
+    expect(withBuiltInAddons([tunnel])).toHaveLength(1)
+  } finally {
+    delete window.aniradar
+  }
+})

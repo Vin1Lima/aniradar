@@ -124,6 +124,7 @@ function FeedStatus({
 }) {
   if (state.status === 'off') {
     if (hasAddons) return null
+    if (isTv()) return <p className="hint episode-feed">Para assistir, adicione um add-on em Ajustes.</p>
     return (
       <p className="hint episode-feed">
         Para assistir, adicione um add-on do Stremio (como o Torrentio) ou marque um feed com “★ Abrir sempre este
