@@ -72,12 +72,15 @@ interface Reader {
   /** posição no torrent inteiro */
   pos: number
   end: number
+  /** só serve inteiro (um pedido de legenda), em vez de ir andando como o vídeo */
+  whole?: boolean
   wake: () => void
 }
 
 interface Window {
   from: number
   to: number
+  whole: boolean
 }
 
 const sha1 = (b: Buffer) => createHash('sha1').update(b).digest('hex')
@@ -114,7 +117,7 @@ function createTorrent(parsed: Parsed, opts: EngineOptions, notify: () => void) 
     const ahead = Math.max(1, Math.floor((opts.limit * 0.75) / active.length / meta.pieceLength!))
     return active.map((r) => {
       const from = pieceOf(r.pos)
-      return { from, to: Math.min(pieceOf(r.end), from + ahead - 1) }
+      return { from, to: r.whole ? pieceOf(r.end) : Math.min(pieceOf(r.end), from + ahead - 1), whole: !!r.whole }
     })
   }
 
@@ -198,7 +201,7 @@ function createTorrent(parsed: Parsed, opts: EngineOptions, notify: () => void) 
     for (const w of list) {
       for (let i = w.from; i <= w.to; i++) {
         if (store.has(i) || !wire.peerPieces[i]) continue
-        while (wire.requests.length < depth && ask(wire, i, i < w.from + 2));
+        while (wire.requests.length < depth && ask(wire, i, w.whole || i < w.from + 2));
         if (wire.requests.length >= depth) return
       }
     }
@@ -449,6 +452,7 @@ function createTorrent(parsed: Parsed, opts: EngineOptions, notify: () => void) 
           const reader: Reader = {
             pos: from,
             end: to,
+            whole: true,
             wake() {
               const data = copy(from, to)
               if (!data || answered) return

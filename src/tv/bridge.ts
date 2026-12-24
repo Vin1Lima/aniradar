@@ -27,6 +27,9 @@ export interface TvStore {
   show(): void
 }
 
+/** O painel do vídeo anterior manda parar um pouco antes de o novo se apresentar: a tela espera por ele. */
+const CLOSE_MS = 300
+
 export function createTvBridge(
   makePlayer: (events: TvPlayerEvents) => TvPlayer,
   service: TvService,
@@ -80,7 +83,7 @@ export function createTvBridge(
         player.close()
         clearTimeout(closing)
         // na troca de versão, o app manda parar e logo prepara a próxima: a tela não pode piscar
-        closing = setTimeout(() => set({ session: null, error: null, skip: null }), 0)
+        closing = setTimeout(() => set({ session: null, error: null, skip: null }), CLOSE_MS)
       },
       show: async () => {},
       onEvent(cb) {

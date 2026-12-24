@@ -179,7 +179,8 @@ export function createTvPlayer(video: Video, events: TvPlayerEvents): TvPlayer {
 
   /** Uma vez por vídeo, com ele já tocando e as faixas conhecidas: o áudio e a legenda que começam ligados. */
   function decide() {
-    if (decided || waiting > 0 || !view.state.started || failed) return
+    // durante um pulo a TV não diz que faixas há
+    if (decided || waiting > 0 || !view.state.started || view.state.seeking || failed) return
     decided = true
     sources = {}
     audioIndex = {}
@@ -359,6 +360,7 @@ export function createTvPlayer(video: Video, events: TvPlayerEvents): TvPlayer {
           if (seekTimer) return
           clock = { time: view.state.time, at: Date.now() }
           set({ seeking: false })
+          decide()
         }),
       ended: () => mine(() => set({ ended: true, buffering: false, time: view.state.duration ?? view.state.time }, { lines: NO_LINES })),
       error: (message) => fail(my, message),

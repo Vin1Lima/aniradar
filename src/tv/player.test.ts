@@ -251,3 +251,20 @@ it('fechar para tudo e volta ao estado inicial', async () => {
   await flush(10_000)
   expect(asked.length).toBe(n)
 })
+
+it('as faixas chegam no meio de um pulo, quando a TV não as mostra: espera o pulo acabar para escolher', async () => {
+  routes[`/subs/${HASH}/0`] = mkv({ ready: false })
+  const audio: VideoTrack[] = []
+  const v = fakeVideo(audio)
+  const { player } = start(v, { dub: true })
+  v.on.ready(1400)
+  v.on.time(0.5)
+  player.command({ type: 'seek', to: 200 })
+  routes[`/subs/${HASH}/0`] = mkv({ subs: [] })
+  await flush(5000)
+  expect(v.did).toContain('seek 200')
+  audio.push(...AUDIO)
+  v.on.seeked()
+  await flush(1000)
+  expect(chosen(player, 'audio')).toBe('Dublado')
+})

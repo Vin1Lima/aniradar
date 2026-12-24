@@ -72,10 +72,18 @@ async function download(url: string): Promise<Response | null> {
   }
 }
 
-export async function addTorrent(input: { magnet: string } | { url: string } | Blob): Promise<string> {
+/**
+ * `wanted`: ainda se quer este torrent? Na TV o .torrent é baixado antes, e nesse meio-tempo a pessoa pode ter
+ * aberto outro vídeo; entregar o antigo derrubaria o novo. Nesse caso devolve null.
+ */
+export function addTorrent(input: { magnet: string } | { url: string } | Blob): Promise<string>
+export function addTorrent(input: { magnet: string } | { url: string } | Blob, wanted: () => boolean): Promise<string | null>
+export async function addTorrent(input: { magnet: string } | { url: string } | Blob, wanted?: () => boolean): Promise<string | null> {
   if (isTv() && 'url' in input) {
     const file = await download(input.url)
-    if (file) return addTorrent(await file.blob())
+    const body = file && (await file.blob())
+    if (wanted && !wanted()) return null
+    if (body) return addTorrent(body)
   }
   const isFile = typeof Blob !== 'undefined' && input instanceof Blob
   const res = await fetch(`${HELPER_URL}/torrents`, {

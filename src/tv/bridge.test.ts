@@ -81,3 +81,19 @@ it('os trechos de pular valem só para o vídeo deles', () => {
   expect(store.get().skip?.auto).toBe(true)
   store.next()
 })
+
+it('o painel do episódio anterior sai um pouco depois: a tela não pisca e os trechos do novo ficam', () => {
+  vi.useFakeTimers()
+  const { bridge, store } = make()
+  void bridge.mpv.prepare({ title: 'Ep 2' })
+  void bridge.mpv.parts!({ title: 'Ep 2', parts: [], auto: true })
+  const seen: unknown[] = []
+  store.subscribe(() => seen.push(store.get().session?.title ?? null))
+  void bridge.mpv.stop()
+  vi.advanceTimersByTime(100)
+  void bridge.mpv.prepare({ title: 'Ep 2' })
+  vi.runAllTimers()
+  expect(seen).toEqual(['Ep 2'])
+  expect(store.get().skip?.auto).toBe(true)
+  vi.useRealTimers()
+})

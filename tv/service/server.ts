@@ -159,8 +159,12 @@ export function createTvServer(opts: TvServerOptions): Server {
     })
   }
 
+  let asked = 0
   function addTorrent(req: IncomingMessage): Promise<string> {
+    const my = ++asked
     return readInput(req).then((input) => {
+      // demorou a baixar e já pediram outro: este não pode derrubar o novo
+      if (my !== asked) throw new HttpError(409, 'Outro vídeo foi aberto.')
       if (current) void drop(current)
       return engine.add(input).then(
         (hash) => {

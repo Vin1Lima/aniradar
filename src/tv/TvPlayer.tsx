@@ -98,11 +98,13 @@ function Screen() {
   // avisos: troca automática de versão, som que a TV não toca
   const say = notice ?? session.notice
   useEffect(() => {
-    if (!say) return
-    setToast(say)
+    if (say) setToast(say)
+  }, [say])
+  useEffect(() => {
+    if (!toast) return
     const t = setTimeout(() => setToast(null), NOTICE_MS)
     return () => clearTimeout(t)
-  }, [say])
+  }, [toast])
 
   /* ---------- onde parou ---------- */
   const stateRef = useRef(state)
@@ -181,8 +183,6 @@ function Screen() {
     skipped.current[key] = true
     setToast(part.kind === 'intro' ? 'Abertura pulada' : 'Recapitulação pulada')
     command({ type: 'seek', to: part.end })
-    const t = setTimeout(() => setToast(null), NOTICE_MS)
-    return () => clearTimeout(t)
   }, [auto, part, command])
 
   // acabou: passa para o próximo sozinho; sem próximo, volta para a página

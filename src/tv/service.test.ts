@@ -72,3 +72,17 @@ it('fora da TV (teste no PC) não há o que abrir: só pergunta', async () => {
   expect(await s.wake()).toBe(false)
   expect(s.supported()).toBe(true)
 })
+
+it('a TV disse que recusou, mas o serviço apareceu bem depois: o torrent volta a valer', async () => {
+  let up = false
+  const launch = vi.fn(async () => {
+    throw new Error('já aberto')
+  })
+  const s = createService({ online: async () => up, launch })
+  const first = s.wake()
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(await first).toBe(false)
+  up = true
+  expect(await s.wake()).toBe(true)
+  expect(s.supported()).toBe(true)
+})

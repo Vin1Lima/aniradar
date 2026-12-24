@@ -21,8 +21,14 @@ export function createService({ online, launch, waitMs = 12_000 }: Options): TvS
   let pending: Promise<boolean> | null = null
   let refused = false
 
+  /** respondeu: o que a TV disse antes, ao abrir, não importa mais */
+  const found = () => {
+    refused = false
+    return true
+  }
+
   async function start(): Promise<boolean> {
-    if (await online()) return true
+    if (await online()) return found()
     if (!launch || refused) return false
     let failed = false
     await launch().catch(() => {
@@ -31,7 +37,7 @@ export function createService({ online, launch, waitMs = 12_000 }: Options): TvS
     // algumas TVs dizem que deu erro mesmo tendo aberto: a resposta do serviço é que vale
     const until = Date.now() + (failed ? REFUSED_MS : waitMs)
     while (Date.now() < until) {
-      if (await online()) return true
+      if (await online()) return found()
       await new Promise((r) => setTimeout(r, EVERY_MS))
     }
     refused = failed

@@ -209,3 +209,12 @@ it('a tela da TV não apaga com o vídeo tocando, e pode apagar em pausa', () =>
   update({ paused: true })
   expect(awake).toHaveBeenLastCalledWith(false)
 })
+
+it('o aviso de abertura pulada some sozinho', () => {
+  open({}, {}, { title: 'Ep 1', auto: true, parts: [{ kind: 'intro', start: 290, end: 380, length: 1400 }] })
+  expect(screen.getByText('Abertura pulada')).toBeInTheDocument()
+  update({ time: 381 })
+  expect(screen.getByText('Abertura pulada')).toBeInTheDocument()
+  act(() => void vi.advanceTimersByTime(7000))
+  expect(screen.queryByText('Abertura pulada')).toBeNull()
+})

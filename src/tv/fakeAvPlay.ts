@@ -101,7 +101,7 @@ export function fakeAvPlay(tracks: { index: number; type: string; extra_info: st
       fake.silent = on
     },
     suspend: () => need('suspend', 'READY', 'PLAYING', 'PAUSED'),
-    restore: () => need('restore', 'READY', 'PLAYING', 'PAUSED'),
+    restore: () => need('restore', 'NONE', 'PLAYING', 'PAUSED'),
   }
   return { api, fake }
 }

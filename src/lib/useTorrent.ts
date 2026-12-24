@@ -76,7 +76,8 @@ export function useTorrent() {
         )
       }
       if (my !== runRef.current) return false
-      const infoHash = await addTorrent(source)
+      const infoHash = await (isTv() ? addTorrent(source, () => my === runRef.current) : addTorrent(source))
+      if (infoHash === null) return false
       if (my !== runRef.current) {
         // um pedido mais novo já troca o torrent no ajudante (que só tem um por vez) e pode ser o mesmo
         if (waitingRef.current !== runRef.current && activeRef.current !== infoHash) void removeTorrent(infoHash)

@@ -68,6 +68,20 @@ describe('servidor da TV', () => {
     expect(Buffer.from(await all.arrayBuffer()).equals(mkv)).toBe(true)
   })
 
+  it('um pedido antigo que demorou não tira o torrent pedido depois', async () => {
+    let answer: () => void = () => {}
+    const site = http.createServer((_, res) => (answer = () => res.end(makeTorrent([{ path: ['Velho.mkv'], data: noise(40_000) }], 16 * 1024).torrent)))
+    await new Promise<void>((r) => site.listen(0, '127.0.0.1', r))
+    const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}/velho.torrent`
+    const old = fetch(`${base}/torrents`, { method: 'POST', headers: { ...APP, 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) })
+    await new Promise((r) => setTimeout(r, 50))
+    const { infoHash } = (await (await add()).json()) as { infoHash: string }
+    answer()
+    expect((await old).status).toBe(409)
+    expect((await fetch(`${base}/torrents/${infoHash}`, { headers: APP })).status).toBe(200)
+    site.close()
+  })
+
   it('entrega as faixas de legenda e as falas', async () => {
     const { infoHash } = (await (await add()).json()) as { infoHash: string }
     await (await fetch(`${base}/stream/${infoHash}/0`)).arrayBuffer()

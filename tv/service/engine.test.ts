@@ -86,6 +86,20 @@ describe('motor de torrent da TV', () => {
     expect(s.asked.filter((p) => p < 45).length).toBeLessThan(12)
   })
 
+  it('um trecho que cruza pedaços chega inteiro, mesmo com pouca memória e o vídeo tocando', async () => {
+    const fake = film(20)
+    await start(fake, {}, 3 * PIECE)
+    const hash = await engine.add(fake.torrent)
+    const file = engine.open(hash, 0)!
+    const playing = file.createStream({ start: 0, end: fake.data.length - 1 })
+    const at = 10 * PIECE - 500
+    let got: Buffer | null = null
+    file.fetch(at, 2 * PIECE, (b) => (got = b))
+    await until(() => !!got)
+    playing.close()
+    expect(got!.equals(fake.data.subarray(at, at + 2 * PIECE))).toBe(true)
+  })
+
   it('joga fora um pedaço estragado e pede de novo', async () => {
     const fake = film(3)
     await start(fake, { bad: [1] })

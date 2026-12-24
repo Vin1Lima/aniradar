@@ -74,9 +74,20 @@ export function createAvPlay(api: AvPlayApi): Video {
   let audioWanted: number | null = null
   let textWanted: number | null | undefined
   let failed = false
+  /** muda a cada pulo: só a resposta do último vale */
+  let jumps = 0
+  /** lugar de onde continuar, quando a TV só pula com o vídeo já andando */
+  let retry: number | null = null
+  /** voltando ao lugar guardado: o tempo do começo do vídeo não interessa a ninguém */
+  let returning = false
+  let finished = false
+  /** o app saiu da tela (tecla Home) */
+  let hidden = false
+  let suspended = false
 
   const state = () => api.getState()
   const active = () => ['READY', 'PLAYING', 'PAUSED'].indexOf(state()) >= 0
+  const onScreen = () => ['PLAYING', 'PAUSED'].indexOf(state()) >= 0
   /** Uma chamada que a TV recusou não derruba o app. */
   const attempt = (fn: () => void): boolean => {
     try {
@@ -95,7 +106,12 @@ export function createAvPlay(api: AvPlayApi): Video {
 
   /** Põe em prática o que foi pedido enquanto a TV não podia atender. */
   function settle() {
-    if (seeking || failed || !active()) return
+    if (seeking || failed) return
+    if (hidden) {
+      if (!suspended && onScreen()) suspended = attempt(() => api.suspend())
+      return
+    }
+    if (!active()) return
     if (target !== null) return jump()
     if (wantPlay && state() !== 'PLAYING') attempt(() => api.play())
     if (audioWanted !== null && state() === 'PLAYING') {
@@ -114,16 +130,23 @@ export function createAvPlay(api: AvPlayApi): Video {
 
   function jump(first = false) {
     const my = run
+    const id = ++jumps
     const to = target!
     target = null
     seeking = true
+    finished = false
     let over = false
     const done = (ok: boolean) => {
-      if (over) return
+      if (my !== run || id !== jumps) return
+      if (over) {
+        // respondeu depois do prazo: só agora a TV volta a aceitar pedidos
+        if (ok) retry = null
+        return settle()
+      }
       over = true
       clearTimeout(timer)
-      if (my !== run) return
       seeking = false
+      returning = false
       // recusado antes de tocar: algumas TVs só pulam com o vídeo já andando
       if (!ok && first && target === null) retry = to
       const last = target === null
@@ -133,18 +156,21 @@ export function createAvPlay(api: AvPlayApi): Video {
     timer = setTimeout(() => done(false), SEEK_TIMEOUT_MS)
     if (!attempt(() => api.seekTo(Math.round(to * 1000), () => done(true), () => done(false)))) done(false)
   }
-  let retry: number | null = null
 
   function reset() {
+    const wasSuspended = suspended
     run++
     clearTimeout(timer)
     seeking = false
     target = null
     retry = null
+    returning = false
+    finished = false
+    suspended = false
     audioWanted = null
     textWanted = undefined
     failed = false
-    if (state() !== 'NONE') {
+    if (state() !== 'NONE' || wasSuspended) {
       attempt(() => api.stop())
       attempt(() => api.close())
     }
@@ -198,15 +224,20 @@ export function createAvPlay(api: AvPlayApi): Video {
           onbufferingprogress: (p) => mine() && events.buffering(p),
           onbufferingcomplete: () => mine() && events.buffering(null),
           oncurrentplaytime: (ms) => {
-            if (!mine() || failed) return
-            events.time(ms / 1000)
+            if (!mine() || failed || finished || returning) return
             if (retry !== null) {
+              returning = true
               target = retry
               retry = null
-              settle()
+              return settle()
             }
+            events.time(ms / 1000)
           },
-          onstreamcompleted: () => mine() && events.ended(),
+          onstreamcompleted: () => {
+            if (!mine()) return
+            finished = true
+            events.ended()
+          },
           onerror: (name) => mine() && fail(name),
           onsubtitlechange: (duration, text) => mine() && events.text(String(text ?? ''), Number(duration) / 1000 || 4),
         })
@@ -240,11 +271,16 @@ export function createAvPlay(api: AvPlayApi): Video {
       settle()
     },
     suspend() {
-      if (active()) attempt(() => api.suspend())
+      hidden = true
+      settle()
     },
     resume() {
-      if (!on || state() === 'NONE') return
-      if (!attempt(() => api.restore())) fail('restore')
+      hidden = false
+      if (!on) return
+      // só se retoma o que foi suspenso: a TV recusa o resto, e o vídeo pareceria com defeito
+      const back = suspended
+      suspended = false
+      if (back && !attempt(() => api.restore())) fail('restore')
       else settle()
     },
     close() {
