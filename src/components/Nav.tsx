@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom'
 import { useAccount } from '../lib/account/AccountProvider'
 
 // ícones de traço único, no mesmo peso do texto
-const ICONS: Record<string, string> = {
+export const ICONS: Record<string, string> = {
   home: 'M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z',
   anime: 'M12 3.5 14.3 9l5.7.4-4.4 3.7 1.4 5.6L12 15.6l-5 3.1 1.4-5.6L4 9.4 9.7 9z',
   movie: 'M4 6h16v12H4zM4 9.5h16M4 14.5h16M8 6v3.5M12 6v3.5M16 6v3.5M8 14.5V18M12 14.5V18M16 14.5V18',

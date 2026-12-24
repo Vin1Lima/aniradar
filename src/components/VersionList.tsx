@@ -60,7 +60,7 @@ export default function VersionList({ label, loadKey, gather, sources, canPlay, 
       {result?.noKitsu && <p className="hint">Os add-ons não conseguem buscar este anime (ele não está no Kitsu).</p>}
       {result?.noAddon && (
         <p className="hint">
-          Nenhum add-on seu busca filmes e séries. Adicione o Torrentio na página <a href="#/torrents">Torrents</a>.
+          Nenhum add-on seu busca filmes e séries. Adicione o Torrentio {isTv() ? 'em Ajustes' : <>na página <a href="#/torrents">Torrents</a></>}.
         </p>
       )}
       {result?.failed.map((name) => (

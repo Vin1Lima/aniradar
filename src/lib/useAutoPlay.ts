@@ -243,7 +243,7 @@ export function useAutoPlay(show?: WatchedShow) {
             !canTorrent() && found.versions.length > 0
               ? OLD_TV
               : found.noAddon
-              ? 'Nenhum add-on seu busca filmes e séries. Adicione o Torrentio na página Torrents.'
+              ? `Nenhum add-on seu busca filmes e séries. Adicione o Torrentio ${isTv() ? 'em Ajustes' : 'na página Torrents'}.`
               : `Nenhuma versão encontrada para ${target.label}.`,
           )
         }

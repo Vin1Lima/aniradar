@@ -1,0 +1,168 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createFocus } from './focus'
+
+/** Cada elemento diz onde está em data-box="esquerda topo largura altura" (o jsdom não calcula tela). */
+const rect = (el: Element) => {
+  const [left, top, width, height] = (el.getAttribute('data-box') ?? '0 0 0 0').split(' ').map(Number)
+  return { left, top, right: left + width, bottom: top + height, width, height } as DOMRect
+}
+const focus = () => document.activeElement?.id
+let f: ReturnType<typeof createFocus>
+const page = (html: string) => {
+  document.body.innerHTML = html
+  f = createFocus({ rect, size: () => ({ width: 1920, height: 1080 }) })
+}
+const at = (id: string) => document.getElementById(id)!.focus()
+
+beforeEach(() => {
+  location.hash = '#/'
+  window.scrollBy = vi.fn() as never
+})
+afterEach(() => void (document.body.innerHTML = ''))
+
+const HOME = `
+  <nav data-zone="nav"><a id="n1" href="#/" data-box="0 100 200 60"></a><a id="n2" class="active" href="#/a" data-box="0 200 200 60"></a></nav>
+  <main data-zone="main">
+    <div class="row-scroll"><a id="a1" href="#1" data-box="250 100 200 300"></a><a id="a2" href="#2" data-box="500 100 200 300"></a><a id="a9" href="#9" data-box="2500 100 200 300"></a></div>
+    <div class="row-scroll"><a id="b1" href="#3" data-box="250 500 200 300"></a><a id="b2" href="#4" data-box="500 500 200 300"></a></div>
+    <button id="off" disabled data-box="750 500 200 60"></button><button id="hidden" data-box="0 0 0 0"></button>
+  </main>`
+
+it('anda pelas capas nas quatro direções', () => {
+  page(HOME)
+  at('a1')
+  f.move('right')
+  expect(focus()).toBe('a2')
+  f.move('down')
+  expect(focus()).toBe('b2')
+  f.move('left')
+  expect(focus()).toBe('b1')
+  f.move('up')
+  expect(focus()).toBe('a1')
+  // fim da linha: não salta para outra linha
+  at('b2')
+  f.move('right')
+  expect(focus()).toBe('b2')
+})
+
+it('para a esquerda da primeira capa abre o menu na página atual, e a direita volta para a mesma capa', () => {
+  page(HOME)
+  at('a1')
+  f.move('down')
+  f.move('left')
+  expect(focus()).toBe('n2')
+  f.move('up')
+  expect(focus()).toBe('n1')
+  f.move('right')
+  expect(focus()).toBe('b1')
+})
+
+it('subir e descer não vão para uma capa que está fora da tela', () => {
+  page(`<main data-zone="main"><a id="x" href="#1" data-box="1700 500 200 200"></a>
+    <a id="far" href="#2" data-box="2100 100 200 300"></a><a id="near" href="#3" data-box="1200 100 200 300"></a></main>`)
+  at('x')
+  f.move('up')
+  expect(focus()).toBe('near')
+})
+
+it('com uma janela aberta, as setas não saem dela', () => {
+  page(HOME + `<div data-scope><button id="d1" data-box="800 400 200 60"></button><button id="d2" data-box="1050 400 200 60"></button></div>`)
+  f.ensure()
+  expect(focus()).toBe('d1')
+  f.move('left')
+  f.move('up')
+  expect(focus()).toBe('d1')
+  f.move('right')
+  expect(focus()).toBe('d2')
+})
+
+it('o foco nunca se perde: some o elemento, volta para o último da página', () => {
+  page(HOME)
+  at('a1')
+  f.move('right')
+  document.getElementById('a2')!.remove()
+  f.ensure()
+  // o lembrado não existe mais: a primeira capa
+  vi.useFakeTimers()
+  vi.setSystemTime(Date.now() + 10_000)
+  f.ensure()
+  expect(focus()).toBe('a1')
+  vi.useRealTimers()
+})
+
+it('voltando a uma página, o foco volta para onde estava', () => {
+  page(HOME)
+  at('b1')
+  f.move('right')
+  location.hash = '#/titulo'
+  document.querySelector('main')!.innerHTML = '<button id="t1" class="btn-big" data-box="300 300 200 60">Assistir</button>'
+  f.ensure()
+  expect(focus()).toBe('t1')
+  location.hash = '#/'
+  page(HOME)
+  // outro objeto na vida real é o mesmo: a memória é por endereço
+  f.remember('#/', 'A|#4|')
+  f.ensure()
+  expect(focus()).toBe('b2')
+})
+
+it('página ainda carregando: espera em vez de pular para o menu', () => {
+  page('<nav data-zone="nav"><a id="n1" href="#/" data-box="0 100 200 60"></a></nav><main data-zone="main"></main>')
+  f.ensure()
+  expect(focus()).toBe('')
+  document.querySelector('main')!.innerHTML = '<a id="c" class="card-link" href="#1" data-box="300 100 200 300"></a>'
+  f.ensure()
+  expect(focus()).toBe('c')
+})
+
+it('o botão de continuar chega depois e pega o foco, se a pessoa ainda não mexeu', () => {
+  page('<main data-zone="main"><button id="add" data-box="300 100 200 60"></button></main>')
+  f.ensure()
+  expect(focus()).toBe('add')
+  const big = '<button id="go" class="btn btn-big" data-box="300 300 200 60"></button>'
+  document.querySelector('main')!.insertAdjacentHTML('beforeend', big)
+  f.ensure()
+  expect(focus()).toBe('go')
+  f.move('up')
+  f.ensure()
+  expect(focus()).toBe('add')
+})
+
+it('chegar num campo de texto não abre o teclado; OK abre, e sair fecha', () => {
+  page('<main data-zone="main"><button id="b" data-box="300 100 200 60"></button><input id="i" data-box="300 200 200 60"></main>')
+  at('b')
+  f.move('down')
+  const input = document.getElementById('i') as HTMLInputElement
+  expect(focus()).toBe('i')
+  expect(input.readOnly).toBe(true)
+  expect(f.editing()).toBe(false)
+  f.press()
+  expect(input.readOnly).toBe(false)
+  expect(f.editing()).toBe(true)
+  f.stopEditing()
+  expect(input.readOnly).toBe(true)
+  expect(focus()).toBe('i')
+})
+
+it('OK clica em botão e abre a lista grande no select', () => {
+  page('<main data-zone="main"><button id="b" data-box="300 100 200 60"></button><select id="s" data-box="300 200 200 60"></select></main>')
+  const click = vi.fn()
+  const open = vi.fn()
+  document.getElementById('b')!.addEventListener('click', click)
+  f.onSelect = open
+  at('b')
+  f.press()
+  expect(click).toHaveBeenCalledTimes(1)
+  at('s')
+  f.press()
+  expect(open).toHaveBeenCalledWith(document.getElementById('s'))
+})
+
+it('sem nada para focar naquela direção, a página rola (textos longos)', () => {
+  page('<main data-zone="main"><button id="b" data-box="300 100 200 60"></button></main>')
+  at('b')
+  f.move('down')
+  expect(window.scrollBy).toHaveBeenCalled()
+  expect(focus()).toBe('b')
+})
