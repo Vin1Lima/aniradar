@@ -19,5 +19,5 @@
     <tizen:name>ViStreamService</tizen:name>
     <tizen:description>Baixa o vídeo enquanto ele toca</tizen:description>
   </tizen:service>
-  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable" pointing-device-support="disable"/>
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
 </widget>

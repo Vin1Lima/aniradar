@@ -54,9 +54,12 @@ it('a versão e os nomes do config.xml batem com o app', () => {
   expect(text('app.js')).toContain(/<tizen:service id="([^"]+)"/.exec(xml)![1])
 })
 
-it('o ponteiro da TV fica desligado: até 2020 ele vem ligado e aparece em cima do vídeo', () => {
-  expect(text('config.xml')).toContain('pointing-device-support="disable"')
-  expect(text('app.css')).toMatch(/\*\s*\{[^}]*cursor:\s*none\s*!important/)
+it('o centro da caixa do vídeo fica fora da tela: a TV desenha uma bolinha branca ali', () => {
+  const box = /object#tv-video\s*\{([^}]*)\}/.exec(text('app.css'))?.[1] ?? ''
+  const size = (name: string) => Number(new RegExp(`(?:^|[;\\s])${name}:\\s*(\\d+)px`).exec(box)?.[1] ?? 0)
+  // 100 de folga: a bolinha tem uns 30 de largura
+  expect(size('width') / 2).toBeGreaterThanOrEqual(1920 + 100)
+  expect(size('height') / 2).toBeGreaterThanOrEqual(1080 + 100)
 })
 
 it('o start.js sabe a versão e a impressão digital do pacote', () => {

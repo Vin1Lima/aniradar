@@ -13,8 +13,7 @@
   font-weight: 100 900;
 }
 
-/* sem ponteiro: nas TVs até 2020 ele vem ligado e fica parado, como uma bolinha, em cima do vídeo */
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: none !important; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { background: #0d1821; }
 body {
   margin: 0;
@@ -22,6 +21,7 @@ body {
   font-family: 'Figtree TV', 'SamsungOneUI', 'Segoe UI', sans-serif;
   font-size: 28px;
   line-height: 1.45;
+  cursor: default;
   overflow-x: hidden;
 }
 ::-webkit-scrollbar { display: none; }
@@ -257,6 +257,9 @@ input[type='checkbox']:checked::after { content: ''; position: absolute; left: 1
 #root { position: relative; z-index: 1; }
 .tv-playing, .tv-playing body { background: transparent; }
 video#tv-video { background: #000; }
+/* a TV desenha uma bolinha branca no centro desta caixa durante o vídeo. Com a caixa maior que a tela, o centro
+   fica do lado de fora; a imagem não muda, porque quem diz onde ela aparece é o setDisplayRect (avplay.ts) */
+object#tv-video { width: 4080px; height: 2400px; }
 .tv-playing #tv-video { visibility: visible; }
 .tv-playing .tv-app { visibility: hidden; }
 .tvp { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 20; overflow: hidden; }
