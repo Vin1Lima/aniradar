@@ -261,6 +261,19 @@ class HelperServerTest {
         assertEquals(403, request("/ext/stream/series/kitsu:46474:1.json").responseCode)
     }
 
+    /** O endereço do site nem sempre termina em .m3u8; o ajudante avisa, e o nome leva o tipo ao player. */
+    @Test fun listaDePedacosSemTerminacao() {
+        server.stop()
+        val answer = """[{"title":"a","url":"https://site.test/lista/9?t=1","hls":true},{"title":"b","url":"https://site.test/v/9","hls":false}]"""
+        server = HelperServer(engine, fetch = { _, _ -> ByteArray(0) }, version = "0", key = "k1", extensions = { answer })
+        server.start()
+        val streams = JSONObject(request("/k1/ext/stream/series/kitsu:1:1.json").text()).getJSONArray("streams")
+        val urls = (0..1).map { streams.getJSONObject(it).getString("url") }
+        assertTrue(urls[0], urls[0].endsWith("/video.m3u8"))
+        assertTrue(urls[1], urls[1].endsWith("/9"))
+        assertEquals("https://site.test/lista/9?t=1", ExtensionVideos.find(urls[0])!!.url)
+    }
+
     @Test fun semAjudanteDeExtensoesNaoHaVideos() =
         assertEquals("""{"streams":[]}""", request("/ext/stream/series/kitsu:1:1.json").text())
 

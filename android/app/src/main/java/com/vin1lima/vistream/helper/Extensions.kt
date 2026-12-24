@@ -89,7 +89,7 @@ object ExtensionVideos {
             val id = next.incrementAndGet()
             videos[id] = ExtensionVideo(url, headers)
             // o fim do nome (.m3u8, .mkv) diz ao player o tipo do vídeo
-            val name = url.substringBefore('?').substringBefore('#').substringAfterLast('/')
+            val name = if (v.optBoolean("hls")) "video.m3u8" else url.substringBefore('?').substringBefore('#').substringAfterLast('/')
                 .replace(Regex("[^A-Za-z0-9._-]"), "").takeLast(80).ifEmpty { "video" }
             streams.put(JSONObject().put("title", v.optString("title")).put("url", "$base/ext/video/$id/$name"))
         }

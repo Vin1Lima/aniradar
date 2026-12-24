@@ -20,12 +20,14 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /** Transforma "series/kitsu:46474:1" em vídeos: número do Kitsu -> nome -> busca -> episódio -> vídeos. */
 class Buscador(private val fontes: () -> List<AnimeSource>) {
     private val client = OkHttpClient.Builder().callTimeout(6, TimeUnit.SECONDS).build()
     private val servidores = HashMap<Long, HttpServer>()
+    private val listasHls = ConcurrentHashMap<Long, Boolean>()
 
     fun streams(path: String): JSONArray {
         val m = PATH.matchEntire(path) ?: return JSONArray()
@@ -60,17 +62,18 @@ class Buscador(private val fontes: () -> List<AnimeSource>) {
     private suspend fun doAnime(fonte: AnimeSource, anime: SAnime, numero: Int): List<JSONObject> {
         val eps = fonte.getAnimeEpisodeUpdate(anime, emptyList(), fetchDetails = false, fetchEpisodes = true).episodes
         val ep = Escolha.episodio(eps, numero) ?: return emptyList()
-        return videos(fonte, ep).map { v ->
+        return videos(fonte, ep).map { (v, hls) ->
             val cabecalhos = v.headers ?: (fonte as? AnimeHttpSource)?.headers
             JSONObject()
                 .put("title", "${anime.title} - Episódio $numero\n${fonte.name} · ${v.videoTitle}")
                 .put("url", v.videoUrl)
+                .put("hls", hls)
                 .put("headers", JSONObject(cabecalhos?.toMap().orEmpty()))
         }
     }
 
     /** Na ordem em que o Aniyomi pede: servidores, vídeos de cada um e o endereço final de cada vídeo. */
-    private suspend fun videos(fonte: AnimeSource, ep: SEpisode): List<Video> = coroutineScope {
+    private suspend fun videos(fonte: AnimeSource, ep: SEpisode): List<Pronto> = coroutineScope {
         if (fonte !is AnimeHttpSource) return@coroutineScope emptyList()
         val servidores = if (temServidores(fonte)) {
             fonte.run { getHosterList(ep).sortHosters() }
@@ -88,12 +91,33 @@ class Buscador(private val fontes: () -> List<AnimeSource>) {
         }.awaitAll().flatten()
     }
 
-    private suspend fun endereco(fonte: AnimeHttpSource, video: Video): Video? {
+    /** [hls]: é uma lista de pedaços, mesmo que o endereço não termine em .m3u8 */
+    private data class Pronto(val video: Video, val hls: Boolean)
+
+    private suspend fun endereco(fonte: AnimeHttpSource, video: Video): Pronto? {
         // extensões antigas entregam "null" e o endereço vem de outro pedido
         val com = if (video.videoUrl == "null") video.copy(videoUrl = fonte.getVideoUrl(video)) else video
         val pronto = (if (com.initialized) com else fonte.resolveVideo(com)) ?: return null
-        if (!pronto.usesHttpServer()) return pronto.takeIf { it.videoUrl.startsWith("http") }
-        return servidor(fonte)?.let { pronto.copyHttpServer(it.listeningPort) }
+        if (refeita(pronto.videoUrl) && originalEhHls(fonte, com)) return Pronto(com, hls = true)
+        if (!pronto.usesHttpServer()) return Pronto(pronto, hls = false).takeIf { pronto.videoUrl.startsWith("http") }
+        return servidor(fonte)?.let { Pronto(pronto.copyHttpServer(it.listeningPort), hls = false) }
+    }
+
+    /**
+     * O Anime Fire refaz a lista do site em DASH, para fugir de um defeito do player do Aniyomi, e diz
+     * que todos os pedaços duram o mesmo. O player do ViStream confia nisso e trava ao pular; ele lê
+     * bem a lista original do site, que traz os tempos certos.
+     */
+    private fun refeita(url: String) = url.startsWith("http://127.0.0.1:") && url.substringBefore('?').endsWith(".mpd")
+
+    private fun originalEhHls(fonte: AnimeHttpSource, video: Video): Boolean {
+        if (!video.videoUrl.startsWith("https://")) return false
+        // uma olhada por fonte basta: a mesma fonte entrega sempre do mesmo jeito
+        listasHls[fonte.id]?.let { return it }
+        val req = Request.Builder().url(video.videoUrl).headers(video.headers ?: fonte.headers).build()
+        val sim = fonte.client.newCall(req).execute().use { it.isSuccessful && it.peekBody(7).string() == "#EXTM3U" }
+        if (sim) listasHls[fonte.id] = true
+        return sim
     }
 
     /** Algumas extensões entregam o vídeo por um servidor próprio, que o app liga e mantém. */
