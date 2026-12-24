@@ -1,0 +1,16 @@
+apply plugin: 'com.android.library'
+
+android {
+    namespace = 'eu.kanade.tachiyomi.animesource'
+    compileSdk = 37
+    defaultConfig { minSdkVersion 26 }
+}
+
+// o que o ajudante oferece às extensões (elas não trazem cópia)
+dependencies {
+    // @jar: só estes arquivos, sem as dependências das dependências
+    api 'org.jetbrains.kotlin:kotlin-stdlib:2.2.10@jar'
+    api 'com.squareup.okhttp3:okhttp:4.12.0@jar'
+    api 'com.squareup.okio:okio-jvm:3.6.0@jar'
+    api 'org.jsoup:jsoup:1.23.2@jar'
+}

@@ -148,7 +148,7 @@ object HelperRuntime {
             val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: ""
             // fora do Wi-Fi, o torrent só entra depois de a pessoa dizer "Assistir" (até 10 min esperando)
             val gate = MobileData.gate(app)
-            HelperServer(torrents, ::download, version, allowDownload = { gate.await(10 * 60_000L) }, key = key).also {
+            HelperServer(torrents, ::download, version, allowDownload = { gate.await(10 * 60_000L) }, key = key, extensions = { Extensions.streams(app, it) }).also {
                 it.start()
                 engine = torrents
                 active = torrents

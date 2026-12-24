@@ -1,0 +1,21 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies { classpath 'com.android.tools.build:gradle:9.4.1' }
+}
+
+allprojects {
+    repositories {
+        // montagem sem internet: uma pasta com os arquivos (-PrepoLocal=...)
+        if (rootProject.hasProperty('repoLocal')) {
+            maven {
+                url = uri("file:///${rootProject.property('repoLocal')}")
+                metadataSources { mavenPom() }
+            }
+        }
+        google()
+        mavenCentral()
+    }
+}

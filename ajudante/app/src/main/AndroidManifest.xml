@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- achar as extensões instaladas -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <!-- só um app assinado com a mesma chave (o ViStream) pode pedir vídeos ao ajudante -->
+    <permission
+        android:name="com.vin1lima.vistream.ajudante.PEDIR"
+        android:protectionLevel="signature" />
+
+    <application
+        android:allowBackup="false"
+        android:label="ViStream Extensões"
+        android:usesCleartextTraffic="true">
+        <meta-data android:name="assinaturaConfiavel" android:value="sha256:${assinaturaConfiavel}" />
+        <provider
+            android:name=".ExtensoesProvider"
+            android:authorities="com.vin1lima.vistream.ajudante.extensoes"
+            android:exported="true"
+            android:permission="com.vin1lima.vistream.ajudante.PEDIR" />
+    </application>
+</manifest>

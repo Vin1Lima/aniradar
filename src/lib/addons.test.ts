@@ -185,6 +185,17 @@ describe('withBuiltInAddons', () => {
   })
 })
 
+it('só no celular pergunta também às extensões do app ajudante', () => {
+  window.aniradar = { desktop: true, platform: 'android', helperUrl: 'http://127.0.0.1:1/k' } as never
+  try {
+    expect(withBuiltInAddons([]).at(-1)).toMatchObject({ base: 'http://127.0.0.1:1/k/ext', id: 'vistream.extensoes', builtIn: true, idPrefixes: ['kitsu'] })
+    window.aniradar = { desktop: true, platform: 'windows' } as never
+    expect(withBuiltInAddons([]).some((a) => a.id === 'vistream.extensoes')).toBe(false)
+  } finally {
+    delete window.aniradar
+  }
+})
+
 it('na TV a Erai-raws do próprio aparelho não existe; a de um túnel vale', () => {
   window.aniradar = { desktop: true, platform: 'tv' } as never
   try {

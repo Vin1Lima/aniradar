@@ -50,6 +50,12 @@
         </provider>
     </application>
 
+    <!-- o app ajudante que roda as extensões do Aniyomi (pasta ajudante/) -->
+    <queries>
+        <package android:name="com.vin1lima.vistream.ajudante" />
+    </queries>
+    <uses-permission android:name="com.vin1lima.vistream.ajudante.PEDIR" />
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

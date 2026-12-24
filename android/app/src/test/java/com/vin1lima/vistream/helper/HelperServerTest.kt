@@ -240,6 +240,30 @@ class HelperServerTest {
         assertEquals(403, request("/segredo123/feed?url=https://exemplo.com", origin = null).responseCode)
     }
 
+    /** O endereço e os cabeçalhos de verdade ficam com o player; a página só vê o número do vídeo. */
+    @Test fun videosDasExtensoes() {
+        server.stop()
+        val asked = mutableListOf<String>()
+        val answer = """[
+            {"title":"Frieren - Episódio 1","url":"https://site.test/v/1.m3u8?t=9","headers":{"Referer":"https://site.test/","Ruim":"a\nb"}},
+            {"title":"outro","url":"file:///data/data/segredo"}]"""
+        server = HelperServer(engine, fetch = { _, _ -> ByteArray(0) }, version = "0", key = "k1", extensions = { asked += it; answer })
+        server.start()
+        val streams = JSONObject(request("/k1/ext/stream/series/kitsu:46474:1.json").text()).getJSONArray("streams")
+        assertEquals(listOf("series/kitsu:46474:1"), asked)
+        assertEquals(1, streams.length())
+        val url = streams.getJSONObject(0).getString("url")
+        assertTrue(url, Regex("$base/k1/ext/video/\\d+/1\\.m3u8").matches(url))
+        val video = ExtensionVideos.find(url)!!
+        assertEquals("https://site.test/v/1.m3u8?t=9", video.url)
+        assertEquals(mapOf("Referer" to "https://site.test/"), video.headers)
+        assertEquals(404, request("/k1/ext/stream/../status").responseCode)
+        assertEquals(403, request("/ext/stream/series/kitsu:46474:1.json").responseCode)
+    }
+
+    @Test fun semAjudanteDeExtensoesNaoHaVideos() =
+        assertEquals("""{"streams":[]}""", request("/ext/stream/series/kitsu:1:1.json").text())
+
     @Test fun origemEstranhaEhRecusada() = assertEquals(403, request("/status", origin = "https://site-malicioso.com").responseCode)
 
     @Test fun semOrigemSoStatusEStream() {

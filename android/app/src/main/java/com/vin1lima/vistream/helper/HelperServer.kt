@@ -16,6 +16,7 @@ const val APP_ORIGIN = "https://localhost"
 private val TORRENT_PATH = Regex("^/torrents/([0-9a-f]{40})$")
 /** Legendas maiores que isso não são legendas de verdade: vão como arquivo comum. */
 private const val MAX_SUBTITLE = 4L * 1024 * 1024
+private val EXT_PATH = Regex("^/ext/stream/((?:series|movie)/[a-z]+:\\d+(?::\\d+)?)\\.json$")
 private val STREAM_PATH = Regex("^/stream/([0-9a-f]{40})/(\\d+)$")
 
 /**
@@ -34,6 +35,8 @@ class HelperServer(
      * inventar a origem: sem a chave, sorteada a cada abertura, ele não usa o ajudante. Vazia: sem chave.
      */
     private val key: String = "",
+    /** vídeos das extensões do Aniyomi, pelo app ajudante (ver Extensions) */
+    private val extensions: (path: String) -> String = { "[]" },
 ) : NanoHTTPD("127.0.0.1", port) {
 
     override fun serve(session: IHTTPSession): Response {
@@ -82,6 +85,11 @@ class HelperServer(
             val body = fetch(url, FEED_MAX)
             return newFixedLengthResponse(Response.Status.OK, "text/plain; charset=utf-8", ByteArrayInputStream(body), body.size.toLong())
                 .apply { addHeader("Cache-Control", "no-store") }
+        }
+        EXT_PATH.matchEntire(path)?.let { m ->
+            if (!isRead) return@let
+            val base = "http://127.0.0.1:$listeningPort" + if (key.isEmpty()) "" else "/$key"
+            return json(Response.Status.OK, ExtensionVideos.toStreams(extensions(m.groupValues[1]), base))
         }
         if (method == Method.POST && path == "/torrents") {
             if (!allowDownload()) throw HelperException(409, "Você escolheu não usar os dados móveis.")

@@ -1,0 +1,20 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace = 'com.vin1lima.vistream.ajudante'
+    compileSdk = 37
+    defaultConfig {
+        applicationId 'com.vin1lima.vistream.ajudante'
+        minSdkVersion 26
+        targetSdkVersion 37
+        versionCode 1
+        versionName '0.0.1'
+        // TESTE: a assinatura (SHA-256) aceita; no app de verdade ela vem do repo.json que a pessoa adicionar
+        manifestPlaceholders = [assinaturaConfiavel: findProperty('assinaturaConfiavel') ?: '']
+    }
+}
+
+dependencies {
+    implementation project(':api')
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0@jar'
+}

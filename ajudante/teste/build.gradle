@@ -1,0 +1,44 @@
+apply plugin: 'com.android.application'
+
+// Extensão de TESTE: fala com um site de mentira que roda neste PC (10.0.2.2 visto do Android simulado).
+// "confiavel" e "estranha" são o mesmo código assinado por chaves diferentes: a segunda deve ser recusada.
+android {
+    namespace = 'com.vin1lima.extensaoteste'
+    compileSdk = 37
+    defaultConfig {
+        applicationId 'com.vin1lima.extensaoteste'
+        minSdkVersion 26
+        targetSdkVersion 37
+        versionCode 1
+        versionName '14.1'
+    }
+    def chaves = findProperty('chavesDeTeste')
+    signingConfigs {
+        ['confiavel', 'estranha'].each { nome ->
+            create(nome) {
+                if (chaves) {
+                    storeFile file("$chaves/${nome}.jks")
+                    storePassword 'teste123'
+                    keyAlias 'teste'
+                    keyPassword 'teste123'
+                }
+            }
+        }
+    }
+    flavorDimensions = ['chave']
+    productFlavors {
+        confiavel {
+            dimension 'chave'
+            signingConfig signingConfigs.confiavel
+        }
+        estranha {
+            dimension 'chave'
+            applicationIdSuffix '.estranha'
+            signingConfig signingConfigs.estranha
+        }
+    }
+    buildTypes { release { minifyEnabled false } }
+}
+
+// compileOnly: quem traz as bibliotecas é o ajudante
+dependencies { compileOnly project(':api') }

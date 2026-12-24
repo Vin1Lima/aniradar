@@ -1,14 +1,17 @@
 package com.vin1lima.vistream.player
 
 import android.content.Context
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import com.vin1lima.vistream.helper.ExtensionVideos
 
 /**
  * Como o player busca o vídeo. Do ajudante do celular (torrent) um trecho pode levar minutos para
@@ -34,6 +37,14 @@ object Loading {
     fun isHelperUrl(url: String): Boolean = url.startsWith("http://127.0.0.1:")
 
     fun mediaSourceFactory(context: Context, url: String): MediaSource.Factory {
+        ExtensionVideos.find(url)?.let { video ->
+            // tudo que o vídeo pede (a lista e os pedaços) vai com os cabeçalhos que o site exige
+            val sources = ResolvingDataSource.Factory(DefaultDataSource.Factory(context)) { spec ->
+                val real = if (ExtensionVideos.find(spec.uri.toString()) === video) spec.withUri(Uri.parse(video.url)) else spec
+                real.withAdditionalHeaders(video.headers)
+            }
+            return DefaultMediaSourceFactory(sources)
+        }
         if (!isHelperUrl(url)) return DefaultMediaSourceFactory(context)
         val http = DefaultHttpDataSource.Factory()
             .setConnectTimeoutMs(HELPER_CONNECT_TIMEOUT_MS)
