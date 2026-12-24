@@ -21,6 +21,32 @@ const STEP = 10
 const NEXT_SECS = 10
 const NOTICE_MS = 6000
 
+const ICON = {
+  tracks: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM6.5 12h5M14.5 12h3M6.5 15.5h2.5M12 15.5h5.5',
+  restart: 'M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4 4v4h4',
+  next: 'M5 5l9 7-9 7zM18.5 5v14',
+}
+function Icon({ d }: { d: string }) {
+  return (
+    <svg className="tvp-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d={d} />
+    </svg>
+  )
+}
+
+/** "One Piece — Ep 4": o nome e o episódio aparecem separados. */
+function splitTitle(title: string): [string, string | null] {
+  const at = title.lastIndexOf(' — ')
+  return at > 0 ? [title.slice(0, at), title.slice(at + 3)] : [title, null]
+}
+
+/** A hora em que o vídeo acaba, se ninguém pausar. */
+function endsAt(left: number): string {
+  const d = new Date(Date.now() + left * 1000)
+  const two = (n: number) => (n < 10 ? `0${n}` : String(n))
+  return `${two(d.getHours())}:${two(d.getMinutes())}`
+}
+
 const SIZE = { small: 38, normal: 48, large: 62, huge: 76 }
 const BACK = { shade: 'rgba(0,0,0,0.6)', solid: '#000' }
 
@@ -40,7 +66,7 @@ function Subs({ lines, style, raised }: { lines: Lines; style: SubStyle; raised:
   return (
     <>
       {block(lines.top, 'top')}
-      {block(lines.bottom, 'bottom', raised ? 260 : style.raised ? 150 : 70)}
+      {block(lines.bottom, 'bottom', raised ? 370 : style.raised ? 150 : 70)}
     </>
   )
 }
@@ -270,7 +296,20 @@ function Screen() {
       : state.started
         ? 'Carregando…'
         : 'Abrindo o vídeo…'
-  const done = duration ? Math.min(100, (state.time / duration) * 100) : 0
+  const percent = (at: number) => (duration ? Math.max(0, Math.min(100, (at / duration) * 100)) : 0)
+  const done = percent(state.time)
+  const [name, episode] = splitTitle(title)
+  const heading = (
+    <div className="tvp-title">
+      <h1>{name}</h1>
+      {(episode || session.detail) && (
+        <p>
+          {episode && <strong>{episode}</strong>}
+          {session.detail}
+        </p>
+      )}
+    </div>
+  )
 
   return (
     <div ref={root} className="tvp" data-scope data-holder tabIndex={-1} aria-label="Player">
@@ -320,32 +359,45 @@ function Screen() {
         </button>
       )}
 
-      {(shown || !state.started) && !card && (
-        <header className="tvp-top">
-          <h1>{title}</h1>
-          {session.detail && <p>{session.detail}</p>}
-        </header>
+      {/* o título já fica no lugar dele enquanto o vídeo abre */}
+      {!state.started && !card && <div className="tvp-controls tvp-opening">{heading}</div>}
+
+      {shown && (state.paused || left != null) && (
+        <p className="tvp-ends">{state.paused ? 'Pausado' : `Termina às ${endsAt(left!)}`}</p>
       )}
 
       {shown && (
         <footer className="tvp-controls tvp-controls-on">
+          {heading}
           <div className="tvp-line">
-            <span className="tvp-time">{state.paused ? 'Pausado · ' : ''}{formatTime(state.time)}</span>
+            <svg className="tvp-state" viewBox="0 0 24 24" aria-hidden>
+              <path d={state.paused ? 'M6 4l14 8-14 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'} />
+            </svg>
+            <span className="tvp-time">{formatTime(state.time)}</span>
             <button ref={bar} className="tvp-bar" aria-label={`Posição do vídeo: ${formatTime(state.time)} de ${formatTime(duration)}`}>
-              <span className="tvp-bar-done" style={{ width: `${done}%` }} />
+              <span className="tvp-track">
+                <span className="tvp-bar-done" style={{ width: `${done}%` }} />
+                {/* abertura e créditos, para a pessoa ver onde estão */}
+                {parts.map((p) => (
+                  <span key={`${p.kind}:${p.start}`} className="tvp-part" style={{ left: `${percent(p.start)}%`, width: `${percent(p.end) - percent(p.start)}%` }} />
+                ))}
+              </span>
               <span className="tvp-bar-knob" style={{ left: `${done}%` }} />
             </button>
             <span className="tvp-time">{formatTime(duration)}</span>
           </div>
           <div className="tvp-buttons">
-            <button className="btn" onClick={() => setMenu(true)}>
+            <button className="tvp-button" onClick={() => setMenu(true)}>
+              <Icon d={ICON.tracks} />
               Áudio e legendas
             </button>
-            <button className="btn" onClick={() => command({ type: 'seek', to: 0 })}>
+            <button className="tvp-button" onClick={() => command({ type: 'seek', to: 0 })}>
+              <Icon d={ICON.restart} />
               Do começo
             </button>
             {next && (
-              <button className="btn" onClick={goNext}>
+              <button className="tvp-button" onClick={goNext}>
+                <Icon d={ICON.next} />
                 Próximo episódio
               </button>
             )}

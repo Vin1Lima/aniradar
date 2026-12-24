@@ -54,6 +54,11 @@ it('a versão e os nomes do config.xml batem com o app', () => {
   expect(text('app.js')).toContain(/<tizen:service id="([^"]+)"/.exec(xml)![1])
 })
 
+it('o ponteiro da TV fica desligado: até 2020 ele vem ligado e aparece em cima do vídeo', () => {
+  expect(text('config.xml')).toContain('pointing-device-support="disable"')
+  expect(text('app.css')).toMatch(/\*\s*\{[^}]*cursor:\s*none\s*!important/)
+})
+
 it('o start.js sabe a versão e a impressão digital do pacote', () => {
   expect(text('start.js')).toContain(`VERSION = '${version}'`)
   expect(text('start.js')).toContain(`SHELL = '${built.shell}'`)

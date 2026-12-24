@@ -218,3 +218,15 @@ it('o aviso de abertura pulada some sozinho', () => {
   act(() => void vi.advanceTimersByTime(7000))
   expect(screen.queryByText('Abertura pulada')).toBeNull()
 })
+
+it('separa o nome do episódio e diz a que horas acaba', () => {
+  vi.setSystemTime(new Date(2026, 11, 24, 19, 55))
+  open({ title: 'One Piece — O começo — Ep 4', detail: 'Torrentio' }, { duration: 1400, time: 800 })
+  press('down')
+  expect(screen.getByRole('heading', { name: 'One Piece — O começo' })).toBeInTheDocument()
+  expect(screen.getByText('Ep 4')).toBeInTheDocument()
+  expect(screen.getByText('Termina às 20:05')).toBeInTheDocument()
+  update({ paused: true })
+  expect(screen.getByText('Pausado')).toBeInTheDocument()
+  expect(screen.queryByText(/Termina às/)).toBeNull()
+})

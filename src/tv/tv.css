@@ -13,7 +13,8 @@
   font-weight: 100 900;
 }
 
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* sem ponteiro: nas TVs até 2020 ele vem ligado e fica parado, como uma bolinha, em cima do vídeo */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; cursor: none !important; }
 html { background: #0d1821; }
 body {
   margin: 0;
@@ -21,7 +22,6 @@ body {
   font-family: 'Figtree TV', 'SamsungOneUI', 'Segoe UI', sans-serif;
   font-size: 28px;
   line-height: 1.45;
-  cursor: default;
   overflow-x: hidden;
 }
 ::-webkit-scrollbar { display: none; }
@@ -261,43 +261,58 @@ video#tv-video { background: #000; }
 .tv-playing .tv-app { visibility: hidden; }
 .tvp { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 20; overflow: hidden; }
 .tvp-dark { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #05090d; }
-.tvp-top { position: absolute; left: 0; top: 0; width: 100%; padding: 50px 80px 90px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0)); }
-.tvp-top h1 { margin: 0; font-size: 50px; }
-.tvp-top p { margin: 8px 0 0; max-width: 1500px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 24px; color: #c9d6e0; }
+/* embaixo, de cima para baixo: título, barra e botões; só o "Termina às" fica no alto */
+.tvp-title { width: 1180px; margin-bottom: 22px; }
+.tvp-title h1 { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 66px; line-height: 1.15; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
+.tvp-title p { margin: 4px 0 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 25px; line-height: 1.4; color: #b9c7d2; }
+.tvp-title strong { margin-right: 20px; font-size: 30px; color: #ffc94d; }
+.tvp-opening { padding-bottom: 236px; }
+.tvp-ends { position: absolute; right: 96px; top: 56px; margin: 0; font-size: 28px; font-weight: 600; text-shadow: 0 1px 4px #000, 0 0 14px rgba(0, 0, 0, 0.8); }
 .tvp-center { position: absolute; left: 0; top: 410px; width: 100%; text-align: center; text-shadow: 0 2px 8px #000; }
 .tvp-center p { margin: 18px 0 0; }
 .tvp-detail { color: #c9d6e0; font-size: 25px; }
-.tvp-spinner { display: inline-block; width: 90px; height: 90px; border: 9px solid rgba(255, 255, 255, 0.25); border-top-color: #ffc94d; border-radius: 50%; -webkit-animation: tvp-turn 1s linear infinite; animation: tvp-turn 1s linear infinite; }
+.tvp-spinner { display: inline-block; width: 84px; height: 84px; border: 6px solid rgba(255, 255, 255, 0.25); border-top-color: #ffc94d; border-radius: 50%; -webkit-animation: tvp-turn 1s linear infinite; animation: tvp-turn 1s linear infinite; }
 @-webkit-keyframes tvp-turn { to { -webkit-transform: rotate(360deg); transform: rotate(360deg); } }
 @keyframes tvp-turn { to { transform: rotate(360deg); } }
-.tvp-toast { position: absolute; right: 80px; top: 60px; max-width: 760px; margin: 0; padding: 18px 30px; border-radius: 10px; background: rgba(13, 24, 33, 0.94); }
-.tvp-card { position: absolute; left: 560px; top: 300px; width: 800px; padding: 48px 56px; border-radius: 16px; background: rgba(13, 24, 33, 0.97); }
+.tvp-toast { position: absolute; left: 96px; top: 50px; max-width: 1000px; margin: 0; padding: 16px 30px; border-radius: 34px; background: #132330; font-size: 27px; }
+.tvp-card { position: absolute; z-index: 2; left: 560px; top: 300px; width: 800px; padding: 48px 56px; border-radius: 16px; background: rgba(13, 24, 33, 0.97); }
 .tvp-card p { margin: 0 0 24px; }
 .tvp-card .tvp-card-title { font-family: 'Marquise TV', 'SamsungOneUI', sans-serif; font-size: 48px; font-weight: 800; line-height: 1.15; }
 .tvp-card .btn { display: block; width: 100%; margin-top: 18px; white-space: normal; }
-.tvp-subs { position: absolute; left: 160px; width: 1600px; text-align: center; font-weight: 600; line-height: 1.3; text-shadow: 0 0 6px #000, 3px 3px 4px #000, -2px -2px 3px #000; }
+.tvp-subs { z-index: 1; position: absolute; left: 160px; width: 1600px; text-align: center; font-weight: 600; line-height: 1.3; text-shadow: 0 0 6px #000, 3px 3px 4px #000, -2px -2px 3px #000; }
 .tvp-subs p { margin: 0; white-space: pre-line; }
 .tvp-subs span { padding: 2px 14px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .tvp-subs-top { top: 70px; }
-.tvp-offer { position: absolute; right: 80px; bottom: 270px; padding: 20px 36px; border: 3px solid #fff; border-radius: 10px; background: rgba(13, 24, 33, 0.94); font-size: 30px; font-weight: 700; }
-.tvp-offer-ready { bottom: 110px; }
-.tvp-ok { margin-left: 22px; padding: 4px 16px; border-radius: 30px; background: #ffc94d; color: #1d1400; font-size: 24px; }
-.tvp-controls { position: absolute; left: 0; bottom: 0; width: 100%; padding: 90px 80px 50px; background: linear-gradient(to top, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0)); }
-.tvp-line { display: flex; align-items: center; }
-.tvp-time { flex: none; min-width: 110px; font-weight: 600; text-shadow: 0 2px 6px #000; }
-.tvp-time:last-child { text-align: right; }
-.tvp-bar { flex: 1; position: relative; height: 14px; margin: 0 30px; padding: 0; border: 0; border-radius: 7px; background: rgba(255, 255, 255, 0.35); }
+.tvp-offer { position: absolute; z-index: 1; right: 96px; bottom: 238px; padding: 18px 38px; border: 0; border-radius: 40px; background: #1c3142; font-size: 30px; font-weight: 700; line-height: 1.3; }
+.tvp-offer:focus { outline: none; background: #ffc94d; color: #1d1400; }
+/* com os controles escondidos, OK já aciona: aparece como o botão escolhido */
+.tvp-offer-ready { bottom: 96px; background: #ffc94d; color: #1d1400; }
+.tvp-ok { margin-left: 20px; padding: 4px 16px; border-radius: 30px; background: #1d1400; color: #ffc94d; font-size: 24px; }
+.tvp-controls { position: absolute; left: 0; bottom: 0; width: 100%; padding: 150px 96px 56px; background: linear-gradient(to top, rgba(4, 9, 14, 0.96) 0%, rgba(4, 9, 14, 0.78) 45%, rgba(4, 9, 14, 0) 100%); }
+.tvp-line { display: flex; align-items: center; height: 44px; }
+.tvp-state { flex: none; width: 36px; height: 36px; margin-right: 18px; fill: #e9eef2; }
+.tvp-time { flex: none; min-width: 90px; font-size: 28px; font-weight: 600; }
+.tvp-time:last-child { text-align: right; color: #b9c7d2; }
+.tvp-bar { flex: 1; position: relative; height: 44px; margin: 0 26px; padding: 0; border: 0; background: none; }
 .tvp-bar:focus { outline: none; }
-.tvp-bar-done { position: absolute; left: 0; top: 0; height: 100%; border-radius: 7px; background: #ffc94d; }
-.tvp-bar-knob { position: absolute; top: -9px; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; background: #ffc94d; opacity: 0; }
-.tvp-bar:focus .tvp-bar-knob { opacity: 1; box-shadow: 0 0 0 6px rgba(255, 201, 77, 0.35); }
-.tvp-buttons { display: flex; margin-top: 34px; }
-.tvp-buttons .btn { margin-right: 20px; }
-.tvp-menu { position: absolute; left: 0; bottom: 0; width: 100%; height: 720px; display: flex; padding: 44px 66px 0; background: #0a131b; }
+.tvp-track { position: absolute; left: 0; top: 18px; width: 100%; height: 8px; border-radius: 7px; overflow: hidden; background: rgba(233, 238, 242, 0.28); }
+.tvp-bar:focus .tvp-track { top: 15px; height: 14px; }
+.tvp-bar-done { position: absolute; left: 0; top: 0; height: 100%; background: #ffc94d; }
+.tvp-part { position: absolute; top: 0; height: 100%; min-width: 4px; background: rgba(233, 238, 242, 0.42); }
+.tvp-bar-knob { position: absolute; top: 6px; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; background: #ffc94d; opacity: 0; }
+.tvp-bar:focus .tvp-bar-knob { opacity: 1; box-shadow: 0 0 0 7px rgba(255, 201, 77, 0.3); }
+.tvp-buttons { display: flex; height: 72px; margin: 26px 0 0 -30px; }
+.tvp-button { display: flex; align-items: center; margin-right: 12px; padding: 0 30px; border: 0; border-radius: 36px; background: none; font-weight: 600; color: #d5dee5; }
+.tvp-button:focus { outline: none; background: #ffc94d; color: #1d1400; }
+.tvp-icon { width: 34px; height: 34px; margin-right: 14px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tvp-menu { position: absolute; z-index: 2; left: 0; bottom: 0; width: 100%; height: 680px; display: flex; padding: 48px 82px 0; border-radius: 28px 28px 0 0; background: #0d1821; }
 .tvp-column { width: 460px; margin-right: 26px; padding: 8px 14px 50px; overflow: hidden; }
 .tvp-column-wide { flex: 1; margin-right: 0; }
 .tvp-column h2 { margin: 0 0 22px; font-size: 40px; }
-.tvp-option { display: block; width: 100%; margin-right: 0; text-align: left; }
+.tvp-option { display: block; position: relative; width: 100%; margin: 0 0 8px; padding: 14px 24px 14px 66px; border: 0; border-radius: 12px; background: none; text-align: left; color: #d5dee5; }
+.tvp-option[aria-pressed='true'] { background: #1c3142; }
+.tvp-option[aria-pressed='true']::before { content: ''; position: absolute; left: 28px; top: 18px; width: 12px; height: 22px; border: solid currentColor; border-width: 0 4px 4px 0; -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+.tvp-option:focus { outline: none; background: #ffc94d; color: #1d1400; }
 .tvp-delay { display: flex; align-items: center; margin-bottom: 16px; }
 .tvp-delay .vp-chip { margin-bottom: 0; }
 .tvp-delay output { min-width: 190px; margin-right: 14px; text-align: center; }
