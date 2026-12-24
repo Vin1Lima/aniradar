@@ -17,3 +17,6 @@ erai-addon/.cache
 *.keystore
 *.jks.base64.txt
 android/keystore.properties
+
+# pacote da TV Samsung (npm run build:tv)
+dist-tv/
