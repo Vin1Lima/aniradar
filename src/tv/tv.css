@@ -72,7 +72,7 @@ a[target='_blank'], .row-more, .card-actions, .card .btn { display: none; }
 .chips { margin-top: 18px; }
 .chips .chip { margin: 0 10px 10px 0; }
 
-input[type='search'], input[type='number'], input[type='email'], input[type='password'], input[type='text'], select {
+input:not([type='checkbox']), select {
   height: 68px; padding: 0 24px; border: 2px solid #27425a; border-radius: 10px; background: #132330; -webkit-appearance: none; appearance: none;
 }
 input::-webkit-input-placeholder { color: #8fa4b5; }

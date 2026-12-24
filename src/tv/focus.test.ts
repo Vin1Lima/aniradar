@@ -149,6 +149,15 @@ it('escolher um filtro muda o endereço, mas não tira o foco do filtro', () => 
   expect(focus()).toBe('s')
 })
 
+it('nos Termos, a seta rola o texto em vez de saltar para o link do fim', () => {
+  page(`<div aria-modal="true" id="sheet"><button id="close" data-box="1700 50 150 60"></button>
+    <a id="mail" href="mailto:a@b.c" data-box="300 900 200 40"></a><a id="end" href="#/privacidade" data-box="300 4000 200 40"></a></div>`)
+  at('close')
+  f.move('down')
+  expect(focus()).toBe('close')
+  expect(document.getElementById('sheet')!.scrollTop).toBeGreaterThan(0)
+})
+
 it('chegar num campo de texto não abre o teclado; OK abre, e sair fecha', () => {
   page('<main data-zone="main"><button id="b" data-box="300 100 200 60"></button><input id="i" data-box="300 200 200 60"></main>')
   at('b')

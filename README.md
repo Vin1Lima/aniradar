@@ -188,6 +188,34 @@ npm run apk:debug        # android/app/build/outputs/apk/debug/app-debug.apk
 (Settings → Secrets and variables → Actions). Sem os segredos a publicação falha em vez de sair um
 `.apk` sem assinatura. Guarde uma cópia da chave: sem ela o celular não aceita atualizar o app.
 
+## App para TV Samsung
+
+Um aplicativo só para as Smart TVs Samsung de **2017 em diante**, todo pelo controle remoto e com a mesma conta,
+lista e ponto em que você parou. De 2019 em diante o torrent deve rodar dentro da própria TV, sem o PC ligado; em
+2017 e 2018 a Samsung só libera isso para parceiros, e o app toca apenas vídeos diretos. O vídeo usa o player da
+Samsung, com troca de áudio e legendas, *Pular abertura* e *Próximo episódio*.
+
+> Testado no navegador do PC, inclusive sem os recursos que as TVs antigas não têm. Falta testar numa TV de verdade.
+
+Gerar o pacote: `npm run build:tv` → `release/ViStream-TV-<versão>.wgt`. Para ver no PC com setas, Enter e Esc:
+`npm run tv:pc` e abra `http://localhost:8788` (com `/?velho`, imita uma TV de 2017).
+
+Instalar (a TV só aceita um pacote assinado para ela, com uma conta Samsung):
+
+1. Na TV: **Apps**, digite `12345` no controle, ligue o **Developer mode**, ponha o IP do PC e reinicie a TV.
+2. No PC: instale o [Tizen Studio](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/installing-tv-sdk.html)
+   com as extensões de TV e de certificado, e conecte a TV no **Device Manager**.
+3. No **Certificate Manager**, crie um certificado **Samsung** (TV) entrando com a sua conta e incluindo o DUID da TV.
+4. Assine e instale (troque o nome do certificado e da TV; `sdb devices` mostra o da TV):
+
+```bash
+tizen package -t wgt -s MeuCertificado -- release/ViStream-TV-0.8.3.wgt
+tizen install -n ViStream-TV-0.8.3.wgt -t NOME-DA-TV -- release
+```
+
+Para atualizar, instale o pacote novo por cima. O app fica fora da loja da Samsung. Versões com som DTS ou TrueHD vão
+para o fim da fila, porque as TVs Samsung não tocam.
+
 ## Assistir torrents (ajudante local)
 
 Um navegador não fala o protocolo BitTorrent. Para tocar o vídeo, a página **Torrents** conversa com um

@@ -10,7 +10,7 @@ interface Options {
   size?: () => { width: number; height: number }
 }
 
-const FOCUSABLE = 'a[href], button, input, select, textarea, [data-focusable]'
+const FOCUSABLE = 'a[href]:not([href^="mailto:"]), button, input, select, textarea, [data-focusable]'
 /** o que recebe o foco quando uma página abre, do melhor para o pior */
 const FIRST = ['[data-focus]', '.btn-big', '.login-field input', '.hero .btn', '.card-link', '.btn-primary']
 /** quanto a página pode demorar para mostrar o que procuramos */
@@ -167,7 +167,7 @@ export function createFocus({
     const height = size().height
     const gap = dir === 'down' ? rect(next).top - height : dir === 'up' ? -rect(next).bottom : 0
     // um texto comprido no caminho: rola para dar para ler, e o foco vai na próxima seta
-    if (!here.contains(next) || (zone && gap > height * 0.6)) return scroll(dir)
+    if (!here.contains(next) || gap > height * 0.6) return scroll(dir)
     put(next)
     keep(next)
   }
