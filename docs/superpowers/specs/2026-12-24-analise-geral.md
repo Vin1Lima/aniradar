@@ -18,6 +18,10 @@ sem rodar; **[provável]** veio do revisor e não foi conferido; **[não reprodu
 
 ## 1. Corrigir primeiro (bugs que atrapalham assistir)
 
+> **Os 14 itens deste grupo foram corrigidos em 25/12/2026** (commits "TV:", "PC:" e "Celular:" depois deste
+> documento). No Android simulado foram vistos funcionando os itens 1, 2 e 11; os demais têm só teste
+> automático: PC e TV não foram rodados de verdade. No item 10 ficou de fora o botão "Abrir de novo".
+
 1. **Celular, player carregando:** os controles do Media3 (pausa, ±10 s) aparecem por cima de
    "Carregando o vídeo…", e ficam ativos por baixo dos cartões de erro e de fim: dá para tocar o vídeo
    com o cartão de erro na frente. `player_overlay.xml:78-84,182-190,246-254`, `PlayerActivity.kt:200,446-458`. [tela]
