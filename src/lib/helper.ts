@@ -40,9 +40,9 @@ export async function helperOnline(): Promise<boolean> {
   }
 }
 
-/** [ua]: como o ajudante se apresenta ao site; sem isso, do jeito dele. */
-export async function fetchFeedText(url: string, opts: { ua?: string } = {}): Promise<string> {
-  const who = opts.ua ? `&ua=${encodeURIComponent(opts.ua)}` : ''
+/** [ua]: como o ajudante se apresenta ao site; [referer]: de que página diz que veio. Sem isso, do jeito dele. */
+export async function fetchFeedText(url: string, opts: { ua?: string; referer?: string } = {}): Promise<string> {
+  const who = (opts.ua ? `&ua=${encodeURIComponent(opts.ua)}` : '') + (opts.referer ? `&ref=${encodeURIComponent(opts.referer)}` : '')
   const res = await fetch(`${HELPER_URL}/feed?url=${encodeURIComponent(url)}${who}`)
   if (!res.ok) return fail(res)
   return res.text()

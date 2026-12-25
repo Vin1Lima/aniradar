@@ -296,3 +296,16 @@ describe('feed com identificação', () => {
     expect(fetchBytes).not.toHaveBeenCalled()
   })
 })
+
+describe('feed dizendo de que página veio', () => {
+  it('repassa a página de origem junto com a identificação', async () => {
+    fetchBytes.mockResolvedValue(new TextEncoder().encode('[]'))
+    const res = await get(`/feed?url=${encodeURIComponent('https://ads.test/?url=x')}&ua=ViStream&ref=${encodeURIComponent('https://site.test/')}`)
+    expect(res.status).toBe(200)
+    expect(fetchBytes).toHaveBeenCalledWith('https://ads.test/?url=x', 5 * 1024 * 1024, 'ViStream', 'https://site.test/')
+  })
+
+  it('recusa origem que não é endereço http', async () => {
+    expect((await get(`/feed?url=${encodeURIComponent('https://ads.test/')}&ref=${encodeURIComponent('javascript:alert(1)')}`)).status).toBe(400)
+  })
+})

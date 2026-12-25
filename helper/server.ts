@@ -13,7 +13,7 @@ export interface ServerOptions {
   origins: string[]
   /** tempo sem consultas até parar o torrent sozinho (padrão: 3 minutos) */
   idleMs?: number
-  fetchBytes?: (url: string, maxBytes: number, ua?: string) => Promise<Uint8Array>
+  fetchBytes?: (url: string, maxBytes: number, ua?: string, referer?: string) => Promise<Uint8Array>
 }
 
 class HttpError extends Error {
@@ -25,10 +25,11 @@ class HttpError extends Error {
 }
 
 /** [ua]: como se apresentar ao site (quem resolve um vídeo do Blogger tem de ser "o mesmo" que vai tocá-lo). */
-export async function fetchBytes(url: string, maxBytes: number, ua?: string): Promise<Uint8Array> {
+export async function fetchBytes(url: string, maxBytes: number, ua?: string, referer?: string): Promise<Uint8Array> {
+  const headers = { ...(ua ? { 'User-Agent': ua } : {}), ...(referer ? { Referer: referer } : {}) }
   let res: Response
   try {
-    res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT), redirect: 'follow', ...(ua ? { headers: { 'User-Agent': ua } } : {}) })
+    res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT), redirect: 'follow', headers })
   } catch {
     throw new HttpError(502, 'Não consegui abrir esse endereço.')
   }
@@ -225,8 +226,11 @@ export function createHelperServer(opts: ServerOptions): http.Server {
     if (isRead && url.pathname === '/feed') {
       const ua = url.searchParams.get('ua')
       if (ua !== null && !/^[\x20-\x7e]{1,200}$/.test(ua)) throw new HttpError(400, 'Identificação inválida.')
+      // de que página o pedido diz que veio: há serviço de vídeo que só responde assim
+      const ref = url.searchParams.get('ref')
+      const referer = ref === null ? undefined : httpUrl(ref)
       const target = httpUrl(url.searchParams.get('url'))
-      const bytes = await (ua ? download(target, FEED_MAX, ua) : download(target, FEED_MAX))
+      const bytes = await (ua || referer ? download(target, FEED_MAX, ua ?? undefined, referer) : download(target, FEED_MAX))
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
       res.end(new TextDecoder().decode(bytes))
       return

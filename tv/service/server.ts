@@ -40,7 +40,7 @@ class HttpError extends Error {
 }
 
 /** Baixa um endereço, seguindo até 5 desvios. */
-function download(url: string, max: number, hops = 5, ca?: string[], ua?: string): Promise<Buffer> {
+function download(url: string, max: number, hops = 5, ca?: string[], ua?: string, referer?: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const target = parseUrl(url)
     if (target.protocol !== 'http:' && target.protocol !== 'https:') {
@@ -49,12 +49,12 @@ function download(url: string, max: number, hops = 5, ca?: string[], ua?: string
     const fail = () => reject(new HttpError(502, 'Não consegui abrir esse endereço.'))
     const get = target.protocol === 'https:' ? https.get : http.get
     const req = get(
-      { protocol: target.protocol, hostname: target.hostname, port: target.port, path: target.path, headers: { 'User-Agent': ua || 'ViStream' }, ca } as http.RequestOptions,
+      { protocol: target.protocol, hostname: target.hostname, port: target.port, path: target.path, headers: referer ? { 'User-Agent': ua || 'ViStream', Referer: referer } : { 'User-Agent': ua || 'ViStream' }, ca } as http.RequestOptions,
       (res) => {
         const status = res.statusCode || 0
         if (status >= 300 && status < 400 && res.headers.location && hops > 0) {
           res.resume()
-          return download(resolveUrl(url, res.headers.location), max, hops - 1, undefined, ua).then(resolve, reject)
+          return download(resolveUrl(url, res.headers.location), max, hops - 1, undefined, ua, referer).then(resolve, reject)
         }
         if (status !== 200) {
           res.resume()
@@ -70,7 +70,7 @@ function download(url: string, max: number, hops = 5, ca?: string[], ua?: string
     req.on('error', (err: { code?: string }) => {
       clearTimeout(timer)
       // certificado de uma autoridade mais nova que o Node da TV: confere de novo com as que ele não tem
-      if (!ca && /ISSUER|SELF_SIGNED|UNTRUSTED/.test(err.code || '')) return download(url, max, hops, ROOTS, ua).then(resolve, reject)
+      if (!ca && /ISSUER|SELF_SIGNED|UNTRUSTED/.test(err.code || '')) return download(url, max, hops, ROOTS, ua, referer).then(resolve, reject)
       fail()
     })
     req.on('close', () => clearTimeout(timer))
@@ -273,7 +273,9 @@ export function createTvServer(opts: TvServerOptions): Server {
     if (isRead && path === '/feed') {
       // [ua]: como se apresentar ao site; só letras comuns, senão vale o de sempre
       const ua = /^[\x20-\x7e]{1,200}$/.test(String(url.query.ua || '')) ? String(url.query.ua) : undefined
-      return download(String(url.query.url || ''), FEED_MAX, 5, undefined, ua).then((bytes) => {
+      // [ref]: de que página o pedido diz que veio; só endereço http
+      const referer = /^https?:\/\/[\x21-\x7e]{1,300}$/.test(String(url.query.ref || '')) ? String(url.query.ref) : undefined
+      return download(String(url.query.url || ''), FEED_MAX, 5, undefined, ua, referer).then((bytes) => {
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
         res.end(bytes)
       })

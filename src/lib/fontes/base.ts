@@ -14,12 +14,12 @@ export const PLAYER_UA = 'ViStream'
 
 export interface SiteDeps {
   /** uma página como texto, sempre pelo ajudante (o navegador barraria) e apresentando-se como PLAYER_UA */
-  getText: (url: string) => Promise<string>
+  getText: (url: string, opts?: { referer?: string }) => Promise<string>
   getJson: (url: string) => Promise<unknown>
   anime: (kitsuId: string) => Promise<KitsuAnime>
 }
 
-const getText = (url: string) => fetchFeedText(url, { ua: PLAYER_UA })
+const getText = (url: string, opts: { referer?: string } = {}) => fetchFeedText(url, { ua: PLAYER_UA, ...opts })
 
 export const siteDeps: SiteDeps = {
   getText,
