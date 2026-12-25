@@ -5,6 +5,8 @@ import type { TorrentInfo } from './helper'
 export const STALL_MS = 45_000
 /** tempo máximo para o vídeo começar, mesmo baixando (o começo do arquivo pode nunca chegar) */
 export const STARTUP_MS = 150_000
+/** tempo para um vídeo direto (sem torrent) mostrar a primeira imagem */
+export const DIRECT_START_MS = 60_000
 
 /**
  * Avisa uma vez quando a versão não consegue começar a tocar, para o app trocar sozinho para a

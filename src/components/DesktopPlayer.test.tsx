@@ -259,3 +259,38 @@ describe('falha antes de o vídeo começar', () => {
     expect(screen.getByText('a conexão caiu')).toBeInTheDocument()
   })
 })
+
+it('sem a lista de arquivos ainda, pergunta de novo ao ajudante em menos de meio segundo', async () => {
+  helper.torrentInfo.mockResolvedValue({ ...info([]), ready: false })
+  render(<DesktopPlayer title="Ep 2" infoHash={HASH} onStop={() => {}} />)
+  await waitFor(() => expect(helper.torrentInfo).toHaveBeenCalledTimes(1))
+  await act(() => new Promise((r) => setTimeout(r, 450)))
+  expect(helper.torrentInfo.mock.calls.length).toBeGreaterThanOrEqual(2)
+})
+
+it('com a lista pronta, volta a perguntar só de segundo em segundo', async () => {
+  helper.torrentInfo.mockResolvedValue(info([file(0, 'Ep02.mkv', true)]))
+  render(<DesktopPlayer title="Ep 2" infoHash={HASH} onStop={() => {}} />)
+  await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalled())
+  const before = helper.torrentInfo.mock.calls.length
+  await act(() => new Promise((r) => setTimeout(r, 450)))
+  expect(helper.torrentInfo.mock.calls.length).toBe(before)
+})
+
+it('vídeo direto que não começa a tocar pede outra versão, uma vez só', async () => {
+  const onStall = vi.fn()
+  render(<DesktopPlayer title="Ep 3" url="https://cdn.test/ep3.mkv" onStop={() => {}} onStall={onStall} stallMs={60} />)
+  await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalled())
+  expect(onStall).not.toHaveBeenCalled()
+  await act(() => new Promise((r) => setTimeout(r, 200)))
+  expect(onStall).toHaveBeenCalledTimes(1)
+})
+
+it('vídeo direto que começou não pede outra versão', async () => {
+  const onStall = vi.fn()
+  render(<DesktopPlayer title="Ep 3" url="https://cdn.test/ep3.mkv" onStop={() => {}} onStall={onStall} stallMs={60} />)
+  await waitFor(() => expect(bridge.mpv.play).toHaveBeenCalled())
+  act(() => emit({ type: 'started' }))
+  await act(() => new Promise((r) => setTimeout(r, 200)))
+  expect(onStall).not.toHaveBeenCalled()
+})

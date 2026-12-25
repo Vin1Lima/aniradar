@@ -6,7 +6,7 @@ import { streamUrl, torrentInfo } from '../lib/helper'
 import type { TorrentFile, TorrentInfo } from '../lib/helper'
 import { readPrefs } from '../lib/prefs'
 import { resumePosition } from '../lib/resume'
-import { useStall } from '../lib/useStall'
+import { DIRECT_START_MS, useStall } from '../lib/useStall'
 import type { PickFile } from '../lib/useTorrent'
 
 interface Props {
@@ -36,6 +36,8 @@ interface Props {
 }
 
 const POLL_MS = 1000
+/** enquanto o torrent ainda não disse que arquivos tem */
+const META_POLL_MS = 250
 const MAX_FAILURES = 3
 const NO_VIDEO = 'Este torrent não tem arquivo de vídeo.'
 const SUB_EXT = /\.(srt|ass|ssa|vtt|sub)$/i
@@ -130,28 +132,35 @@ export default function DesktopPlayer({
     }
   }, [bridge, fail])
 
-  // o ajudante precisa ser consultado enquanto o vídeo está aberto, senão para o torrent sozinho
+  // o ajudante precisa ser consultado enquanto o vídeo está aberto, senão para o torrent sozinho.
+  // Até a lista de arquivos chegar, pergunta mais vezes: o vídeo só abre depois dela, e de segundo em
+  // segundo a espera à toa era de meio segundo em média. Cada pergunta espera a resposta da anterior.
   useEffect(() => {
     if (!infoHash) return
     let alive = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const again = (ms: number) => {
+      if (alive) timer = setTimeout(poll, ms)
+    }
     const poll = () =>
-      torrentInfo(infoHash).then(
+      void torrentInfo(infoHash).then(
         (data) => {
           if (!alive) return
           setInfo(data)
           setFailures(0)
+          again(data.ready ? POLL_MS : META_POLL_MS)
         },
         (err: unknown) => {
           if (!alive) return
           if ((err as { status?: number } | null)?.status === 404) setGone(true)
           else setFailures((n) => n + 1)
+          again(POLL_MS)
         },
       )
-    void poll()
-    const timer = setInterval(poll, POLL_MS)
+    poll()
     return () => {
       alive = false
-      clearInterval(timer)
+      clearTimeout(timer)
     }
   }, [infoHash])
 
@@ -207,6 +216,15 @@ export default function DesktopPlayer({
       fail(err instanceof Error ? err.message : `Não consegui abrir o ${playerName}.`)
     })
   }, [bridge, fail, infoHash, launched, mpv, noVideo, picked, playerName, title, url])
+
+  // vídeo direto: o servidor pode aceitar a conexão e não mandar nada, e o mpv fica esperando sem avisar
+  // (medido: mais de 45 s parado). Sem imagem depois de um tempo, pede outra versão.
+  const canSwitch = !!onStall
+  useEffect(() => {
+    if (!url || !launched || started || !canSwitch) return
+    const timer = setTimeout(stalled, stallMs ?? DIRECT_START_MS)
+    return () => clearTimeout(timer)
+  }, [canSwitch, launched, stallMs, stalled, started, url])
 
   const lost = gone || failures >= MAX_FAILURES
   const file = picked?.video ? info?.files.find((f) => f.index === picked.video!.index) : undefined

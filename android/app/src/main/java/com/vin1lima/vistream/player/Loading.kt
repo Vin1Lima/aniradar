@@ -36,16 +36,23 @@ object Loading {
 
     fun isHelperUrl(url: String): Boolean = url.startsWith("http://127.0.0.1:")
 
+    /**
+     * Muitos add-ons dão um link https que leva a um servidor http. O Media3 recusa essa troca por padrão
+     * ("Response code: 302") e o vídeo bom parecia quebrado; o mpv do PC aceita.
+     */
+    private fun webSource(context: Context) =
+        DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true))
+
     fun mediaSourceFactory(context: Context, url: String): MediaSource.Factory {
         ExtensionVideos.find(url)?.let { video ->
             // tudo que o vídeo pede (a lista e os pedaços) vai com os cabeçalhos que o site exige
-            val sources = ResolvingDataSource.Factory(DefaultDataSource.Factory(context)) { spec ->
+            val sources = ResolvingDataSource.Factory(webSource(context)) { spec ->
                 val real = if (ExtensionVideos.find(spec.uri.toString()) === video) spec.withUri(Uri.parse(video.url)) else spec
                 real.withAdditionalHeaders(video.headers)
             }
             return DefaultMediaSourceFactory(sources)
         }
-        if (!isHelperUrl(url)) return DefaultMediaSourceFactory(context)
+        if (!isHelperUrl(url)) return DefaultMediaSourceFactory(webSource(context))
         val http = DefaultHttpDataSource.Factory()
             .setConnectTimeoutMs(HELPER_CONNECT_TIMEOUT_MS)
             .setReadTimeoutMs(HELPER_READ_TIMEOUT_MS)
