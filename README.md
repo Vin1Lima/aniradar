@@ -1,11 +1,11 @@
 # ViStream
 
 <p>
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.5/ViStream-Setup-0.10.5.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.6/ViStream-Setup-0.10.6.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
   &nbsp;
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.5/ViStream-0.10.5.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.6/ViStream-0.10.6.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
   &nbsp;
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.5/ViStream-TV-0.10.5.wgt"><img src="docs/botoes/tv.svg" width="260" height="72" alt="Baixar para Smart TV Samsung"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.6/ViStream-TV-0.10.6.wgt"><img src="docs/botoes/tv.svg" width="260" height="72" alt="Baixar para Smart TV Samsung"></a>
 </p>
 
 Animes, filmes e séries num lugar só, sem anúncios, no computador, no celular e na TV Samsung.
@@ -56,8 +56,8 @@ celular ou pelo PC, com os dois na mesma rede. Só é preciso fazer isso uma vez
    (`sdb devices` mostra o da TV):
 
    ```bash
-   tizen package -t wgt -s MeuCertificado -- ViStream-TV-0.10.5.wgt
-   tizen install -n ViStream-TV-0.10.5.wgt -t NOME-DA-TV
+   tizen package -t wgt -s MeuCertificado -- ViStream-TV-0.10.6.wgt
+   tizen install -n ViStream-TV-0.10.6.wgt -t NOME-DA-TV
    ```
 
 </details>
