@@ -1,3 +1,4 @@
+import { SkelRow } from '../components/Skeleton'
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getAiringSchedule, getSeasonAnime } from '../api/anilist'
@@ -26,7 +27,7 @@ const AIRING_STEP_MS = 5 * 60 * 1000
 function TitleRow({ type, label, more }: { type: TitleType; label: string; more: string }) {
   const q = useAsync(() => getCatalog(type), [type])
   if (q.error) return null
-  if (!q.data) return <p className="hint">Carregando {label.toLowerCase()}…</p>
+  if (!q.data) return <SkelRow title={label} text={`Carregando ${label.toLowerCase()}…`} />
   return (
     <Row title={label} more={more}>
       {q.data.slice(0, 20).map((m: TitleSummary) => (
@@ -168,7 +169,7 @@ export default function Home() {
       {seasonQ.error ? (
         <ErrorBox error={seasonQ.error} onRetry={seasonQ.retry} />
       ) : seasonQ.loading && !seasonQ.data ? (
-        <p className="hint">Carregando temporada…</p>
+        <SkelRow title={`Animes da temporada · ${seasonLabel(season, year)}`} text="Carregando temporada…" />
       ) : (
         <Row title={`Animes da temporada · ${seasonLabel(season, year)}`} more="/catalogo">
           {seasonQ.data?.map((m) => (

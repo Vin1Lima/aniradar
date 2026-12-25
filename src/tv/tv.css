@@ -322,3 +322,17 @@ object#tv-video { width: 4080px; height: 2400px; }
 .tvp-menu .sub-group { display: block; }
 .tvp-menu .sub-group > span { display: block; width: auto; margin-bottom: 8px; font-size: 24px; }
 .tvp-menu .vp-chip { padding: 9px 20px; font-size: 25px; }
+
+/* ---------- telas-esqueleto (ver components/Skeleton.tsx); paradas, para não pesar na TV ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skel { display: block; background: #1c3142; border-radius: 10px; opacity: 0.75; }
+.skel-line { height: 22px; width: 85%; margin-top: 16px; }
+.skel-short { width: 50%; margin-top: 10px; }
+.skel-episode { height: 96px; }
+.skel-num { float: left; width: 46px; height: 40px; margin-right: 24px; }
+.skel-thumb { float: left; width: 150px; height: 84px; margin-right: 24px; }
+.skel-episode .skel-line { float: left; width: 420px; height: 26px; margin-top: 8px; }
+.skel-detail { overflow: hidden; padding-top: 20px; }
+.skel-cover { float: left; width: 300px; height: 440px; margin-right: 44px; }
+.skel-detail-text { overflow: hidden; max-width: 900px; }
+.skel-title { height: 56px; width: 70%; margin-bottom: 26px; }

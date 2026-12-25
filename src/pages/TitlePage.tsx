@@ -1,3 +1,4 @@
+import { Loading, SkelDetail } from '../components/Skeleton'
 import { useCallback, useMemo, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { GENRE_PT, getTitle, seasonsOf } from '../api/cinemeta'
@@ -48,7 +49,9 @@ export default function TitlePage() {
   if (!q.data) {
     return (
       <div className="page">
-        <p className="hint">Carregando…</p>
+        <Loading text="Carregando…">
+          <SkelDetail />
+        </Loading>
       </div>
     )
   }

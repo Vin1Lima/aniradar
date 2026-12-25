@@ -47,7 +47,7 @@ export default function Calendar() {
               ) : (
                 day.items.map((a) => (
                   <Link key={`${a.media.id}-${a.episode}`} to={`/anime/${a.media.id}`} className="airing">
-                    <img src={a.media.coverImage.large} alt="" loading="lazy" />
+                    <img src={a.media.coverImage.large} alt="" loading="lazy" decoding="async" />
                     <div>
                       <div className="airing-title">{displayTitle(a.media.title)}</div>
                       <div className="airing-meta">

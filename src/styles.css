@@ -2876,3 +2876,109 @@ html.player-page #root {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ---------- telas-esqueleto (ver components/Skeleton.tsx) ---------- */
+/* texto que só o leitor de tela encontra */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skel {
+  display: block;
+  background: var(--surface-2);
+  border-radius: 6px;
+  animation: skel-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skel-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+.skel-line {
+  height: 0.8rem;
+  width: 85%;
+  margin-top: 3px;
+}
+
+.skel-short {
+  width: 50%;
+}
+
+/* a mesma altura de uma linha de episódio de verdade */
+.skel-episode {
+  flex-wrap: nowrap;
+  min-height: 62px;
+}
+
+.skel-num {
+  flex: none;
+  width: 1.6rem;
+  height: 1.5rem;
+}
+
+.skel-thumb {
+  flex: none;
+  width: 72px;
+  height: 42px;
+}
+
+.skel-episode .skel-line {
+  flex: 1 1 auto;
+  max-width: 320px;
+  margin-top: 0;
+}
+
+.skel-detail {
+  display: flex;
+  gap: 28px;
+  padding-top: 12px;
+}
+
+.skel-cover {
+  flex: none;
+  width: 220px;
+  height: 330px;
+}
+
+.skel-detail-text {
+  flex: 1 1 auto;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  max-width: 560px;
+}
+
+.skel-title {
+  height: 2.2rem;
+  width: 70%;
+}
+
+@media (max-width: 640px) {
+  .skel-detail {
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .skel-cover {
+    width: 150px;
+    height: 225px;
+  }
+}

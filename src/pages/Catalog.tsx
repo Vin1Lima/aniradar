@@ -1,3 +1,4 @@
+import { Loading, SkelCards } from '../components/Skeleton'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { browseAnime, FORMATS, GENRES, SORTS, STATUSES } from '../api/anilist'
@@ -174,7 +175,13 @@ export default function Catalog() {
       {state.error && state.media.length === 0 ? (
         <ErrorBox error={state.error} onRetry={() => load(1)} />
       ) : state.media.length === 0 ? (
-        <p className="hint">{state.loading ? 'Carregando…' : 'Nenhum anime encontrado.'}</p>
+        state.loading ? (
+          <Loading className="grid" text="Carregando…">
+            <SkelCards count={12} />
+          </Loading>
+        ) : (
+          <p className="hint">Nenhum anime encontrado.</p>
+        )
       ) : (
         <>
           <div className="grid">

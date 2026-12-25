@@ -1,3 +1,4 @@
+import { Loading, SkelEpisodes } from './Skeleton'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getAniListEpisodeInfo } from '../api/anilist'
 import type { AniListEpisodeInfo } from '../api/anilist'
@@ -396,7 +397,9 @@ export default function EpisodeList({ media, startAt }: Props) {
 
       {list.length === 0 ? (
         loading ? (
-          <p className="hint">Carregando episódios…</p>
+          <Loading text="Carregando episódios…">
+            <SkelEpisodes />
+          </Loading>
         ) : failed ? (
           <div className="error-box" role="alert">
             <p>Nenhuma fonte de episódios respondeu agora.</p>

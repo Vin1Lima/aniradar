@@ -24,7 +24,8 @@ const getText = (url: string, opts: { referer?: string } = {}) => fetchFeedText(
 export const siteDeps: SiteDeps = {
   getText,
   getJson: async (url) => JSON.parse(await getText(url)) as unknown,
-  anime: kitsuAnime,
+  // só na hora do pedido: quem importa este arquivo não precisa já ter o Kitsu à mão (testes de outras telas)
+  anime: (id) => kitsuAnime(id),
 }
 
 /** Uma fonte embutida: o add-on que a representa na lista da pessoa e como achar os vídeos. */

@@ -1,3 +1,4 @@
+import { Loading, SkelDetail } from '../components/Skeleton'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { getAnime } from '../api/anilist'
 import type { Media } from '../api/types'
@@ -30,7 +31,15 @@ export default function AnimeDetail() {
     return <div className="page"><NotFound message="Anime não encontrado." /></div>
   }
   if (q.error) return <div className="page"><ErrorBox error={q.error} onRetry={q.retry} /></div>
-  if (!q.data) return <div className="page"><p className="hint">Carregando…</p></div>
+  if (!q.data) {
+    return (
+      <div className="page">
+        <Loading text="Carregando…">
+          <SkelDetail />
+        </Loading>
+      </div>
+    )
+  }
   return <Detail media={q.data} />
 }
 

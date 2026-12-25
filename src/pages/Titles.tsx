@@ -1,3 +1,4 @@
+import { Loading, SkelCards } from '../components/Skeleton'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { GENRE_PT, GENRES, getCatalog } from '../api/cinemeta'
@@ -128,7 +129,13 @@ export default function Titles({ type }: { type: TitleType }) {
       {state.error && state.items.length === 0 ? (
         <ErrorBox error={state.error} onRetry={() => load(0)} />
       ) : state.items.length === 0 ? (
-        <p className="hint">{state.loading ? 'Carregando…' : copy.none}</p>
+        state.loading ? (
+          <Loading className="grid" text="Carregando…">
+            <SkelCards count={12} />
+          </Loading>
+        ) : (
+          <p className="hint">{copy.none}</p>
+        )
       ) : (
         <>
           <div className="grid">
