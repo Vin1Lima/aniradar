@@ -1,6 +1,7 @@
 // Junta as versões de um vídeo vindas de todas as fontes: add-ons do Stremio e feed RSS.
 import { kitsuIdFromMal } from '../api/kitsu'
-import { addonServes, AddonLimitError, fetchStreams, imdbStreamPath, malStreamPath, streamPath } from './addons'
+import { addonServes, AddonLimitError, fetchStreams, imdbStreamPath, isAnimeFire, malStreamPath, streamPath } from './addons'
+import { animeFireStreams } from './animefire'
 import { norm } from './match'
 import type { Addon, IdPrefix } from './addons'
 import { titleDoubt } from './doubt'
@@ -46,7 +47,9 @@ function addonVersions(addon: Addon, path: string): Promise<Version[]> {
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.promise
   if (Date.now() < (limitedUntil.get(addon.base) ?? 0)) return Promise.reject(new AddonLimitError())
-  const promise = fetchStreams(addon, path).then((streams) => streams.map(fromAddon))
+  // o Anime Fire não é um servidor de add-on: quem pergunta ao site é o próprio app
+  const asked = isAnimeFire(addon) ? animeFireStreams(path) : fetchStreams(addon, path)
+  const promise = asked.then((streams) => streams.map(fromAddon))
   cache.set(key, { at: Date.now(), promise })
   promise.catch((err) => {
     cache.delete(key)

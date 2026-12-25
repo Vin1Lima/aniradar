@@ -61,3 +61,31 @@ it('add-on que bloqueou fica 10 minutos sem ser perguntado, e a lista diz por qu
   await ask('tt2')
   expect(fetch).toHaveBeenCalledTimes(2)
 })
+
+it('o Anime Fire é perguntado pelo próprio app, não como um servidor de add-on', async () => {
+  const { gatherVersions } = await import('./sources')
+  const { ANIME_FIRE } = await import('./addons')
+  const asked: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      asked.push(String(url))
+      const body = String(url).includes('/mappings')
+        ? { data: [{ relationships: { item: { data: { type: 'anime', id: '46474' } } } }] }
+        : String(url).includes('kitsu.io/api/edge/anime/46474')
+          ? { data: { attributes: { canonicalTitle: 'Sousou no Frieren', titles: {}, episodeCount: 28, subtype: 'TV' } } }
+          : String(url).includes('/animes/pesquisar')
+            ? { data: [{ id: 'Mp2', titles: { JP: 'Sousou no Frieren' } }] }
+            : String(url).includes('/anime/Mp2')
+              ? { data: { hero: { id: 'Mp2', titles: {} }, seasons: [], episodes: [{ id: 'e1', number: 1, season: 1 }] } }
+              : { data: { streams: [{ audio: 'dublado', url: 'https://v.test/h.jpg', qualities: ['1080p'] }] } }
+      return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) }
+    }),
+  )
+  const found = await gatherVersions({ episode: 1, idMal: 52991, movie: false, addons: [ANIME_FIRE], feedVersions: [] })
+  expect(found.failed).toEqual([])
+  expect(found.versions.map((v) => [v.source, v.title, v.url, v.resolution])).toEqual([
+    ['Anime Fire', 'Sousou no Frieren - Episódio 1', 'https://v.test/h.jpg', 1080],
+  ])
+  expect(asked.some((u) => u.startsWith('vistream://'))).toBe(false)
+})

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { addAddon, fetchManifest, loadAddons, removeAddon } from '../lib/addons'
+import { addAddon, ANIME_FIRE, fetchManifest, isAnimeFire, loadAddons, removeAddon } from '../lib/addons'
 import type { Addon } from '../lib/addons'
 import { useAccount } from '../lib/account/AccountProvider'
+import { desktop } from '../lib/desktop'
 
 /** Lista de add-ons do Stremio: colar o manifest.json para adicionar, × para tirar. */
 export default function AddonManager() {
@@ -73,6 +74,22 @@ export default function AddonManager() {
         </div>
       )}
       {added && <p className="hint">{added} adicionado.</p>}
+      {/* no celular o Anime Fire vem pelas extensões ("Fontes em português"), não por aqui */}
+      {desktop()?.platform !== 'android' && !addons.some(isAnimeFire) && (
+        <p className="hint addon-defaults">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setAddons(addAddon(localStorage, ANIME_FIRE))
+              setAdded(ANIME_FIRE.name)
+            }}
+          >
+            Adicionar o Anime Fire
+          </button>
+          <span>Animes dublados e legendados em português, em vídeo direto (sem torrent). Vale no PC e na TV.</span>
+        </p>
+      )}
       {acc.account && (
         <p className="hint addon-defaults">
           <button type="button" className="btn" disabled={busy} onClick={onUseDefaults}>

@@ -41,3 +41,20 @@ it('mostra o motivo quando o add-on não serve', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
   expect(await screen.findByText(/OpenSubtitles não entrega vídeos/)).toBeInTheDocument()
 })
+
+it('adiciona o Anime Fire com um toque e ele sai da oferta', async () => {
+  render(<AddonManager />)
+  await userEvent.click(screen.getByRole('button', { name: 'Adicionar o Anime Fire' }))
+  expect(screen.getByLabelText('Add-ons instalados')).toHaveTextContent('Anime Fire')
+  expect(screen.queryByRole('button', { name: 'Adicionar o Anime Fire' })).not.toBeInTheDocument()
+  expect(JSON.parse(localStorage.getItem('aniradar:addons:v1')!)).toEqual([
+    { id: 'vistream.animefire', name: 'Anime Fire', manifestUrl: 'vistream://animefire/manifest.json', base: 'vistream://animefire', idPrefixes: ['kitsu'] },
+  ])
+})
+
+it('no celular o Anime Fire não é oferecido: lá ele vem pelas extensões', () => {
+  window.aniradar = { desktop: true, platform: 'android' } as typeof window.aniradar
+  render(<AddonManager />)
+  expect(screen.queryByRole('button', { name: 'Adicionar o Anime Fire' })).not.toBeInTheDocument()
+  delete window.aniradar
+})

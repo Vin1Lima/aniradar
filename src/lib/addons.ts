@@ -53,6 +53,20 @@ const extensionsAddon = (helperUrl: string): Addon => ({
   builtIn: true,
 })
 
+/**
+ * O site Anime Fire (animes dublados e legendados), lido pelo próprio ViStream: ver animefire.ts. Entra na lista
+ * de add-ons da pessoa, e assim vai com a conta para o PC e a TV. O endereço não é de internet: só marca a fonte.
+ */
+export const ANIME_FIRE: Addon = {
+  id: 'vistream.animefire',
+  name: 'Anime Fire',
+  manifestUrl: 'vistream://animefire/manifest.json',
+  base: 'vistream://animefire',
+  idPrefixes: ['kitsu'],
+}
+
+export const isAnimeFire = (a: Addon) => a.base === ANIME_FIRE.base
+
 export const isErai = (a: Addon) => a.id === ERAI_ADDON.id || a.base.replace('localhost', '127.0.0.1') === ERAI_ADDON.base
 
 /**
@@ -61,8 +75,9 @@ export const isErai = (a: Addon) => a.id === ERAI_ADDON.id || a.base.replace('lo
  * Só a embutida deste computador fica quieta quando não responde: a adicionada avisa.
  */
 export function withBuiltInAddons(list: Addon[]): Addon[] {
-  const all = withErai(list)
   const app = desktop()
+  // no celular o Anime Fire vem pelas extensões (o player de lá precisa do que elas dizem do vídeo)
+  const all = withErai(app?.platform === 'android' ? list.filter((a) => !isAnimeFire(a)) : list)
   return app?.platform === 'android' && app.helperUrl ? [...all, extensionsAddon(app.helperUrl)] : all
 }
 
@@ -172,7 +187,7 @@ async function fetchText(url: string): Promise<string> {
   }
 }
 
-async function fetchJson(url: string): Promise<unknown> {
+export async function fetchJson(url: string): Promise<unknown> {
   const text = await fetchText(url)
   try {
     return JSON.parse(text)

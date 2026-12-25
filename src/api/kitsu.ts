@@ -59,6 +59,46 @@ export async function kitsuIdFromMal(idMal: number): Promise<string | null> {
   return item?.id ?? null
 }
 
+export interface KitsuAnime {
+  id: string
+  /** o nome principal primeiro, depois os outros (inglês, romaji, português) */
+  titles: string[]
+  /** quantos episódios tem; null se o Kitsu não sabe */
+  episodes: number | null
+  /** série de TV (filme, OVA e especial não contam como temporada) */
+  tv: boolean
+  /** o anime que vem antes na história, pelo número do Kitsu */
+  prequel: string | null
+}
+
+/** Um anime do Kitsu com os nomes e o que vem antes dele: serve para achar o anime em sites que juntam as temporadas. */
+export async function kitsuAnime(id: string): Promise<KitsuAnime> {
+  const body = (await get(`/anime/${id}`, {
+    include: 'mediaRelationships.destination',
+    'fields[anime]': 'canonicalTitle,titles,episodeCount,subtype',
+    'fields[mediaRelationships]': 'role,destination',
+  })) as {
+    data?: { attributes?: Record<string, unknown> }
+    included?: { type?: string; attributes?: { role?: string }; relationships?: { destination?: { data?: { type?: string; id?: string } } } }[]
+  }
+  const a = body?.data?.attributes
+  if (!a) throw new KitsuError()
+  const names = (a.titles ?? {}) as Record<string, unknown>
+  const titles = [a.canonicalTitle, names.pt_br, names.en, names.en_jp, names.en_us]
+    .map((t) => (typeof t === 'string' ? t.trim() : ''))
+    .filter((t, i, all) => t && all.indexOf(t) === i)
+  const before = (body.included ?? []).find(
+    (r) => r.type === 'mediaRelationships' && r.attributes?.role === 'prequel' && r.relationships?.destination?.data?.type === 'anime',
+  )
+  return {
+    id,
+    titles,
+    episodes: typeof a.episodeCount === 'number' ? a.episodeCount : null,
+    tv: a.subtype === 'TV',
+    prequel: before?.relationships?.destination?.data?.id ?? null,
+  }
+}
+
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
 
 export async function getKitsuEpisodes(idMal: number, page: number): Promise<EpisodePage> {

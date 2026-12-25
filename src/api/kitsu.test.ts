@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearKitsuCache, getKitsuEpisodes, KitsuError } from './kitsu'
+import { clearKitsuCache, getKitsuEpisodes, kitsuAnime, KitsuError } from './kitsu'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/vnd.api+json' } })
@@ -72,5 +72,39 @@ describe('kitsu', () => {
   it('falha vira KitsuError', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
     await expect(getKitsuEpisodes(1, 1)).rejects.toBeInstanceOf(KitsuError)
+  })
+})
+
+describe('kitsuAnime', () => {
+  it('traz os nomes sem repetir, os episódios e a temporada anterior', async () => {
+    fetchMock.mockResolvedValue(
+      json({
+        data: {
+          attributes: {
+            canonicalTitle: 'Jujutsu Kaisen Season 2',
+            titles: { en: 'Jujutsu Kaisen Season 2', en_jp: 'Jujutsu Kaisen 2nd Season', ja_jp: '呪術廻戦' },
+            episodeCount: 23,
+            subtype: 'TV',
+          },
+        },
+        included: [
+          { type: 'mediaRelationships', attributes: { role: 'sequel' }, relationships: { destination: { data: { type: 'anime', id: '9' } } } },
+          { type: 'mediaRelationships', attributes: { role: 'prequel' }, relationships: { destination: { data: { type: 'anime', id: '42765' } } } },
+        ],
+      }),
+    )
+    expect(await kitsuAnime('45857')).toEqual({
+      id: '45857',
+      titles: ['Jujutsu Kaisen Season 2', 'Jujutsu Kaisen 2nd Season'],
+      episodes: 23,
+      tv: true,
+      prequel: '42765',
+    })
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/anime/45857?include=mediaRelationships.destination')
+  })
+
+  it('filme sem nada antes', async () => {
+    fetchMock.mockResolvedValue(json({ data: { attributes: { canonicalTitle: 'Kimi no Na wa.', titles: {}, episodeCount: 1, subtype: 'movie' } } }))
+    expect(await kitsuAnime('11614')).toEqual({ id: '11614', titles: ['Kimi no Na wa.'], episodes: 1, tv: false, prequel: null })
   })
 })

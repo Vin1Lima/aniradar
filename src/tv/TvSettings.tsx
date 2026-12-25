@@ -3,7 +3,7 @@ import DubToggle from '../components/DubToggle'
 import SkipToggle from '../components/SkipToggle'
 import SubStyleOptions from '../components/SubStyleOptions'
 import { useAccount } from '../lib/account/AccountProvider'
-import { addAddon, fetchManifest, loadAddons, TORRENTIO_MANIFEST } from '../lib/addons'
+import { addAddon, ANIME_FIRE, fetchManifest, isAnimeFire, loadAddons, TORRENTIO_MANIFEST } from '../lib/addons'
 import { canTorrent, desktop } from '../lib/desktop'
 import { usePrefs, withSubStyle } from '../lib/prefs'
 import { TvUpdateStatus } from './TvUpdate'
@@ -30,6 +30,12 @@ function Addons() {
       {!addons.some((a) => a.manifestUrl === TORRENTIO_MANIFEST) && (
         <button className="btn" disabled={busy} onClick={() => void add()}>
           {busy ? 'Adicionando…' : 'Adicionar o Torrentio'}
+        </button>
+      )}
+      {/* animes dublados e legendados em vídeo direto: não precisa do serviço de torrent da TV */}
+      {!addons.some(isAnimeFire) && (
+        <button className="btn" onClick={() => setAddons(addAddon(localStorage, ANIME_FIRE))}>
+          Adicionar o Anime Fire
         </button>
       )}
       {error && <p className="hint">{error}</p>}
