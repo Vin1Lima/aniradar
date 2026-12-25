@@ -48,3 +48,15 @@ export function isAppUrl(url: string | undefined, devUrl?: string): boolean {
 export function allowPermission(permission: string): boolean {
   return permission === 'fullscreen' || permission === 'clipboard-sanitized-write'
 }
+
+/**
+ * Tira o menu padrão do Electron ("File Edit View…", em inglês, que o Alt mostrava). Com ele vinham atalhos
+ * que atrapalham: F11 punha a janela em tela cheia por fora do controle do player, Ctrl+R recarregava a tela,
+ * Ctrl+Shift+I abria as ferramentas, Ctrl + e Ctrl - davam zoom, Ctrl+W fechava a janela. Copiar, recortar e
+ * colar não dependem dele: no Windows quem trata é o Chromium, na própria página.
+ * Chamado antes de o app ficar pronto, o Electron nem chega a montar o menu.
+ * Rodando do código com o "npm run dev" [devUrl] o menu fica: recarregar e as ferramentas ajudam.
+ */
+export function dropDefaultMenu(menu: { setApplicationMenu(menu: null): void }, devUrl?: string): void {
+  if (!devUrl) menu.setApplicationMenu(null)
+}

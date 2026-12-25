@@ -129,6 +129,25 @@ function parseRanges(data: unknown): TimeRange[] {
  */
 export const markStarted = (s: PlayerState): PlayerState => (s.started ? s : { ...s, started: true })
 
+/**
+ * Quanto antes da duração o mpv pode parar e ainda ser o fim de verdade. No fim ele fica no último
+ * quadro, e a duração do arquivo é a da faixa mais longa (um áudio ou uma legenda que passam do vídeo)
+ * ou vem arredondada: a diferença é de frações de segundo a poucos segundos. A margem é folgada
+ * porque errar para um lado custa pouco (perder no máximo estes segundos finais de um vídeo que caiu
+ * bem no fim) e para o outro custa muito (todo episódio daquele arquivo terminaria em "parou de chegar",
+ * sem passar para o próximo).
+ */
+export const END_SLACK_SECS = 10
+
+/**
+ * O vídeo foi mesmo até o fim? O mpv também diz "fim" (eof-reached) quando a fonte cai no meio: aí o
+ * tempo fica longe da duração. Sem saber a duração, vale o que o mpv diz.
+ */
+export function reachedEnd(s: Pick<PlayerState, 'ended' | 'time' | 'duration'>): boolean {
+  if (!s.ended) return false
+  return s.duration == null || s.duration <= 0 || s.duration - s.time <= END_SLACK_SECS
+}
+
 /** Junta uma mudança de propriedade do mpv ao estado. */
 export function applyProperty(s: PlayerState, name: string, data: unknown): PlayerState {
   switch (name) {
@@ -179,6 +198,8 @@ export type PlayerCommand =
   | { type: 'sub-delay'; value: number }
   /** são vários ajustes do mpv: quem trata é o MpvController */
   | { type: 'sub-style'; style: SubStyle }
+  /** o vídeo parou de chegar: abrir de novo no ponto onde parou (também é com o MpvController) */
+  | { type: 'retry' }
 
 export const MAX_VOLUME = 130
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2]

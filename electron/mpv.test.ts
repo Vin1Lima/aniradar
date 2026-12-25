@@ -186,8 +186,8 @@ describe('MpvController', () => {
     expect(socket.written.some((w) => w.includes('"sid"'))).toBe(false)
   })
 
-  it('acompanha o estado, avisa quando o vídeo aparece e quando fecha', () => {
-    const { events, proc, socket, spawnFn, ctl } = setup()
+  it('acompanha o estado e avisa quando o vídeo aparece', () => {
+    const { events, socket, spawnFn, ctl } = setup()
     ctl.play('C:\\mpv.exe', { url: 'http://h/stream/a/0', title: 'Ep 1', wid: '9' })
     expect(spawnFn).toHaveBeenCalledWith('C:\\mpv.exe', expect.arrayContaining(['http://h/stream/a/0', '--wid=9']))
 
@@ -210,10 +210,18 @@ describe('MpvController', () => {
     expect(events.at(-1)).toEqual({ type: 'started' })
     socket.emit('data', line({ event: 'playback-restart' }))
     expect(events.filter((e) => e.type === 'started')).toHaveLength(1)
+    expect(ctl.playing).toBe(true)
+  })
 
+  it('numa janela do próprio mpv (sem wid), ele fechando é a pessoa fechando o player', () => {
+    const { events, proc, socket, spawnFn, ctl } = setup()
+    ctl.play('C:\\mpv.exe', { url: 'u', title: 'Ep 1' })
+    socket.emit('connect')
+    socket.emit('data', line({ event: 'playback-restart' }))
     proc.emit('exit', 0)
     expect(events.at(-1)).toEqual({ type: 'closed' })
     expect(ctl.playing).toBe(false)
+    expect(spawnFn).toHaveBeenCalledTimes(1)
   })
 
   it('manda os comandos da tela e ignora os inválidos', () => {
@@ -399,6 +407,152 @@ describe('MpvController', () => {
       ctl.stop()
       vi.advanceTimersByTime(CHECK_MS * 10)
       expect(spawnFn).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('o mpv fechou sozinho no meio do vídeo (dentro do player do app)', () => {
+    const playing = () => {
+      const s = setup()
+      s.ctl.play('mpv', { url: 'u1', title: 'Ep 1', wid: '9', subFiles: ['s1'] })
+      s.socket.emit('connect')
+      s.socket.emit('data', line({ event: 'playback-restart' }))
+      s.socket.emit('data', line({ event: 'property-change', name: 'duration', data: 1440 }))
+      s.socket.emit('data', line({ event: 'property-change', name: 'time-pos', data: 679.4 }))
+      s.socket.emit('data', line({
+        event: 'property-change',
+        name: 'track-list',
+        data: [
+          { id: 2, type: 'audio', lang: 'por', selected: true },
+          { id: 4, type: 'sub', lang: 'por', selected: true },
+        ],
+      }))
+      return s
+    }
+    const restarted = (s: ReturnType<typeof setup>) => {
+      s.socket.emit('connect')
+      s.socket.emit('data', line({ event: 'playback-restart' }))
+    }
+    const told = (events: MpvEvent[]) => events.filter((e) => e.type === 'error' || e.type === 'closed')
+    // o relógio anda sem a vigia do mpv travado disparar: aqui ele responde, só fecha
+    const later = (ms: number) => vi.setSystemTime(Date.now() + ms)
+
+    it('não é a pessoa fechando: reabre sozinho no mesmo ponto, com o mesmo áudio e legenda', () => {
+      const { ctl, proc, spawnFn, events } = playing()
+      proc.emit('exit', 1)
+      expect(spawnFn).toHaveBeenCalledTimes(2)
+      const args = (spawnFn.mock.calls as unknown as [string, string[]][])[1][1]
+      expect(args).toEqual(expect.arrayContaining(['--start=679', '--aid=2', '--sid=4', '--wid=9', '--sub-file=s1']))
+      expect(args.at(-1)).toBe('u1')
+      expect(told(events)).toEqual([])
+      expect(ctl.playing).toBe(true)
+      // a tela mostra que está abrindo, no tempo certo
+      expect(ctl.current).toMatchObject({ started: false, time: 679.4, duration: 1440 })
+      expect(events.at(-1)).toMatchObject({ type: 'state', state: { started: false, time: 679.4 } })
+    })
+
+    it('fecha de novo logo em seguida: avisa com um erro, em vez de sumir ou reabrir para sempre', () => {
+      const s = playing()
+      s.proc.emit('exit', 1)
+      restarted(s)
+      later(20_000)
+      s.proc.emit('exit', 1)
+      expect(s.spawnFn).toHaveBeenCalledTimes(2)
+      expect(told(s.events)).toEqual([{ type: 'error', message: expect.stringContaining('fechou sozinho') }])
+      expect(s.ctl.playing).toBe(false)
+    })
+
+    it('fecha de novo bem depois: é outro problema, reabre outra vez', () => {
+      const s = playing()
+      s.proc.emit('exit', 1)
+      restarted(s)
+      later(5 * 60_000)
+      s.proc.emit('exit', 1)
+      expect(s.spawnFn).toHaveBeenCalledTimes(3)
+      expect(told(s.events)).toEqual([])
+    })
+
+    it('travar e depois fechar sozinho logo em seguida também para de insistir', () => {
+      const s = playing()
+      vi.advanceTimersByTime(CHECK_MS * 4)
+      expect(s.spawnFn).toHaveBeenCalledTimes(2)
+      restarted(s)
+      s.proc.emit('exit', 1)
+      expect(s.spawnFn).toHaveBeenCalledTimes(2)
+      expect(told(s.events)).toEqual([{ type: 'error', message: expect.stringContaining('fechou sozinho') }])
+    })
+
+    it('reaberto, fecha antes de o vídeo voltar: avisa', () => {
+      const s = playing()
+      s.proc.emit('exit', 1)
+      s.proc.emit('exit', 1)
+      expect(s.spawnFn).toHaveBeenCalledTimes(2)
+      expect(told(s.events)).toEqual([{ type: 'error', message: 'O mpv fechou antes de o vídeo começar.' }])
+    })
+
+    it('parado pelo app (Parar, fechar a janela do player): não reabre nem avisa nada', () => {
+      const { ctl, proc, spawnFn, events } = playing()
+      const before = events.length
+      ctl.stop()
+      proc.emit('exit', 0)
+      vi.advanceTimersByTime(60_000)
+      expect(spawnFn).toHaveBeenCalledTimes(1)
+      expect(events.slice(before)).toEqual([])
+      expect(ctl.playing).toBe(false)
+    })
+  })
+
+  describe('o vídeo parou de chegar no meio e a pessoa pediu para tentar de novo', () => {
+    const stoppedEarly = () => {
+      const s = setup()
+      s.ctl.play('mpv', { url: 'u1', title: 'Ep 1', wid: '9', subFiles: ['s1'] })
+      s.socket.emit('connect')
+      s.socket.emit('data', line({ event: 'playback-restart' }))
+      s.socket.emit('data', line({ event: 'property-change', name: 'duration', data: 1440 }))
+      s.socket.emit('data', line({ event: 'property-change', name: 'time-pos', data: 612.7 }))
+      s.socket.emit('data', line({
+        event: 'property-change',
+        name: 'track-list',
+        data: [
+          { id: 2, type: 'audio', lang: 'por', selected: true },
+          { id: 4, type: 'sub', lang: 'por', selected: true },
+        ],
+      }))
+      // o mpv trata a fonte que caiu como fim do arquivo: para e fica pausado
+      s.socket.emit('data', line({ event: 'property-change', name: 'eof-reached', data: true }))
+      s.socket.emit('data', line({ event: 'property-change', name: 'pause', data: true }))
+      return s
+    }
+
+    it('reabre o mesmo vídeo no ponto onde parou, tocando, com o mesmo áudio e legenda', () => {
+      const { ctl, proc, spawnFn, events } = stoppedEarly()
+      ctl.command({ type: 'retry' })
+      expect(proc.kill).toHaveBeenCalled()
+      expect(spawnFn).toHaveBeenCalledTimes(2)
+      const args = (spawnFn.mock.calls as unknown as [string, string[]][])[1][1]
+      expect(args).toEqual(expect.arrayContaining(['--start=612', '--aid=2', '--sid=4', '--wid=9', '--sub-file=s1']))
+      expect(args.at(-1)).toBe('u1')
+      // o fim do arquivo deixou o mpv pausado: de novo, ele toca
+      expect(args).not.toContain('--pause=yes')
+      expect(events.filter((e) => e.type === 'error' || e.type === 'closed')).toEqual([])
+      // a tela volta a mostrar que está abrindo, no tempo certo
+      expect(ctl.current).toMatchObject({ started: false, ended: false, time: 612.7, duration: 1440 })
+      expect(events.at(-1)).toMatchObject({ type: 'state', state: { started: false, ended: false, time: 612.7 } })
+    })
+
+    it('dá para tentar quantas vezes quiser: não é o mpv travando', () => {
+      const { ctl, socket, spawnFn, events } = stoppedEarly()
+      ctl.command({ type: 'retry' })
+      socket.emit('connect')
+      socket.emit('data', line({ event: 'playback-restart' }))
+      ctl.command({ type: 'retry' })
+      expect(spawnFn).toHaveBeenCalledTimes(3)
+      expect(events.some((e) => e.type === 'error')).toBe(false)
+    })
+
+    it('sem vídeo aberto, não faz nada', () => {
+      const { ctl, spawnFn } = setup()
+      ctl.command({ type: 'retry' })
+      expect(spawnFn).not.toHaveBeenCalled()
     })
   })
 

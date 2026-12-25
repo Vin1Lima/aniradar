@@ -62,6 +62,24 @@ it('download interrompido oferece tentar de novo', async () => {
   expect(await screen.findByText(/O download parou/)).toBeInTheDocument()
 })
 
+it('instalador que não abriu: diz o que houve e oferece tentar de novo, em vez de ficar em "Instalando…"', async () => {
+  const { updates, push } = bridge({ status: 'ready', current: '0.3.0', version: '0.4.0', percent: 100 })
+  render(<UpdatePrompt />)
+  expect(await screen.findByText('Instalando o ViStream 0.4.0…')).toBeInTheDocument()
+  push({ status: 'error', current: '0.3.0', version: '0.4.0', percent: 100, error: 'O instalador da versão nova não abriu.' })
+  expect(screen.queryByText(/Instalando/)).toBeNull()
+  expect(screen.getByText(/foi baixada, mas a instalação não começou/)).toBeInTheDocument()
+  expect(screen.queryByText(/O download parou/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Atualizar agora' }))
+  expect(updates.download).toHaveBeenCalled()
+})
+
+it('enquanto baixa, avisa que com um vídeo aberto o app só reinicia depois de o player fechar', async () => {
+  bridge({ status: 'downloading', current: '0.3.0', version: '0.4.0', percent: 42 })
+  render(<UpdatePrompt />)
+  expect(await screen.findByText(/42%\. Quando terminar, o app reinicia sozinho na versão nova\. Com um vídeo aberto, ele espera você fechar o player\./)).toBeInTheDocument()
+})
+
 it('Minha conta mostra a versão e o botão de atualizar', async () => {
   const { updates } = bridge({ status: 'available', current: '0.3.0', version: '0.4.0' })
   render(<UpdateStatus />)
@@ -76,6 +94,7 @@ it('no celular, avisa que o Android pede para confirmar e deixa abrir o instalad
   expect(await screen.findByText(/o Android pede para confirmar a instalação/)).toBeInTheDocument()
   push({ status: 'downloading', current: '0.5.0', version: '0.6.0', percent: 30 })
   expect(screen.getByText(/30%\. Quando terminar, o Android pede para confirmar a instalação/)).toBeInTheDocument()
+  expect(screen.queryByText(/vídeo aberto/)).toBeNull()
   push({ status: 'ready', current: '0.5.0', version: '0.6.0', percent: 100 })
   expect(screen.getByText('ViStream 0.6.0 pronto para instalar')).toBeInTheDocument()
   expect(screen.queryByText(/reinicia sozinho|abre de novo/)).toBeNull()

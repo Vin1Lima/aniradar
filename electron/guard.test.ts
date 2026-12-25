@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { allowPermission, cleanParts, isAppUrl, playableUrl } from './guard.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { allowPermission, cleanParts, dropDefaultMenu, isAppUrl, playableUrl } from './guard.ts'
 
 describe('playableUrl', () => {
   it('só http e https vão para o mpv', () => {
@@ -54,4 +54,17 @@ it('allowPermission: só tela cheia e copiar texto', () => {
   expect(allowPermission('fullscreen')).toBe(true)
   expect(allowPermission('clipboard-sanitized-write')).toBe(true)
   for (const p of ['media', 'geolocation', 'notifications', 'clipboard-read', 'openExternal', 'hid', 'usb']) expect(allowPermission(p)).toBe(false)
+})
+
+describe('dropDefaultMenu', () => {
+  it('no app instalado (e no "npm run app") tira o menu padrão do Electron, com os atalhos dele', () => {
+    const menu = { setApplicationMenu: vi.fn() }
+    dropDefaultMenu(menu)
+    expect(menu.setApplicationMenu).toHaveBeenCalledWith(null)
+  })
+  it('rodando do código com o "npm run dev", o menu fica: recarregar e as ferramentas ajudam', () => {
+    const menu = { setApplicationMenu: vi.fn() }
+    dropDefaultMenu(menu, 'http://localhost:5173')
+    expect(menu.setApplicationMenu).not.toHaveBeenCalled()
+  })
 })

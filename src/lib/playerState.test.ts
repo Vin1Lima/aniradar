@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyProperty, formatTime, INITIAL_STATE, markStarted, mpvCommand } from './playerState'
+import { applyProperty, END_SLACK_SECS, formatTime, INITIAL_STATE, markStarted, mpvCommand, reachedEnd } from './playerState'
 
 describe('applyProperty', () => {
   it('trechos baixados, buffer e fim', () => {
@@ -35,6 +35,32 @@ describe('applyProperty', () => {
   })
 })
 
+describe('reachedEnd', () => {
+  const at = (time: number, duration: number | null, ended = true) => ({ ...INITIAL_STATE, started: true, ended, time, duration })
+
+  it('o mpv parou no fim do vídeo: acabou', () => {
+    expect(reachedEnd(at(1440, 1440))).toBe(true)
+    // o último quadro fica um pouco antes da duração do arquivo
+    expect(reachedEnd(at(1439.2, 1440))).toBe(true)
+    expect(reachedEnd(at(1440 - END_SLACK_SECS, 1440))).toBe(true)
+  })
+
+  it('o mpv parou no meio (o vídeo deixou de chegar): não acabou', () => {
+    expect(reachedEnd(at(600, 1440))).toBe(false)
+    expect(reachedEnd(at(1440 - END_SLACK_SECS - 1, 1440))).toBe(false)
+  })
+
+  it('sem saber a duração, vale o que o mpv diz', () => {
+    expect(reachedEnd(at(600, null))).toBe(true)
+    expect(reachedEnd(at(600, 0))).toBe(true)
+  })
+
+  it('tocando, não acabou, nem no último segundo', () => {
+    expect(reachedEnd(at(1440, 1440, false))).toBe(false)
+    expect(reachedEnd(at(600, null, false))).toBe(false)
+  })
+})
+
 describe('mpvCommand', () => {
   it('limita volume, velocidade e atraso da legenda', () => {
     expect(mpvCommand({ type: 'volume', value: 500 })).toEqual(['set_property', 'volume', 130])
@@ -47,6 +73,8 @@ describe('mpvCommand', () => {
     expect(mpvCommand({ type: 'track', kind: 'audio', id: -1 })).toBeNull()
     expect(mpvCommand({ type: 'volume', value: Number.NaN })).toBeNull()
     expect(mpvCommand({ type: 'quit' } as never)).toBeNull()
+    // reabrir o vídeo não é um comando do mpv: quem faz é o MpvController
+    expect(mpvCommand({ type: 'retry' })).toBeNull()
   })
 })
 

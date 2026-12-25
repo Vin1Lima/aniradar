@@ -174,7 +174,7 @@ export const STATE_INTERVAL_MS = 150
 export const CHECK_MS = 5000
 /** Tantas conferências seguidas sem nenhuma resposta: ele travou. */
 const MAX_UNANSWERED = 3
-/** Travou de novo antes deste tempo: reabrir não resolve. */
+/** Travou (ou fechou sozinho) de novo antes deste tempo: reabrir não resolve. */
 const RECOVER_AGAIN_MS = 60_000
 
 /**
@@ -183,7 +183,7 @@ const RECOVER_AGAIN_MS = 60_000
  */
 export const spawnMpv: Spawn = (file, args) => spawn(file, args, { stdio: 'ignore' })
 
-/** Um mpv por vez. Fechar o mpv avisa o app ('closed'). */
+/** Um mpv por vez. Fechar a janela do próprio mpv avisa o app ('closed'); dentro do player do app, ver o "exit". */
 export class MpvController {
   private proc: ChildProcess | null = null
   private socket: net.Socket | null = null
@@ -246,9 +246,11 @@ export class MpvController {
       this.socket = null
       this.flush()
       if (this.failed) return
-      // dentro do player do app (wid) a pessoa não fecha o mpv: se ele sumiu, foi problema
-      if (opts.wid && !this.started) this.fail('O mpv fechou antes de o vídeo começar.')
-      else this.send({ type: 'closed' })
+      // numa janela do próprio mpv, é a pessoa fechando o player
+      if (!opts.wid) this.send({ type: 'closed' })
+      // dentro do player do app (wid) a pessoa não fecha o mpv, e o stop() nem chega aqui: se ele sumiu, foi problema
+      else if (!this.started) this.fail('O mpv fechou antes de o vídeo começar.')
+      else this.recover('O player fechou sozinho duas vezes seguidas. Feche e tente outra versão.')
     })
     this.connect(pipe, my, Date.now())
   }
@@ -328,7 +330,9 @@ export class MpvController {
   private watchMpv() {
     this.unwatch()
     this.watch = setInterval(() => {
-      if (this.unanswered >= MAX_UNANSWERED) return this.recover()
+      if (this.unanswered >= MAX_UNANSWERED) {
+        return this.recover('O player parou de responder duas vezes seguidas. Feche e tente outra versão.')
+      }
       this.unanswered++
       this.write(['get_property', 'pid'], 1)
     }, CHECK_MS)
@@ -340,26 +344,40 @@ export class MpvController {
     this.unanswered = 0
   }
 
-  /** O mpv travou: encerra e reabre no mesmo ponto. Se travar de novo logo depois, avisa. */
-  private recover() {
-    const { proc, opened, state } = this
-    if (!proc || !opened) return
+  /**
+   * O mpv travou ou fechou sozinho (driver de vídeo, falha dele) no meio do vídeo: reabre no mesmo ponto.
+   * Se acontecer de novo logo depois, reabrir não resolve: avisa com [again].
+   */
+  private recover(again: string) {
+    if (!this.opened) return
     if (Date.now() - this.recoveredAt < RECOVER_AGAIN_MS) {
       this.unwatch()
-      this.fail('O player parou de responder duas vezes seguidas. Feche e tente outra versão.')
-      proc.kill()
+      this.fail(again)
+      this.proc?.kill()
       return
     }
     this.recoveredAt = Date.now()
+    this.reopen()
+  }
+
+  /**
+   * Encerra o mpv e abre o mesmo vídeo de novo, no ponto e com as faixas em que estava.
+   * [unpause]: o fim do arquivo deixa o mpv pausado, e quem pede para tentar de novo quer ver tocando.
+   */
+  private reopen(unpause = false) {
+    const { proc, opened, state } = this
+    if (!opened) return
     const chosen = (type: 'audio' | 'sub') => state.tracks.find((t) => t.type === type && t.selected)?.id ?? 'no'
+    const resume: PlayOptions['resume'] =
+      state.tracks.length > 0
+        ? { aid: chosen('audio'), sid: chosen('sub'), subDelay: state.subDelay, paused: state.paused }
+        : opened.opts.resume
     // travado ele não atende o "quit": encerra já, para não ficarem dois desenhando na mesma janela
-    proc.kill()
+    proc?.kill()
     this.open(opened.mpvPath, {
       ...opened.opts,
       start: state.time,
-      ...(state.tracks.length > 0 && {
-        resume: { aid: chosen('audio'), sid: chosen('sub'), subDelay: state.subDelay, paused: state.paused },
-      }),
+      ...(resume && { resume: unpause ? { ...resume, paused: false } : resume }),
     })
     this.state = { ...this.state, time: state.time, duration: state.duration }
     this.flush()
@@ -414,6 +432,8 @@ export class MpvController {
       if (this.opened) this.opened.opts = { ...this.opened.opts, sub }
       return
     }
+    // o vídeo parou de chegar e a pessoa pediu "Tentar de novo": é ela que decide quantas vezes
+    if (cmd?.type === 'retry') return this.reopen(true)
     const c = mpvCommand(cmd)
     if (c) this.write(c)
   }

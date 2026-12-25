@@ -34,7 +34,12 @@ export default function UpdatePrompt() {
   if (dismissed === version && status !== 'downloading') return null
   // no celular quem instala é o Android, que pede confirmação; o app não reinicia sozinho
   const android = desktop()?.platform === 'android'
-  const afterDownload = android ? 'o Android pede para confirmar a instalação' : 'o app reinicia sozinho na versão nova'
+  // no PC o app não reinicia no meio de um episódio: espera o player fechar
+  const afterDownload = android
+    ? 'o Android pede para confirmar a instalação'
+    : 'o app reinicia sozinho na versão nova. Com um vídeo aberto, ele espera você fechar o player'
+  // no PC, erro com tudo baixado (100%): o que falhou foi abrir o instalador, não o download
+  const installFailed = !android && status === 'error' && state.percent === 100
 
   return (
     <section className="update-prompt" role="dialog" aria-label="Atualização do ViStream">
@@ -72,11 +77,13 @@ export default function UpdatePrompt() {
       ) : (
         <>
           <p className="update-prompt-text">
-            {status === 'error'
-              ? 'O download parou (sem internet?). Quer tentar de novo?'
-              : android
-                ? `Você está na versão ${state.current}. Quer atualizar agora? O app baixa a versão nova e o Android pede para confirmar a instalação.`
-                : `Você está na versão ${state.current}. Quer atualizar agora? O app baixa a versão nova e reinicia sozinho.`}
+            {installFailed
+              ? 'A versão nova foi baixada, mas a instalação não começou. Quer tentar de novo?'
+              : status === 'error'
+                ? 'O download parou (sem internet?). Quer tentar de novo?'
+                : android
+                  ? `Você está na versão ${state.current}. Quer atualizar agora? O app baixa a versão nova e o Android pede para confirmar a instalação.`
+                  : `Você está na versão ${state.current}. Quer atualizar agora? O app baixa a versão nova e reinicia sozinho.`}
           </p>
           <div className="update-actions">
             <button className="btn btn-primary" onClick={() => void desktop()?.updates?.download()}>

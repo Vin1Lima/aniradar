@@ -19,6 +19,11 @@ const playing: PlayerState = {
   ],
 }
 
+/** o mpv parou no fim do arquivo */
+const finished: PlayerState = { ...playing, time: 1440, ended: true }
+/** o mpv parou aos 1:05 de 24:00: o vídeo deixou de chegar */
+const cutShort: PlayerState = { ...playing, paused: true, ended: true }
+
 const torrent = (ready: boolean): TorrentInfo => ({
   infoHash: 'a'.repeat(40),
   name: 'x',
@@ -89,6 +94,12 @@ it('atalhos de teclado', () => {
   expect(onClose).toHaveBeenCalled()
 })
 
+it('F11 põe e tira da tela cheia pelo mesmo caminho do F', () => {
+  const { onWindow } = setup()
+  fireEvent.keyDown(window, { key: 'F11' })
+  expect(onWindow.mock.calls).toEqual([['fullscreen']])
+})
+
 it('menu de áudio e legendas troca faixa, atraso e velocidade', async () => {
   const { onCommand } = setup()
   await userEvent.click(screen.getByRole('button', { name: 'Áudio e legendas' }))
@@ -139,8 +150,35 @@ it('continuar de onde parou dá para desfazer', async () => {
   expect(screen.queryByText(/Continuando de/)).toBeNull()
 })
 
+it('"Continuando de": os 9 segundos contam de quando o vídeo aparece, não de quando foi pedido', () => {
+  vi.useFakeTimers()
+  try {
+    // torrent: o vídeo leva mais que os 9 s do aviso para começar
+    const { rerender, ...p } = setup({ resumedFrom: 754, state: INITIAL_STATE })
+    expect(screen.queryByText(/Continuando de/)).toBeNull()
+    act(() => vi.advanceTimersByTime(20_000))
+    rerender(<PlayerView {...p} state={playing} />)
+    expect(screen.getByText(/Continuando de 12:34/)).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(8900))
+    expect(screen.getByRole('button', { name: 'Começar do início' })).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(200))
+    expect(screen.queryByText(/Continuando de/)).toBeNull()
+
+    // outra versão (troca automática) que continua do mesmo ponto: avisa de novo quando ela aparece
+    rerender(<PlayerView {...p} state={INITIAL_STATE} />)
+    act(() => vi.advanceTimersByTime(15_000))
+    expect(screen.queryByText(/Continuando de/)).toBeNull()
+    rerender(<PlayerView {...p} state={playing} />)
+    expect(screen.getByText(/Continuando de 12:34/)).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(9100))
+    expect(screen.queryByText(/Continuando de/)).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('no fim oferece ver de novo ou voltar', async () => {
-  const { onCommand, onClose } = setup({ state: { ...playing, ended: true } })
+  const { onCommand, onClose } = setup({ state: finished })
   await userEvent.click(screen.getByRole('button', { name: 'Ver de novo' }))
   expect(onCommand).toHaveBeenCalledWith({ type: 'seek', to: 0 })
   expect(onCommand).toHaveBeenCalledWith({ type: 'pause', value: false })
@@ -148,9 +186,50 @@ it('no fim oferece ver de novo ou voltar', async () => {
   expect(onClose).toHaveBeenCalled()
 })
 
+describe('o vídeo parou de chegar antes do fim', () => {
+  it('avisa, em vez de dizer que o episódio acabou, e não passa para o próximo', () => {
+    vi.useFakeTimers()
+    try {
+      const onNext = vi.fn()
+      setup({ next: 'Frieren — Ep 3', onNext, state: cutShort })
+      expect(screen.getByRole('alert')).toHaveTextContent('O vídeo parou de chegar')
+      expect(screen.getByRole('alert')).toHaveTextContent('1:05')
+      expect(screen.queryByText('Fim do episódio')).toBeNull()
+      expect(screen.queryByText(/começa em/)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Assistir o próximo' })).toBeNull()
+      act(() => vi.advanceTimersByTime(30_000))
+      expect(onNext).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('"Tentar de novo" pede o mesmo vídeo de novo; também dá para sair', async () => {
+    const { onCommand, onClose } = setup({ state: cutShort })
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(onCommand.mock.calls).toEqual([[{ type: 'retry' }]])
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar ao ViStream' }))
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('sem saber a duração, o fim é o que o mpv diz', () => {
+    setup({ state: { ...cutShort, duration: null } })
+    expect(screen.getByText('Fim')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
 it('erro aparece no meio, com botão para voltar', () => {
   setup({ error: 'O mpv não conseguiu abrir este vídeo.' })
   expect(screen.getByRole('alert')).toHaveTextContent('O mpv não conseguiu abrir este vídeo.')
+})
+
+it('erro com o vídeo já começado (o mpv fechou): o fundo volta a ficar escuro, sem mostrar a área de trabalho', () => {
+  const { container, rerender, ...p } = setup()
+  expect(container.querySelector('.vplayer')).toHaveClass('vp-started')
+  rerender(<PlayerView {...p} error="O player fechou sozinho duas vezes seguidas. Feche e tente outra versão." />)
+  expect(container.querySelector('.vplayer')).not.toHaveClass('vp-started')
+  expect(screen.getByRole('alert')).toHaveTextContent('fechou sozinho')
 })
 
 it('controles somem com o vídeo tocando e o mouse parado', () => {
@@ -254,13 +333,13 @@ it('no fim conta e passa sozinho para o próximo; dá para cancelar', () => {
   vi.useFakeTimers()
   try {
     const onNext = vi.fn()
-    const { rerender, ...p } = setup({ next: 'Frieren — Ep 3', onNext, state: { ...playing, ended: true } })
+    const { rerender, ...p } = setup({ next: 'Frieren — Ep 3', onNext, state: finished })
     expect(screen.getByText(/começa em 10 s/)).toBeInTheDocument()
     act(() => vi.advanceTimersByTime(10_000))
     expect(onNext).toHaveBeenCalledTimes(1)
 
     // outro episódio que acabou: cancelar para a contagem
-    rerender(<PlayerView {...p} title="Frieren — Ep 3" next="Frieren — Ep 4" onNext={onNext} state={{ ...playing, ended: true }} />)
+    rerender(<PlayerView {...p} title="Frieren — Ep 3" next="Frieren — Ep 4" onNext={onNext} state={finished} />)
     act(() => vi.advanceTimersByTime(2000))
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     act(() => vi.advanceTimersByTime(20_000))
@@ -284,7 +363,7 @@ it('o leitor de tela ouve o que mudou, não a porcentagem e a velocidade a cada 
     return el.textContent
   }
   expect(spoken()).toBe('Carregando…')
-  rerender(<PlayerView {...p} next="Ep 3" onNext={() => {}} state={{ ...playing, ended: true }} />)
+  rerender(<PlayerView {...p} next="Ep 3" onNext={() => {}} state={finished} />)
   expect(spoken()).toBe('Próximo: Ep 3. Começa em 10 segundos.')
 })
 

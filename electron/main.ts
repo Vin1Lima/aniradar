@@ -6,7 +6,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { BrowserWindow, app, dialog, ipcMain, net, protocol, screen, session, shell } from 'electron'
+import { BrowserWindow, Menu, app, dialog, ipcMain, net, protocol, screen, session, shell } from 'electron'
 import type { IpcMainInvokeEvent, Rectangle } from 'electron'
 import { createWebTorrentEngine } from '../helper/engine.ts'
 import { DEFAULT_ORIGINS } from '../helper/http.ts'
@@ -14,8 +14,8 @@ import { createHelperServer } from '../helper/server.ts'
 import type { Engine } from '../helper/types.ts'
 import { readEnvFile, startEraiAddon, type RunningAddon } from '../erai-addon/start.ts'
 import { MpvController, findMpv } from './mpv.ts'
-import { allowPermission, cleanParts, isAppUrl, playableUrl } from './guard.ts'
-import { installOnQuit, setupUpdates } from './updates.ts'
+import { allowPermission, cleanParts, dropDefaultMenu, isAppUrl, playableUrl } from './guard.ts'
+import { installAfterVideo, installOnQuit, setupUpdates } from './updates.ts'
 import type { MpvEvent, PlayOptions } from './mpv.ts'
 import type { PlayerCommand } from '../src/lib/playerState.ts'
 import { cleanSubStyle } from '../src/lib/subStyle.ts'
@@ -25,6 +25,9 @@ const SCHEME = 'app'
 const APP_ORIGIN = `${SCHEME}://aniradar`
 // só rodando do código: o app instalado nunca abre outro endereço no lugar das telas
 const DEV_URL = app.isPackaged ? undefined : process.env.ANIRADAR_DEV_URL
+
+// sem o menu padrão do Electron e os atalhos dele (F11, Ctrl+R, Ctrl+Shift+I, zoom): ver dropDefaultMenu
+dropDefaultMenu(Menu, DEV_URL)
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -207,6 +210,9 @@ function openPlayer(): BrowserWindow {
     win?.hide()
     sendWindowState()
   })
+  // a janela vai fechar (botão, Alt+F4, Voltar): o mpv para antes de ela sumir. Ele fecha junto com a janela
+  // onde desenha; se isso chegasse antes do "closed", pareceria ter caído no meio do vídeo e seria reaberto
+  p.on('close', () => mpv.stop())
   p.on('closed', () => {
     if (player === p) player = null
     const byApp = closingByApp
@@ -219,6 +225,9 @@ function openPlayer(): BrowserWindow {
     if (win) {
       win.show()
       win.focus()
+      // versão nova que terminou de baixar durante o vídeo: agora pode instalar e reabrir.
+      // (Sem a janela do app é ele todo fechando: aí quem instala, sem reabrir, é o installOnQuit)
+      installAfterVideo()
     }
   })
   void p.loadURL(appUrl('#/player'))
@@ -456,7 +465,7 @@ app.whenReady().then(async () => {
   allowYouTubeEmbeds()
   limitPermissions()
   createWindow()
-  setupUpdates(() => win, handle)
+  setupUpdates(() => win, handle, () => player !== null)
 })
 
 app.on('window-all-closed', () => app.quit())

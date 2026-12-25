@@ -4,7 +4,7 @@ import { desktop } from '../lib/desktop'
 import type { PlayerSession, PlayerWindowAction, PlayerWindowState, SkipInfo } from '../lib/desktop'
 import { torrentInfo } from '../lib/helper'
 import type { TorrentInfo } from '../lib/helper'
-import { INITIAL_STATE } from '../lib/playerState'
+import { INITIAL_STATE, reachedEnd } from '../lib/playerState'
 import type { PlayerCommand, PlayerState } from '../lib/playerState'
 import { usePrefs, withSubStyle } from '../lib/prefs'
 import { saveResume } from '../lib/resume'
@@ -26,6 +26,8 @@ export default function Player() {
   const [prefs, savePrefs] = usePrefs()
   const stateRef = useRef(state)
   stateRef.current = state
+  /** este vídeo já apareceu desde que foi aberto */
+  const shown = useRef(false)
 
   // a página inteira fica transparente para o vídeo aparecer por baixo
   useEffect(() => {
@@ -47,6 +49,7 @@ export default function Player() {
     const offs = [
       bridge.onSession((s) => {
         // outra versão (troca automática) ou outro episódio
+        shown.current = false
         setSession(s)
         // o volume e a velocidade continuam como estavam
         setState(({ volume, muted, speed }) => ({ ...INITIAL_STATE, volume, muted, speed }))
@@ -69,6 +72,16 @@ export default function Player() {
   useEffect(() => {
     document.title = session ? `${session.title} — ViStream` : 'ViStream'
   }, [session])
+
+  // o vídeo sumiu sem outro ter sido aberto: o mpv foi reaberto no meio (travou, caiu, "Tentar de novo") e
+  // volta de onde estava, não mais de onde começou. O aviso "Continuando de" já não vale
+  useEffect(() => {
+    if (state.started) shown.current = true
+    else if (shown.current) {
+      shown.current = false
+      setSession((s) => (s?.start == null ? s : { ...s, start: undefined }))
+    }
+  }, [state.started])
 
   // peers e velocidade do torrent, para mostrar enquanto carrega
   const infoHash = session?.infoHash
@@ -94,7 +107,8 @@ export default function Player() {
     if (!resumeKey) return
     const save = () => {
       const s = stateRef.current
-      if (s.started) saveResume(resumeKey, s.ended ? (s.duration ?? s.time) : s.time, s.duration)
+      // vídeo que parou de chegar no meio não acabou: fica guardado onde parou
+      if (s.started) saveResume(resumeKey, reachedEnd(s) ? (s.duration ?? s.time) : s.time, s.duration)
     }
     const timer = setInterval(save, SAVE_MS)
     window.addEventListener('beforeunload', save)
@@ -121,7 +135,7 @@ export default function Player() {
     // nos créditos ou quase no fim, conta como visto; antes disso, a posição fica guardada
     const s = stateRef.current
     if (resumeKey && s.started && s.duration) {
-      saveResume(resumeKey, s.ended || nearlyOver(parts, s.time, s.duration) ? s.duration : s.time, s.duration)
+      saveResume(resumeKey, reachedEnd(s) || nearlyOver(parts, s.time, s.duration) ? s.duration : s.time, s.duration)
     }
     void bridge?.next()
   }, [bridge, resumeKey, parts])

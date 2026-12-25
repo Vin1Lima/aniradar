@@ -4,7 +4,7 @@ import { trackLabel } from '../lib/desktop'
 import type { PlayerWindowAction, PlayerWindowState } from '../lib/desktop'
 import { formatBytes } from '../lib/feed'
 import type { TorrentInfo } from '../lib/helper'
-import { formatTime, MAX_VOLUME, SPEEDS } from '../lib/playerState'
+import { formatTime, MAX_VOLUME, reachedEnd, SPEEDS } from '../lib/playerState'
 import type { PlayerCommand, PlayerState, TimeRange } from '../lib/playerState'
 import { partAt, reachesEnd, SKIP_LABEL, UP_NEXT_SECS } from '../lib/skip'
 import type { FittedPart, SkipKind } from '../lib/skip'
@@ -363,7 +363,7 @@ export default function PlayerView({
 }: Props) {
   const [active, setActive] = useState(true)
   const [menu, setMenu] = useState(false)
-  const [toast, setToast] = useState(resumedFrom != null)
+  const [toast, setToast] = useState(false)
   const [showNotice, setShowNotice] = useState(!!notice)
   // aviso do próximo: dispensado pelo usuário, e a contagem no fim
   const [dismissed, setDismissed] = useState(false)
@@ -386,12 +386,15 @@ export default function PlayerView({
     }
   }, [poke])
 
+  // "Continuando de": o tempo do aviso conta de quando o vídeo aparece (torrent leva mais que isso para começar),
+  // e de novo quando outra versão (troca automática) recomeça do mesmo ponto
+  const resumed = resumedFrom != null && state.started
   useEffect(() => {
-    setToast(resumedFrom != null)
-    if (resumedFrom == null) return
+    setToast(resumed)
+    if (!resumed) return
     const t = setTimeout(() => setToast(false), RESUME_TOAST_MS)
     return () => clearTimeout(t)
-  }, [resumedFrom])
+  }, [resumed, resumedFrom])
 
   useEffect(() => {
     setShowNotice(!!notice)
@@ -400,6 +403,9 @@ export default function PlayerView({
     return () => clearTimeout(t)
   }, [notice])
 
+  // o mpv também diz "fim" quando o vídeo deixa de chegar no meio: só é o fim com o tempo no fim
+  const over = reachedEnd(state)
+  const cutShort = state.ended && !over
   const part = state.started && !state.ended && !error ? partAt(parts, state.time) : null
   // créditos que vão até o fim: em vez de pular, o próximo episódio é oferecido mais cedo
   const creditsEnd = part?.kind === 'credits' && reachesEnd(part, state.duration ?? 0)
@@ -433,14 +439,14 @@ export default function PlayerView({
 
   // acabou: conta e passa sozinho para o próximo (dá para cancelar)
   useEffect(() => {
-    if (!state.ended || !hasNext || dismissed) {
+    if (!over || !hasNext || dismissed) {
       setCountdown(null)
       return
     }
     setCountdown(AUTO_NEXT_SECS)
     const timer = setInterval(() => setCountdown((c) => (c == null ? null : c - 1)), 1000)
     return () => clearInterval(timer)
-  }, [state.ended, hasNext, dismissed, title])
+  }, [over, hasNext, dismissed, title])
 
   useEffect(() => {
     if (countdown === 0) {
@@ -476,6 +482,8 @@ export default function PlayerView({
         ArrowDown: () => setVolume(Math.max(0, volume - 5)),
         m: () => onCommand({ type: 'mute', value: !state.muted }),
         f: () => onWindow('fullscreen'),
+        // sem o menu do Electron o F11 chega aqui: vale o mesmo que o F, pelo caminho que o app acompanha
+        F11: () => onWindow('fullscreen'),
         Escape: () => (menu ? setMenu(false) : win.fullscreen && onWindow('exit-fullscreen')),
         Backspace: () => onClose(),
       }
@@ -493,6 +501,8 @@ export default function PlayerView({
   }, [creditsEnd, part, hasNext, menu, onClose, onCommand, onNext, onWindow, poke, setVolume, state.muted, volume, win.fullscreen])
 
   const loading = !error && !state.ended && (!state.started || state.buffering)
+  // com erro o mpv já não desenha nada (fechou): sem o fundo escuro, a janela transparente mostraria a área de trabalho
+  const videoShown = state.started && !error
   const show = active || state.paused || loading || menu || state.ended || !!error
   const level = volume === 0 ? 'mute' : volume < 50 ? 'low' : 'high'
   const lt = loadingText(state, torrent, searching)
@@ -520,7 +530,7 @@ export default function PlayerView({
 
   return (
     <div
-      className={`vplayer${state.started ? ' vp-started' : ''}${show ? '' : ' vp-idle'}`}
+      className={`vplayer${videoShown ? ' vp-started' : ''}${show ? '' : ' vp-idle'}`}
       onPointerMove={poke}
       onWheel={(e) => setVolume(Math.min(MAX_VOLUME, Math.max(0, volume + (e.deltaY < 0 ? 5 : -5))))}
     >
@@ -548,7 +558,22 @@ export default function PlayerView({
         </div>
       )}
 
-      {state.ended && !error && (
+      {cutShort && !error && (
+        <div className="vp-center vp-card" role="alert">
+          <p className="vp-center-title">O vídeo parou de chegar</p>
+          <p className="vp-center-detail">Parou em {formatTime(state.time)}, antes do fim. Dá para tentar de novo do mesmo ponto.</p>
+          <div className="vp-card-actions">
+            <button className="btn btn-primary" onClick={() => onCommand({ type: 'retry' })}>
+              Tentar de novo
+            </button>
+            <button className="btn" onClick={onClose}>
+              Voltar ao ViStream
+            </button>
+          </div>
+        </div>
+      )}
+
+      {over && !error && (
         <div className="vp-center vp-card">
           <p className="vp-center-title">{hasNext ? 'Fim do episódio' : 'Fim'}</p>
           {hasNext && (
@@ -652,7 +677,7 @@ export default function PlayerView({
         </div>
       )}
 
-      {toast && !skipped && resumedFrom != null && state.started && (
+      {toast && !skipped && resumed && (
         <div className="vp-toast" role="status">
           Continuando de {formatTime(resumedFrom)}
           <button

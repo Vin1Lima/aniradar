@@ -1,5 +1,6 @@
 // Atualização automática: a cada abertura (e a cada 4 horas) procura uma versão nova nas releases
-// do GitHub e pergunta à pessoa se quer atualizar. Se ela aceita, baixa, instala e reabre o app.
+// do GitHub e pergunta à pessoa se quer atualizar. Se ela aceita, baixa, instala e reabre o app
+// (com um vídeo aberto, só depois que o player fecha).
 import { app, type BrowserWindow, type IpcMain } from 'electron'
 import updaterPkg from 'electron-updater'
 import type { UpdateState } from '../src/lib/updateState.ts'
@@ -12,10 +13,24 @@ let state: UpdateState = { status: 'idle', current: app.getVersion() }
 let installing = false
 /** a pessoa aceitou: assim que terminar de baixar, instala e reabre */
 let installWhenReady = false
+/** tem um vídeo aberto? (ligado em setupUpdates) */
+let videoOpen: () => boolean = () => false
+/** muda o estado e avisa a tela (a tela é ligada em setupUpdates) */
+let set = (next: Partial<UpdateState>) => {
+  state = { ...state, ...next }
+}
 
-/** [handle]: o ipcMain.handle que só atende as páginas do app. */
-export function setupUpdates(getWindow: () => BrowserWindow | null, handle: IpcMain['handle']) {
-  const set = (next: Partial<UpdateState>) => {
+/**
+ * [handle]: o ipcMain.handle que só atende as páginas do app.
+ * [isVideoOpen]: o player está aberto? Reiniciar o app no meio do episódio, não.
+ */
+export function setupUpdates(
+  getWindow: () => BrowserWindow | null,
+  handle: IpcMain['handle'],
+  isVideoOpen: () => boolean = () => false,
+) {
+  videoOpen = isVideoOpen
+  set = (next) => {
     state = { ...state, ...next }
     getWindow()?.webContents.send('update:state', state)
   }
@@ -46,7 +61,8 @@ export function setupUpdates(getWindow: () => BrowserWindow | null, handle: IpcM
   autoUpdater.on('download-progress', (p) => set({ status: 'downloading', percent: Math.round(p.percent) }))
   autoUpdater.on('update-downloaded', (info) => {
     set({ status: 'ready', version: info.version, percent: 100 })
-    if (installWhenReady) installNow()
+    // com um vídeo aberto fica para quando o player fechar (installAfterVideo) ou o app fechar (installOnQuit)
+    if (installWhenReady && !videoOpen()) installNow()
   })
   autoUpdater.on('error', (err) => {
     // sem internet ou sem release publicada: tenta de novo na próxima abertura, sem incomodar
@@ -88,8 +104,21 @@ function runInstaller(runAfter: boolean): boolean {
   if (installing || state.status !== 'ready') return false
   installing = true
   // install() existe no instalador do Windows (NSIS); silencioso, sem perguntar a pasta de novo
-  const updater = autoUpdater as unknown as { install(isSilent: boolean, isForceRunAfter: boolean): boolean }
-  return updater.install(true, runAfter)
+  const updater = autoUpdater as unknown as {
+    install(isSilent: boolean, isForceRunAfter: boolean): boolean
+    quitAndInstallCalled: boolean
+  }
+  if (updater.install(true, runAfter)) return true
+  // o instalador não abriu (o arquivo baixado sumiu, por exemplo). Sem desfazer isto o aviso ficaria em
+  // "Instalando…" para sempre e nem ao fechar o app a versão nova entraria
+  installing = false
+  installWhenReady = false
+  // o electron-updater recusa instalar de novo enquanto acha que já está instalando; o quitAndInstall dele
+  // desfaz isso ao falhar, e aqui quem chama o install() é o app
+  updater.quitAndInstallCalled = false
+  // erro com o download completo (percent 100): a tela oferece tentar de novo
+  set({ status: 'error', error: 'O instalador da versão nova não abriu.' })
+  return false
 }
 
 /** Instala a versão baixada, fecha o app e reabre na versão nova. */
@@ -97,6 +126,11 @@ function installNow() {
   if (!runInstaller(true)) return false
   setImmediate(() => app.quit())
   return true
+}
+
+/** O player fechou: se a versão nova terminou de baixar durante o vídeo, é agora que instala e reabre. */
+export function installAfterVideo() {
+  if (installWhenReady) installNow()
 }
 
 /** Ao fechar o app com uma versão já baixada: instala em silêncio, sem reabrir. */

@@ -13,6 +13,7 @@ import Player from './Player'
 let pushState: (s: PlayerState) => void = () => {}
 let pushSession: (s: PlayerSession) => void = () => {}
 let pushParts: (p: SkipInfo) => void = () => {}
+let pushEvent: Parameters<DesktopBridge['player']['onEvent']>[0] = () => {}
 let player: DesktopBridge['player']
 
 beforeEach(() => {
@@ -39,7 +40,10 @@ beforeEach(() => {
       pushParts = cb
       return () => {}
     }),
-    onEvent: vi.fn(() => () => {}),
+    onEvent: vi.fn((cb) => {
+      pushEvent = cb
+      return () => {}
+    }),
     onWindow: vi.fn(() => () => {}),
   }
   window.aniradar = { desktop: true, helperUrl: 'http://h', mpv: {} as DesktopBridge['mpv'], player }
@@ -81,6 +85,35 @@ it('ir para o próximo no meio guarda a posição; quase no fim, conta como vist
   expect(isFinished('Ep 1')).toBe(true)
 })
 
+it('vídeo que parou de chegar no meio não conta como visto: guarda onde parou e pede o mesmo vídeo de novo', async () => {
+  vi.mocked(player.session).mockResolvedValue({
+    session: { title: 'Ep 1', resumeKey: 'Ep 1', next: 'Ep 2' },
+    state: { ...INITIAL_STATE, started: true, paused: true, ended: true, time: 600, duration: 1440 },
+    window: { fullscreen: false, maximized: false },
+  })
+  const { unmount } = render(<Player />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
+  expect(player.command).toHaveBeenCalledWith({ type: 'retry' })
+  // ir para o próximo dali também não marca este como visto
+  await userEvent.click(screen.getByRole('button', { name: /Próximo episódio/ }))
+  expect(isFinished('Ep 1')).toBe(false)
+  unmount()
+  expect(isFinished('Ep 1')).toBe(false)
+  expect(resumePosition('Ep 1')).toBe(600)
+})
+
+it('vídeo que foi até o fim conta como visto', async () => {
+  vi.mocked(player.session).mockResolvedValue({
+    session: { title: 'Ep 1', resumeKey: 'Ep 1' },
+    state: { ...INITIAL_STATE, started: true, paused: true, ended: true, time: 1439.5, duration: 1440 },
+    window: { fullscreen: false, maximized: false },
+  })
+  const { unmount } = render(<Player />)
+  await screen.findByText('Fim')
+  unmount()
+  expect(isFinished('Ep 1')).toBe(true)
+})
+
 it('mudar a legenda no player vale na hora e fica guardado, sem apagar o resto', async () => {
   localStorage.setItem('aniradar:prefs:v1', JSON.stringify({ ptDub: true }))
   render(<Player />)
@@ -118,6 +151,52 @@ it('trechos que chegaram antes de a tela abrir', async () => {
   })
   render(<Player />)
   expect(await screen.findByRole('button', { name: 'Pular recapitulação' })).toBeInTheDocument()
+})
+
+it('"Continuando de": avisa de novo na versão seguinte que continua do mesmo ponto, mas não quando o mpv é reaberto no meio', async () => {
+  const resumed = { title: 'Duna', resumeKey: 'Duna', start: 754 }
+  vi.mocked(player.session).mockResolvedValue({ session: resumed, state: INITIAL_STATE, window: { fullscreen: false, maximized: false } })
+  const started = (time: number) => act(() => pushState({ ...INITIAL_STATE, started: true, time, duration: 9300 }))
+  // o relógio de mentira ainda anda sozinho, para a tela terminar de abrir
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    render(<Player />)
+    await screen.findByRole('heading', { name: 'Duna' })
+    started(754)
+    expect(screen.getByText(/Continuando de 12:34/)).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(9100))
+    expect(screen.queryByText(/Continuando de/)).toBeNull()
+
+    // troca automática de versão: a mesma sessão de novo, no mesmo ponto
+    act(() => pushSession({ ...resumed }))
+    expect(screen.queryByText(/Continuando de/)).toBeNull()
+    started(754)
+    expect(screen.getByText(/Continuando de 12:34/)).toBeInTheDocument()
+
+    // o mpv travou ou caiu e foi reaberto aos 20:00: já não é "continuando de 12:34"
+    act(() => pushState({ ...INITIAL_STATE, time: 1200, duration: 9300 }))
+    started(1200)
+    expect(screen.queryByText(/Continuando de/)).toBeNull()
+
+    // outro vídeo aberto depois volta a avisar
+    act(() => pushSession({ title: 'Duna 2', resumeKey: 'Duna 2', start: 300 }))
+    started(300)
+    expect(screen.getByText(/Continuando de 5:00/)).toBeInTheDocument()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('o mpv fechou sozinho e não voltou: o erro aparece na janela do player, que é a que a pessoa está vendo', async () => {
+  render(<Player />)
+  await screen.findByRole('heading', { name: 'Duna' })
+  act(() => pushState({ ...INITIAL_STATE, started: true, time: 754, duration: 9300 }))
+  act(() => pushEvent({ type: 'error', message: 'O player fechou sozinho duas vezes seguidas. Feche e tente outra versão.' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('O player fechou sozinho duas vezes seguidas.')
+  await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+  expect(player.close).toHaveBeenCalled()
+  // a posição fica guardada para continuar depois
+  expect(resumePosition('Duna')).toBe(754)
 })
 
 it('outra versão começa do zero na tela', async () => {
