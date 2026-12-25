@@ -1,9 +1,9 @@
 # ViStream
 
 <p>
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.0/ViStream-Setup-0.10.0.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.1/ViStream-Setup-0.10.1.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
   &nbsp;
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.0/ViStream-0.10.0.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.1/ViStream-0.10.1.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
 </p>
 
 Animes, filmes e séries num lugar só, sem anúncios. Acompanhe os animes que você está vendo, veja
@@ -204,7 +204,7 @@ Samsung, com troca de áudio e legendas, *Pular abertura* e *Próximo episódio*
 
 > Testado numa TU8000 (2020, Tizen 5.5). Nos outros anos, só no navegador do PC, imitando o que as TVs antigas não têm.
 
-**Baixar:** [ViStream-TV-0.10.0.wgt](https://github.com/Vin1Lima/aniradar/releases/download/v0.10.0/ViStream-TV-0.10.0.wgt)
+**Baixar:** [ViStream-TV-0.10.1.wgt](https://github.com/Vin1Lima/aniradar/releases/download/v0.10.1/ViStream-TV-0.10.1.wgt)
 
 ### Instalar pelo celular Android
 
@@ -231,8 +231,8 @@ A TV só aceita um pacote assinado:
 4. Assine e instale (troque o nome do certificado e da TV; `sdb devices` mostra o da TV):
 
 ```bash
-tizen package -t wgt -s MeuCertificado -- release/ViStream-TV-0.10.0.wgt
-tizen install -n ViStream-TV-0.10.0.wgt -t NOME-DA-TV -- release
+tizen package -t wgt -s MeuCertificado -- release/ViStream-TV-0.10.1.wgt
+tizen install -n ViStream-TV-0.10.1.wgt -t NOME-DA-TV -- release
 ```
 
 O app fica fora da loja da Samsung. Ao abrir, ele procura versão nova das telas no site do ViStream, pergunta e se
