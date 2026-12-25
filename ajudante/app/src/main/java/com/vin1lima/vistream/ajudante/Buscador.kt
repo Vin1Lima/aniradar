@@ -10,11 +10,9 @@ import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.online.ParsedAnimeHttpSource
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -31,21 +29,21 @@ class Buscador(private val instaladas: () -> List<Carregador.Instalada>) {
 
     fun streams(path: String): JSONArray {
         val m = PATH.matchEntire(path) ?: return JSONArray()
+        // conta daqui: a consulta do nome no Kitsu (até 6 s) gasta do mesmo prazo das fontes
+        val prazo = Prazo(PRAZO_MS)
         val lista = instaladas().flatMap { it.fontes }
         if (lista.isEmpty()) return JSONArray()
         val titulos = titulos(m.groupValues[1])
         if (titulos.isEmpty()) return JSONArray()
         val numero = m.groupValues[2].toIntOrNull() ?: 1
-        val achados = runBlocking(Dispatchers.IO) {
-            lista.map { f -> async { perguntar(f, titulos, numero) } }.awaitAll().flatten()
-        }
-        return JSONArray(achados)
+        return JSONArray(prazo.juntar(lista.map { f -> suspend { perguntar(f, titulos, numero, prazo) } }))
     }
 
-    private suspend fun perguntar(fonte: AnimeSource, titulos: List<String>, numero: Int): List<JSONObject> {
+    private suspend fun perguntar(fonte: AnimeSource, titulos: List<String>, numero: Int, prazo: Prazo): List<JSONObject> {
         val inicio = System.currentTimeMillis()
         val videos = tentar(fonte, "busca") {
-            withTimeoutOrNull(TIMEOUT_MS) {
+            // a fonte que atende ao cancelamento para no prazo; a que não atende fica para trás (ver Prazo)
+            withTimeoutOrNull(prazo.resto()) {
                 val animes = titulos.firstNotNullOfOrNull { t ->
                     val achados = tentar(fonte, "busca \"$t\"") { fonte.getSearchAnime(1, t, fonte.getFilterList()).animes }.orEmpty()
                     Escolha.animes(achados, titulos).ifEmpty { null }
@@ -165,7 +163,7 @@ class Buscador(private val instaladas: () -> List<Carregador.Instalada>) {
         val PATH = Regex("(?:series|movie)/kitsu:(\\d+)(?::(\\d+))?")
         val SERVIDORES = listOf("getHosterList", "hosterListRequest", "hosterListParse")
         const val MAX_POR_SERVIDOR = 8
-        /** o ViStream espera 15 s pela resposta inteira */
-        const val TIMEOUT_MS = 12_000L
+        /** o ViStream espera 15 s pela resposta inteira: nome no Kitsu e todas as fontes cabem aqui */
+        const val PRAZO_MS = 12_000L
     }
 }

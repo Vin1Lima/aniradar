@@ -110,6 +110,21 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <!-- torrent que parou de chegar no meio do vídeo: abaixo do círculo do Media3, sem pegar toque -->
+    <TextView
+        android:id="@+id/player_stall"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginTop="64dp"
+        android:gravity="center"
+        android:maxWidth="420dp"
+        android:shadowColor="#000000"
+        android:shadowRadius="6"
+        android:textColor="@color/vs_text"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <!-- próximo episódio nos últimos 40 s -->
     <LinearLayout
         android:id="@+id/player_upnext"
@@ -270,13 +285,26 @@
             android:textColor="@color/vs_muted"
             android:textSize="14sp" />
 
-        <Button
-            android:id="@+id/player_error_back"
-            style="@style/PlayerButton.Primary"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="Voltar" />
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/player_error_retry"
+                style="@style/PlayerButton.Primary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Tentar de novo" />
+
+            <Button
+                android:id="@+id/player_error_back"
+                style="@style/PlayerButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Voltar" />
+        </LinearLayout>
     </LinearLayout>
     <include layout="@layout/player_tracks" />
 </FrameLayout>

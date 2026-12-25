@@ -61,6 +61,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var status: View
     private lateinit var statusTitle: TextView
     private lateinit var statusDetail: TextView
+    private lateinit var stall: TextView
     private lateinit var skipButton: Button
     private lateinit var upNext: View
     private lateinit var upNextTitle: TextView
@@ -83,6 +84,10 @@ class PlayerActivity : AppCompatActivity() {
     /** já olhou os idiomas de áudio deste vídeo (para a legenda com "Preferir dublado") */
     private var languagesChecked = false
     private var started = false
+    /** a pessoa pediu o próximo: o episódio aberto está de saída (pausado, sem controles, não avisa mais nada) */
+    private var leaving = false
+    /** desde quando o player espera por mais vídeo; 0 = não está esperando */
+    private var bufferingSince = 0L
     private var dismissed = false
     private var countdown: Int? = null
     /** já contou como visto ao passar para o próximo: a posição não é mais mandada */
@@ -156,6 +161,7 @@ class PlayerActivity : AppCompatActivity() {
         status = findViewById(R.id.player_status)
         statusTitle = findViewById(R.id.player_status_title)
         statusDetail = findViewById(R.id.player_status_detail)
+        stall = findViewById(R.id.player_stall)
         skipButton = findViewById(R.id.player_skip)
         upNext = findViewById(R.id.player_upnext)
         upNextTitle = findViewById(R.id.player_upnext_title)
@@ -200,7 +206,8 @@ class PlayerActivity : AppCompatActivity() {
         view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         view.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility ->
-                top.visibility = visibility
+                // com um cartão na tela os controles saem, mas o título fica (ver updateControls)
+                top.visibility = if (view.useController) visibility else View.VISIBLE
                 hideSettingsButton()
             },
         )
@@ -220,12 +227,13 @@ class PlayerActivity : AppCompatActivity() {
             showEnd()
         }
         findViewById<Button>(R.id.player_end_again).setOnClickListener {
-            endCard.visibility = View.GONE
+            card(endCard, false)
             countdown = null
             player.seekTo(0)
             player.play()
         }
         findViewById<Button>(R.id.player_end_back).setOnClickListener { finish() }
+        findViewById<Button>(R.id.player_error_retry).setOnClickListener { retry() }
         findViewById<Button>(R.id.player_error_back).setOnClickListener { finish() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -233,7 +241,13 @@ class PlayerActivity : AppCompatActivity() {
             }
         })
 
-        PlayerBus.attach(this)
+        // a tela abre com "Carregando o vídeo…": já sem os controles do Media3
+        updateControls()
+        // a página mandou parar com a tela ainda abrindo (ex.: pouco espaço): não há o que mostrar
+        if (!PlayerBus.attach(this)) {
+            finishByApp()
+            return
+        }
         PlayerBus.session?.let { showSession(it) }
         (PlayerBus.pending ?: PlayerBus.current)?.let { play(it) }
         handler.post(everySecond)
@@ -251,8 +265,8 @@ class PlayerActivity : AppCompatActivity() {
             autoSkipped.clear()
             undo = null
             skipButton.visibility = View.GONE
-            endCard.visibility = View.GONE
-            errorCard.visibility = View.GONE
+            card(endCard, false)
+            card(errorCard, false)
             upNext.visibility = View.GONE
         }
         title.text = s.title
@@ -263,9 +277,9 @@ class PlayerActivity : AppCompatActivity() {
         nextButton.visibility = if (s.next.isNullOrEmpty()) View.GONE else View.VISIBLE
         if (!started) {
             // outra versão no lugar da que deu erro
-            errorCard.visibility = View.GONE
+            card(errorCard, false)
             statusTitle.text = if (s.searching) "Procurando a melhor versão…" else "Carregando o vídeo…"
-            status.visibility = View.VISIBLE
+            card(status, true)
         }
         askMobileData()
     }
@@ -279,13 +293,15 @@ class PlayerActivity : AppCompatActivity() {
         playing = opts
         playStartedAt = SystemClock.elapsedRealtime()
         started = false
+        leaving = false
         passed = false
         chapters = emptyList()
         styleSubtitles(opts.sub)
         hideTracks()
-        errorCard.visibility = View.GONE
-        endCard.visibility = View.GONE
-        status.visibility = View.VISIBLE
+        stall.visibility = View.GONE
+        card(status, true)
+        card(errorCard, false)
+        card(endCard, false)
         statusTitle.text = "Carregando o vídeo…"
         val subs = opts.subFiles.map { url ->
             // o nome do arquivo (no torrent, pelo ajudante) dá o formato e o idioma da legenda
@@ -367,8 +383,10 @@ class PlayerActivity : AppCompatActivity() {
         player.stop()
         playing = null
         started = false
+        leaving = false
         resumeOnStart = false
-        status.visibility = View.VISIBLE
+        stall.visibility = View.GONE
+        card(status, true)
         statusTitle.text = "Carregando o vídeo…"
     }
 
@@ -430,9 +448,11 @@ class PlayerActivity : AppCompatActivity() {
 
     private val listener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
-            if (started) return
+            if (!reportsStart(started, leaving)) return
             started = true
-            status.visibility = View.GONE
+            // o aviso de download lento conta a espera a partir daqui, não a do carregamento
+            if (bufferingSince != 0L) bufferingSince = SystemClock.elapsedRealtime()
+            card(status, false)
             PlayerBus.events?.started()
         }
 
@@ -444,7 +464,12 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_READY && !started && player.videoFormat == null) {
+            // há quanto tempo espera por mais vídeo: o aviso do torrent que parou no meio sai assim que volta a tocar
+            if (state != Player.STATE_BUFFERING) {
+                bufferingSince = 0L
+                stall.visibility = View.GONE
+            } else if (bufferingSince == 0L) bufferingSince = SystemClock.elapsedRealtime()
+            if (state == Player.STATE_READY && reportsStart(started, leaving) && player.videoFormat == null) {
                 // imagem que o celular não toca também chega aqui sem quadro: não é "só áudio"
                 if (failIfUnplayable(player.currentTracks)) return
                 // só áudio: não há primeiro quadro
@@ -458,17 +483,9 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            val message = when (error.errorCode) {
-                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-                PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ->
-                    "Este celular não consegue tocar o formato deste vídeo. Escolha outra versão."
-                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
-                    "A conexão com o vídeo caiu."
-                else -> error.localizedMessage ?: "Não deu para tocar este vídeo."
-            }
-            showError(message)
+            // o episódio que a pessoa já deixou: o erro dele não é do próximo, que a página procura
+            if (leaving) return
+            showError(errorMessage(error.errorCode))
         }
     }
 
@@ -607,11 +624,58 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showError(message: String) {
-        status.visibility = View.GONE
+        card(status, false)
         errorText.text = message
-        errorCard.visibility = View.VISIBLE
+        card(errorCard, true)
         // sem 'started': a página troca de versão sozinha, como num torrent travado
         PlayerBus.events?.error(message)
+    }
+
+    /**
+     * "Tentar de novo": o mesmo vídeo, de onde parou. O player guarda a posição depois do erro; preparar
+     * de novo continua dali. Carrega como da primeira vez: o cartão sai no primeiro quadro.
+     */
+    private fun retry() {
+        if (playing == null) return
+        // guarda onde parou antes de 'started' voltar a falso (sem ele a posição não é mandada)
+        sendProgress()
+        // fora do Wi-Fi e sem resposta: a pergunta dos dados móveis vem antes, como ao abrir o vídeo
+        if (!MobileData.gate(this).allowedNow()) {
+            askMobileData()
+            return
+        }
+        started = false
+        playStartedAt = SystemClock.elapsedRealtime()
+        statusTitle.text = "Carregando o vídeo…"
+        card(status, true)
+        card(errorCard, false)
+        player.prepare()
+        player.play()
+    }
+
+    /** Mostra ou tira um cartão do app (carregando, fim ou erro) e acerta os controles do Media3. */
+    private fun card(v: View, show: Boolean) {
+        v.visibility = if (show) View.VISIBLE else View.GONE
+        updateControls()
+    }
+
+    /**
+     * Com um cartão do app na tela, os controles do Media3 saem e um toque não os traz de volta (ver
+     * controlsAllowed). O título no alto fica: é nele que aparece o aviso de troca de versão.
+     */
+    private fun updateControls() {
+        val allowed = controlsAllowed(
+            loading = status.visibility == View.VISIBLE,
+            ended = endCard.visibility == View.VISIBLE,
+            failed = errorCard.visibility == View.VISIBLE,
+            leaving = leaving,
+        )
+        if (view.useController == allowed) return
+        view.useController = allowed
+        // o círculo do Media3 não gira junto com o do cartão "Carregando o vídeo…"
+        view.setShowBuffering(if (allowed) PlayerView.SHOW_BUFFERING_WHEN_PLAYING else PlayerView.SHOW_BUFFERING_NEVER)
+        // de volta ao vídeo, o título segue os controles de novo (escondidos até um toque)
+        top.visibility = if (allowed && !view.isControllerFullyVisible) View.GONE else View.VISIBLE
     }
 
     // ---- pular abertura, recapitulação e créditos ----
@@ -629,7 +693,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun duration() = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.let { it / 1000.0 }
 
     private fun currentPart(): FittedPart? {
-        if (!started || player.playbackState == Player.STATE_ENDED || errorCard.visibility == View.VISIBLE) return null
+        if (!started || leaving || player.playbackState == Player.STATE_ENDED || errorCard.visibility == View.VISIBLE) return null
         return partAt(fittedParts(), player.currentPosition / 1000.0)
     }
 
@@ -677,12 +741,26 @@ class PlayerActivity : AppCompatActivity() {
         else window.clearFlags(flag)
     }
 
+    /** O torrent parou de chegar com o vídeo já tocando (ver stalled). */
+    private fun stalledNow(): Boolean {
+        val since = bufferingSince
+        return stalled(
+            torrent = playing?.url?.let { helperFile(it) } != null,
+            started = started,
+            playWhenReady = player.playWhenReady,
+            state = player.playbackState,
+            bufferingMs = if (since == 0L) 0L else SystemClock.elapsedRealtime() - since,
+        )
+    }
+
     /**
-     * Enquanto carrega um vídeo do torrent: pessoas conectadas e velocidade, a cada segundo. A consulta
-     * espera a rede do torrent, então roda fora da linha principal.
+     * Enquanto carrega um vídeo do torrent, ou quando ele para de chegar no meio: pessoas conectadas e
+     * velocidade, a cada segundo. A consulta espera a rede do torrent, então roda fora da linha principal.
      */
     private fun updateLoadingDetail() {
-        val hash = whileLoading(status.visibility == View.VISIBLE && visible()) { playing?.url?.let { helperFile(it)?.first } }
+        val stalled = stalledNow()
+        if (!stalled) stall.visibility = View.GONE
+        val hash = whileLoading((status.visibility == View.VISIBLE || stalled) && visible()) { playing?.url?.let { helperFile(it)?.first } }
         if (hash == null) {
             statusDetail.visibility = View.GONE
             return
@@ -701,12 +779,16 @@ class PlayerActivity : AppCompatActivity() {
     private fun showLoadingDetail(hash: String, info: TorrentStatusInfo?) {
         // a resposta pode chegar depois de o vídeo começar ou de trocar de versão
         val current = playing?.url?.let { helperFile(it)?.first }
-        if (info == null || hash != current || status.visibility != View.VISIBLE) {
-            statusDetail.visibility = View.GONE
-            return
-        }
-        statusDetail.text = loadingLine(info.ready, info.numPeers, info.downloadSpeed, SystemClock.elapsedRealtime() - playStartedAt)
-        statusDetail.visibility = View.VISIBLE
+        val fresh = info?.takeIf { hash == current }
+        if (fresh != null && status.visibility == View.VISIBLE) {
+            statusDetail.text = loadingLine(fresh.ready, fresh.numPeers, fresh.downloadSpeed, SystemClock.elapsedRealtime() - playStartedAt)
+            statusDetail.visibility = View.VISIBLE
+        } else statusDetail.visibility = View.GONE
+        // tocando, a linha vai embaixo do círculo do Media3 e não pega toque: os controles seguem valendo
+        if (fresh != null && stalledNow()) {
+            stall.text = stallText(fresh.ready, fresh.numPeers, fresh.downloadSpeed, SystemClock.elapsedRealtime() - bufferingSince)
+            stall.visibility = View.VISIBLE
+        } else stall.visibility = View.GONE
     }
 
     private fun hasNext() = !session?.next.isNullOrEmpty()
@@ -714,7 +796,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun goNext() {
         if (!hasNext()) return
         countdown = null
-        endCard.visibility = View.GONE
+        card(endCard, false)
         upNext.visibility = View.GONE
         // nos créditos ou quase no fim, conta como visto; antes disso, a posição fica guardada
         val opts = playing
@@ -723,13 +805,18 @@ class PlayerActivity : AppCompatActivity() {
             PlayerBus.events?.progress(resumeKey(opts), duration, duration)
             passed = true
         } else sendProgress()
+        // o episódio que sai para já: ele seguia tocando, com imagem e som, por baixo de "Procurando a
+        // melhor versão…". Primeiro os controles (senão a pausa os faria aparecer), depois a pausa.
+        leaving = true
+        updateControls()
+        player.pause()
         PlayerBus.events?.next()
     }
 
     private fun nextOffered(part: FittedPart?): Boolean {
         val duration = duration() ?: return false
         val remaining = duration - player.currentPosition / 1000.0
-        return hasNext() && started && !dismissed && player.playbackState != Player.STATE_ENDED &&
+        return hasNext() && started && !leaving && !dismissed && player.playbackState != Player.STATE_ENDED &&
             (remaining <= UP_NEXT_SECS || creditsEnd(part))
     }
 
@@ -748,7 +835,7 @@ class PlayerActivity : AppCompatActivity() {
         endDetail.visibility = if (hasNext()) View.VISIBLE else View.GONE
         endNext.visibility = if (hasNext()) View.VISIBLE else View.GONE
         endCancel.visibility = if (c != null) View.VISIBLE else View.GONE
-        endCard.visibility = View.VISIBLE
+        card(endCard, true)
     }
 
     // ---- posição ----

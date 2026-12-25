@@ -46,47 +46,43 @@ object PlayerBus {
 
     private val main = Handler(Looper.getMainLooper())
     var events: PlayerEvents? = null
-    internal var session: PlayerSession? = null
-        private set
-    internal var pending: PlayOptions? = null
-        private set
-
-    /** o vídeo que está tocando, com a última posição (se a tela for recriada, volta daqui) */
-    internal var current: PlayOptions? = null
-        private set
-    /** trechos de pular; só valem para o vídeo com o mesmo título */
-    internal var skip: SkipData? = null
-        private set
+    /** o que está aberto e o que foi pedido: as decisões ficam lá, sem o Android, para dar para testar */
+    private val state = BusState()
+    internal val session get() = state.session
+    internal val pending get() = state.pending
+    internal val current get() = state.current
+    internal val skip get() = state.skip
     private var activity: PlayerActivity? = null
     private var closing: Runnable? = null
 
     fun prepare(context: Context, s: PlayerSession) = main.post {
         cancelClose()
-        session = s
+        state.prepare(s)
         activity?.showSession(s) ?: open(context)
     }
 
     fun play(context: Context, opts: PlayOptions) = main.post {
         cancelClose()
-        pending = opts
-        if (session == null) session = PlayerSession(opts.title, resumeKey = opts.resumeKey)
+        state.play(opts)
         activity?.play(opts) ?: open(context)
     }
 
     /** Chegam depois do pedido de tocar (a busca não atrasa o vídeo); a tela olha a cada segundo. */
-    fun parts(data: SkipData) = main.post { skip = data }
+    fun parts(data: SkipData) = main.post { state.skip = data }
 
     /** Fechado pela página: some sem avisar 'closed' (como o mpv no PC). */
     fun stop() = main.post {
-        val a = activity ?: return@post
+        val a = activity
+        if (a == null) {
+            // a tela ainda está abrindo: ela fecha ao ligar (ver attach), em vez de ficar em "Carregando…"
+            state.stopUnattached()
+            return@post
+        }
         a.halt()
         cancelClose()
         closing = Runnable {
             closing = null
-            session = null
-            skip = null
-            pending = null
-            current = null
+            state.clear()
             activity = null
             a.finishByApp()
         }.also { main.postDelayed(it, CLOSE_DELAY_MS) }
@@ -99,8 +95,8 @@ object PlayerBus {
     fun askMobileData(context: Context) = main.post {
         val a = activity
         if (a != null) a.askMobileData()
-        else if (session == null) {
-            session = PlayerSession("Novo torrent")
+        else if (state.session == null) {
+            state.prepare(PlayerSession("Novo torrent"))
             open(context)
         }
     }
@@ -121,29 +117,22 @@ object PlayerBus {
         )
     }
 
-    internal fun attach(a: PlayerActivity) {
+    /** false: a página mandou parar antes de a tela ligar; ela fecha sem mostrar nada. */
+    internal fun attach(a: PlayerActivity): Boolean {
+        if (!state.attach()) return false
         activity = a
+        return true
     }
 
     /** O vídeo começou a tocar: o pedido já foi atendido. */
-    internal fun consumed(opts: PlayOptions) {
-        if (pending === opts) pending = null
-        current = opts
-    }
+    internal fun consumed(opts: PlayOptions) = state.consumed(opts)
 
-    internal fun savePosition(seconds: Double) {
-        current = current?.copy(start = seconds)
-    }
+    internal fun savePosition(seconds: Double) = state.savePosition(seconds)
 
     /** A tela saiu: se foi fechada de vez, esquece o vídeo; se o Android só a recriou, guarda. */
     internal fun detach(a: PlayerActivity, finishing: Boolean) {
         if (activity !== a) return
         activity = null
-        if (finishing) {
-            session = null
-            skip = null
-            pending = null
-            current = null
-        }
+        if (finishing) state.clear()
     }
 }
