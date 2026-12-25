@@ -33,6 +33,11 @@ export interface Fonte {
   addon: Addon
   /** uma linha para a tela de adicionar */
   about: string
+  /**
+   * false: não vale na TV. O site só responde a um pedido que diga de que página veio, e o serviço da TV não
+   * manda isso; ensiná-lo mudaria a parte do app que a TV não atualiza sozinha (exigiria reinstalar).
+   */
+  tv?: boolean
   streams: (path: string, deps?: SiteDeps) => Promise<AddonStream[]>
 }
 

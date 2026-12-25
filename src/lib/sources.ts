@@ -1,6 +1,7 @@
 // Junta as versões de um vídeo vindas de todas as fontes: add-ons do Stremio e feed RSS.
 import { kitsuIdFromMal } from '../api/kitsu'
 import { addonServes, AddonLimitError, fetchStreams, imdbStreamPath, isEmbedded, malStreamPath, streamPath } from './addons'
+import { isTv } from './desktop'
 import { fonteOf } from './fontes'
 import { norm } from './match'
 import type { Addon, IdPrefix } from './addons'
@@ -49,8 +50,10 @@ function addonVersions(addon: Addon, path: string): Promise<Version[]> {
   if (Date.now() < (limitedUntil.get(addon.base) ?? 0)) return Promise.reject(new AddonLimitError())
   // fonte embutida não é um servidor de add-on: quem pergunta ao site é o próprio app.
   // Uma que esta versão do app não conhece (veio com a conta, de uma versão mais nova) fica quieta
+  // e uma que não vale na TV (veio com a conta, adicionada no PC) também
   const fonte = fonteOf(addon)
-  const asked = fonte ? fonte.streams(path) : isEmbedded(addon) ? Promise.resolve([]) : fetchStreams(addon, path)
+  const here = fonte && !(fonte.tv === false && isTv())
+  const asked = here ? fonte.streams(path) : isEmbedded(addon) ? Promise.resolve([]) : fetchStreams(addon, path)
   const promise = asked.then((streams) => streams.map(fromAddon))
   cache.set(key, { at: Date.now(), promise })
   promise.catch((err) => {

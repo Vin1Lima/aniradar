@@ -108,3 +108,8 @@ describe('kitsuAnime', () => {
     expect(await kitsuAnime('11614')).toEqual({ id: '11614', titles: ['Kimi no Na wa.'], episodes: 1, tv: false, prequel: null })
   })
 })
+
+it('temporada lançada na internet (ONA, como os donghuas) conta como temporada', async () => {
+  fetchMock.mockResolvedValue(json({ data: { attributes: { canonicalTitle: 'Douluo Dalu', titles: {}, episodeCount: 26, subtype: 'ONA' } } }))
+  expect((await kitsuAnime('41004')).tv).toBe(true)
+})

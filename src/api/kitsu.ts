@@ -65,7 +65,7 @@ export interface KitsuAnime {
   titles: string[]
   /** quantos episódios tem; null se o Kitsu não sabe */
   episodes: number | null
-  /** série de TV (filme, OVA e especial não contam como temporada) */
+  /** temporada de série: de TV ou lançada na internet (ONA, como os donghuas); filme, OVA e especial não contam */
   tv: boolean
   /** o anime que vem antes na história, pelo número do Kitsu */
   prequel: string | null
@@ -94,7 +94,7 @@ export async function kitsuAnime(id: string): Promise<KitsuAnime> {
     id,
     titles,
     episodes: typeof a.episodeCount === 'number' ? a.episodeCount : null,
-    tv: a.subtype === 'TV',
+    tv: a.subtype === 'TV' || a.subtype === 'ONA',
     prequel: before?.relationships?.destination?.data?.id ?? null,
   }
 }
