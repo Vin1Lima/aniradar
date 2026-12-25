@@ -52,7 +52,7 @@ export default function VersionList({ label, loadKey, gather, sources, canPlay, 
         { desktop, tv: isTv(), preferDub: prefs.ptDub },
       )
     : []
-  const noDub = !!prefs.ptDub && ranked.length > 0 && !ranked.some((r) => analyze(r.version).ptDub)
+  const noDub = !!prefs.ptDub && ranked.length > 0 && !ranked.some(({ version }) => analyze(version).ptDub || analyze(version).maybePtDub)
 
   return (
     <div className="versions" aria-label={label}>

@@ -193,6 +193,111 @@ describe('preferir dublado em português', () => {
     }
   })
 
+  it('a lista de dublagens em inglês ("… Portuguese Dubs") diz que há áudio em português', () => {
+    // títulos reais (Nyaa); o Torrentio tira as vírgulas
+    for (const title of [
+      "[ToonsHub] Frieren: Beyond Journey's End - 03 (Multi-Audio 1080p x264 AAC) [Multi-Subs] (English Japanese Hindi Tamil Spanish French German Portuguese Dubs)",
+      '[ToonsHub] Chainsaw Man (Multi Dub) - S01E03 (WEB 1080p x264 AAC) (English Spanish Portuguese German French Russian Dubs) [Multi-Sub]',
+      '[ToonsHub] Metallic Rouge S01E12 1080p CR WEB-DL x264 (Multi-Audio, Multi-Subs) [English, Portuguese, Spanish Dubs]',
+      '[ToonsHub] DORAEMON NOBITAS SPACE HEROES (2018) 1080p AMZN WEB-DL DDP5.1 H.264 (Multi-Audio, Multi-Subs) (Japanese, Spanish, Portuguese Audios)',
+      '[DemiHuman] HAIKYU!! The Dumpster Battle (2024) [Multi-Audio, Multi-Sub] (Japanese, English, Portuguese, Castilian Dubs + Subs)',
+      'Wind Breaker - S01E10 - MULTi 1080p WEB x264 -NanDesuKa (CR).mkv (Japanese, Spanish, Hindi, English, French, Portuguese, German Dubs)',
+      '[MKV] Dogtanian and the Three Muskehounds - TV & Movie [Brazilian Portuguese Dub] [DVDRip]',
+    ]) {
+      expect(analyze(v(title)).ptDub, title).toBe(true)
+    }
+  })
+
+  it('"Portuguese" de legenda, ou dublagem sem português, não conta', () => {
+    for (const title of [
+      '[AnimeNoSekai] (Brazilian Portuguese Subs) Full Metal Panic Blu-Ray 1280x960',
+      '[D4C] Saint Seiya (1986) - Netflix (English, Spanish, and Brazilian Portuguese) - R3T Synced',
+      '[Grupo] Anime S01 1080p [Dual-Audio] (Portuguese Subs, English Dubs)',
+      '[Grupo] Anime S01 1080p (English Dub, Portuguese Subs)',
+      '[Grupo] Anime S01 1080p (English, Spanish Dubs) (English, Portuguese)',
+      '[ToonsHub] Solo Leveling S01 1080p CR WEB-DL AAC2.0 x264 (Multi-Audio Multi-Subs) [Batch]',
+    ]) {
+      expect(analyze(v(title)).ptDub, title).toBe(false)
+    }
+  })
+
+  it('"DUAL" nos sites brasileiros (BluDV, Comando) é português e o original', () => {
+    // reais, do Torrentio: o site vem depois da engrenagem ou no nome do arquivo
+    for (const [title, ...details] of [
+      ['Oppenheimer.2023.1080p.BluRay.EAC3.AAC.DUAL.5.1', '👤 34 💾 5.4 GB ⚙️ Comando', 'Dual Audio', '🇬🇧', '🇵🇹'],
+      ['Homem-Aranha Através do Aranhaverso 2023 1080p WEB-DL DUAL AAC', '👤 19 💾 3.58 GB ⚙️ Comando', 'Dual Audio', '🇬🇧', '🇵🇹'],
+      ['Solo Leveling S01 2024 WEB-DL 1080p x264 DUAL 2.0', '👤 4 💾 1.36 GB ⚙️ BluDV', 'Dubbed', 'Dual Audio', '🇵🇹'],
+      ['A Origem 4k 2160p Dual Audio WWW.BLUDV.TV', '👤 2 💾 24.62 GB ⚙️ ThePirateBay'],
+      ['Kimetsu no Yaiba 1ª Temporada 1080p', 'Kimetsu.S01E03.1080p.WEB-DL.DUAL.COMANDO.TO.mkv'],
+    ]) {
+      expect(analyze(v(title, { details })).ptDub, title).toBe(true)
+    }
+    for (const [title, ...details] of [
+      ['[Erai-raws] One Piece - 001~100 [720p][Multiple Subtitle]', '👤 4 💾 254.87 MB ⚙️ Comando', 'Multi Subs', '🇬🇧', '🇵🇹'],
+      ['Oppenheimer.2023.1080p.MA.WEB-DL.DUAL.DD 5.1.H.265-TheBiscuitMan', '👤 16 💾 11.9 GB ⚙️ 1337x', 'Dual Audio', '🇮🇳'],
+      ['Oppenheimer.2023.1080P-Dual-Lat', '👤 9 💾 3.32 GB ⚙️ Cinecalidad', 'Dual Audio', '🇲🇽'],
+      // "Comando" e "Dual" como nome do filme
+      ['Comando para Matar 1985 1080p Dual Audio', '👤 9 💾 3 GB ⚙️ 1337x', '🇬🇧'],
+      ['Dual 2022 1080p WEB-DL Legendado', '👤 9 💾 3 GB ⚙️ BluDV', '🇵🇹'],
+    ]) {
+      expect(analyze(v(title, { details })).ptDub, title).toBe(false)
+    }
+  })
+
+  it('a língua escrita logo depois de "Audio" é a do áudio', () => {
+    for (const title of [
+      'Kimi no Na wa 720p with audio JAP PT-BR ENG with subs PT-BR ENG',
+      '[SuJu] Inazuma Eleven / Super Onze - 001-078 (KIDS | audio JPN ESP-LTN PT-BR | sub JPN ENG PT-BR)',
+      "[yolerejiju] Mary and The Witch's Flower 2017 1080p BD AAC 2.0 x264 [Audio: EN-ES-FR-PT] [Sub: Multi]",
+      'STREET FIGHTER II VICTORY (DUAL AUDIO PTBR + JAP) (LEGENDADO PTBR)',
+      'Fullmetal Alchemist Brotherhood: Trial Audio: Pt-BR Jp En',
+      '[ItachiUchiha] Chainsaw Man – The Movie: Reze Arc (2025) [AV1 OPUS][Multi Audio][JPN][ENG][ITA][DE][ES-LA][ES-ES][FR][PT-BR][RU][Multi Subs]',
+      'Solo_Leveling_S01_2024_1080p_Dual_Audio_PT-BR_Japan',
+    ]) {
+      expect(analyze(v(title)).ptDub, title).toBe(true)
+    }
+    for (const title of [
+      '[adn] Blade [BD][720p][AUDIO JAP_-_SUBS PT-PT]',
+      '[Victor1139] The Mysterious Cities of Gold (1982) [Dual Audio: FR-EN | Subtitles: EN-PT]',
+      'Attack on Titan The Final Season - 01 [1080p x264 AAC] [Multi-Audio] [Multi-Subs] [JP, EN, ES, PT-BR] [DDL]',
+      '[Sav1or] Hinamatsuri Complete (EN|AR|DE|ES|FR|IT|PT) [BD][1080p][AV1][OPUS][Dual Audio]',
+      '[Grupo] Anime S01 [1080p][Dual Audio][PT-BR][ES-LA][EN-US][Multi Subs]',
+      '[Grupo] Anime S01 1080p Audio por Fulano',
+      '[Grupo] Anime S01 1080p Audio JAP PT-BR Subs',
+    ]) {
+      expect(analyze(v(title)).ptDub, title).toBe(false)
+    }
+  })
+
+  it('"MULTi" do VARYG e do ToonsHub: provavelmente tem português, abaixo do dublado certo', () => {
+    // reais, do Torrentio: 31 de 33 páginas desses grupos listavam "Portuguese (Brazilian)" nos áudios
+    const details = ['👤 35 💾 1.09 GB ⚙️ nekoBT', 'Dubbed', 'Multi Audio', 'Multi Subs', '🇬🇧', '🇵🇹']
+    const varyg = v('[VARYG] BLEACH Thousand Year Blood War S01E41 GOD OF THUNDER 1080p DSNP WEB-DL MULTi AAC2.0 H.264 (Bleach: Sennen Kessen-hen - Kashin-tan Multi-Subs)', { seeders: 35, details })
+    const toons = v('[ToonsHub] BLEACH Thousand-Year Blood War S01E45 1080p DSNP WEB-DL MULTi AAC2.0 H.264 (BLEACH: Sennen Kessen-hen Multi-Audio Multi-Subs)', { seeders: 35 })
+    for (const m of [varyg, toons, v('BLEACH S01E45 DEFEND YOU 1080p DSNP WEB-DL MULTi AAC2.0 H.264-VARYG (Multi-Audio Multi-Subs)')]) {
+      expect(analyze(m), m.title).toMatchObject({ ptDub: false, maybePtDub: true })
+    }
+    // passa na frente do legendado com a preferência ligada; com ela desligada, não muda nada
+    const l = leg()
+    expect(first([l, varyg], true)).toBe(varyg)
+    expect(first([l, varyg], false)).toBe(l)
+    expect(scoreVersion(varyg, { desktop: true, preferDub: true }).reasons).toContain('provavelmente dublado em português')
+    // o dublado certo ganha do provável
+    const d = v('Bleach S01E41 1080p Dublado', { seeders: 35 })
+    expect(first([varyg, d], true)).toBe(d)
+  })
+
+  it('"MULTi" de outros grupos, ou só de legendas, não é provável', () => {
+    for (const title of [
+      'Bleach S17E41 MULTi 1080p DSNP WEB-DL AAC2.0 H.264-Tsundere-Raws',
+      'BLEACH S01E45 1080p DSNP WEB-DL DUAL AAC2.0 H.264-VARYG (Dual-Audio Multi-Subs)',
+      'BLEACH S01E27 A 1080p AMZN WEB-DL DDP2.0 H 264-VARYG (Multi-Subs)',
+      '[ToonsHub] BLEACH S01E41 1080p DSNP WEB-DL AAC2.0 H.264 (Multi-Subs)',
+    ]) {
+      expect(analyze(v(title)).maybePtDub, title).toBe(false)
+    }
+  })
+
   it('a razão diz que é dublado', () => {
     const r = scoreVersion(dub('Frieren S01E02 720p Dublado PT-BR'), { desktop: true, preferDub: true })
     expect(r.reasons).toContain('dublado em português')

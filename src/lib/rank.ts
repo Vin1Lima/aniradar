@@ -18,6 +18,8 @@ export interface Traits {
   ptbr: boolean
   /** áudio em português (dublado/nacional) */
   ptDub: boolean
+  /** o nome só diz "MULTi", mas o grupo quase sempre inclui o português */
+  maybePtDub: boolean
   /** o texto fala em legenda (então o português é de legenda) */
   subs: boolean
   multiSubs: boolean
@@ -37,6 +39,8 @@ const GB = 1024 ** 3
 /** a mais para a dublada quando a pessoa prefere dublado: supera resolução e seeds parecidos, mas
  * não "sem seeds", arquivo enorme ou formato que o aparelho não toca */
 const PREFER_DUB_BONUS = 25
+/** o provável fica entre o legendado e o dublado certo */
+const MAYBE_DUB_BONUS = 18
 /** dois áudios ou dublagem, sem dizer o idioma ("Dual" sozinho pode ser nome de filme: só com "5.1") */
 const DUBBISH = /\bdual[- ]?(audio|áudio)|\bdual\b[ .-]*\d\.\d|\bdub(bed)?\b|\bmulti[- ]?(audio|áudio)/i
 /** marca de português do Brasil (🇵🇹 e "Portuguese" ficam de fora: em anime costuma ser só a legenda) */
@@ -67,6 +71,41 @@ function taggedPtAudio(title: string): boolean {
   )
 }
 
+/**
+ * Os grupos de fora listam as dublagens em inglês: "(English, Spanish, Portuguese Dubs)", "(… Portuguese Audios)".
+ * Só vale quando o próprio parêntese fala de áudio: "(Portuguese Subs, English Dubs)" é legenda.
+ */
+function listedPtDub(title: string): boolean {
+  return [...title.matchAll(/[([]([^()[\]]*)[)\]]/g)].some(([, inside]) => {
+    const langs = /^(.*?)\b(?:dub(?:s|bed)?|audios?)\b(?:\s*\+\s*subs?)?\s*$/i.exec(inside)?.[1]
+    return !!langs && /\bportuguese\b/i.test(langs) && !/\bsubs?\b/i.test(langs)
+  })
+}
+
+/** sites brasileiros de torrent, na engrenagem do Torrentio ou no nome do arquivo ("Comando" sozinho é filme) */
+const BR_SITE = /⚙️\s*(?:bludv|comando)\b|\bbludv\.|\bcomando(?:torrents|4kfilmes)?\.(?:com|to|la)\b/i
+
+/** Nesses sites "DUAL" é português e o original, e o nome não diz a língua. (No começo do título, "Dual" é o filme.) */
+const brSiteDual = (title: string, text: string): boolean => BR_SITE.test(text) && /\bdual\b/i.test(text.slice(title.search(/\s|$/)))
+
+const LANG = '(?:pt-?br|pt|por|jap|jpn?|ja|eng?|esp?(?:-(?:ltn|la|es))?|spa|fre?|ger|de|ita?|rus?|ara?|telugu|hindi|tamil)'
+/** "Audio: EN-ES-FR-PT", "audio JAP PT-BR ENG": as línguas coladas na palavra, até algo que não seja língua */
+const AUDIO_LIST = new RegExp(`\\b[áa]udios?[\\s:-]+(${LANG}(?:[\\s,/+&-]+${LANG})*)(?![\\w-]|\\s*subs?\\b)`, 'gi')
+/** "[Multi Audio][JPN][ENG][PT-BR][Multi Subs]": uma língua por colchete, com o japonês, entre o áudio e as legendas */
+const AUDIO_TAGS = new RegExp(`audio\\]((?:\\s*\\[${LANG}\\])+)\\s*\\[[^\\]]*\\bsubs?\\b`, 'i')
+
+function audioListPt(title: string): boolean {
+  const lists = [...title.matchAll(AUDIO_LIST)].map((m) => m[1])
+  const tags = AUDIO_TAGS.exec(title)?.[1]
+  if (tags && /\[(?:jap|jpn?|ja)\]/i.test(tags)) lists.push(tags)
+  // "pt"/"por" sozinhos podem ser outra coisa ("Audio por Fulano"): só junto de outra língua
+  return lists.some((l) => /\bpt-?br\b/i.test(l) || (/\b(?:pt|por)\b/i.test(l) && /\w\W+\w/.test(l)))
+}
+
+/** Grupos de fora que juntam todas as dublagens do streaming e escrevem só "MULTi" ("Multi-Subs" sozinho é legenda) */
+const MULTI_GROUP = /\bvaryg\b|\btoonshub\b/i
+const MULTI_AUDIO = /\bmulti\b(?![- ]?subs?)/i
+
 /** O que a TV Samsung não toca: aí a versão vai para o fim da fila (o nome pode estar errado, então ela não some). */
 function tvBlock(v: Version, t: Traits): string | null {
   const text = [v.title, ...v.details].join(' ')
@@ -96,14 +135,19 @@ export function analyze(v: Version): Traits {
   else if (/\b(x265|hevc|h\.?265)\b/.test(low)) codec = 'hevc'
   else if (/\b(x264|avc|h\.?264)\b/.test(low)) codec = 'avc'
 
+  const ptDub =
+    /\bdublado\b|\bnacional\b/i.test(text) ||
+    taggedPtAudio(v.title) ||
+    listedPtDub(v.title) ||
+    brSiteDual(v.title, text) ||
+    audioListPt(v.title.replace(/_/g, ' ')) ||
+    (DUBBISH.test(text) && PT_MARK.test(text) && !SUBS_TALK.test(text))
   return {
     resolution,
     codec,
     ptbr: /\b(pt-?br|por-?br|ptbr|pob)\b|portugu[eê]s|brazil|legendado|🇧🇷|🇵🇹/i.test(text),
-    ptDub:
-      /\bdublado\b|\bnacional\b/i.test(text) ||
-      taggedPtAudio(v.title) ||
-      (DUBBISH.test(text) && PT_MARK.test(text) && !SUBS_TALK.test(text)),
+    ptDub,
+    maybePtDub: !ptDub && MULTI_GROUP.test(v.title) && MULTI_AUDIO.test(v.title),
     subs: /legend|\bsub(s|bed|title|titles)?\b|softsub|multi-?sub/i.test(text),
     multiSubs: /multi[- ]?subs?|multisub|multiple[- ]subtitle/i.test(text),
     dualAudio: /dual[- ]?audio|multi[- ]?audio/i.test(text),
@@ -136,6 +180,9 @@ export function scoreVersion(v: Version, ctx: RankContext): Ranked {
   if (t.ptDub) {
     score += 32 + (ctx.preferDub ? PREFER_DUB_BONUS : 0)
     reasons.push('dublado em português')
+  } else if (t.maybePtDub) {
+    score += 30 + (ctx.preferDub ? MAYBE_DUB_BONUS : 0)
+    reasons.push('provavelmente dublado em português')
   } else if (t.ptbr) {
     score += 30
     // a bandeira do Torrentio não diz se é áudio ou legenda
