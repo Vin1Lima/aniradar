@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="72" viewBox="0 0 260 72" role="img" aria-label="Baixar para Smart TV Samsung">
+  <title>Baixar para Smart TV Samsung</title>
+  <rect x="1" y="1" width="258" height="70" rx="14" fill="#0d1821" stroke="#ffc94d" stroke-width="2"/>
+  <rect x="19.5" y="18.5" width="43" height="28" rx="3.5" fill="none" stroke="#b79bff" stroke-width="3"/>
+  <path d="M37 26.5v12l10-6z" fill="#b79bff"/>
+  <path d="M41 47v5M31 53.5h20" stroke="#b79bff" stroke-width="3" stroke-linecap="round"/>
+  <g font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="78" y="33" font-size="19" font-weight="700" fill="#ffffff">Smart TV</text>
+    <text x="78" y="53" font-size="13" fill="#b9c7d2">App para Samsung (.wgt)</text>
+  </g>
+</svg>

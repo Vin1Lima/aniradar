@@ -198,4 +198,4 @@ jobs:
             "release/ViStream-TV-$v.wgt" \
             --repo "$GITHUB_REPOSITORY" \
             --title "ViStream $v" \
-            --notes "No Windows, instale pelo ViStream-Setup-$v.exe. No Android, baixe e abra o ViStream-$v.apk no celular. Na TV Samsung, siga o README para instalar o ViStream-TV-$v.wgt. Quem já tem o app recebe esta versão sozinho. O ViStream-Extensoes-$v.apk são as fontes em português do Android: o próprio ViStream instala, na aba Torrents."
+            --notes "No Windows, instale pelo ViStream-Setup-$v.exe. No Android, baixe e abra o ViStream-$v.apk no celular. Na TV Samsung, siga o README para instalar o ViStream-TV-$v.wgt. Quem já tem o app recebe esta versão sozinho. As fontes em português já vêm dentro do ViStream: adicione as que quiser na aba Torrents. O ViStream-Extensoes-$v.apk não é usado por enquanto."

@@ -4,7 +4,11 @@
   <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.4/ViStream-Setup-0.10.4.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
   &nbsp;
   <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.4/ViStream-0.10.4.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
+  &nbsp;
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.10.4/ViStream-TV-0.10.4.wgt"><img src="docs/botoes/tv.svg" width="260" height="72" alt="Baixar para Smart TV Samsung"></a>
 </p>
+
+Na TV, o arquivo precisa ser instalado pelo celular ou pelo PC: veja o [passo a passo](#app-para-tv-samsung).
 
 Animes, filmes e séries num lugar só, sem anúncios. Acompanhe os animes que você está vendo, veja
 quando sai o próximo episódio, navegue pelos filmes e séries em alta e assista: o app escolhe
