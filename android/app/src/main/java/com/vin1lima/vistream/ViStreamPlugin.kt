@@ -12,6 +12,7 @@ import com.vin1lima.vistream.player.PlayerEvents
 import com.vin1lima.vistream.player.PlayerSession
 import com.vin1lima.vistream.player.SkipData
 import com.vin1lima.vistream.player.SubStyle
+import com.vin1lima.vistream.player.headerText
 import com.vin1lima.vistream.player.isWebUrl
 import com.vin1lima.vistream.player.skipPart
 import com.vin1lima.vistream.player.subStyle
@@ -99,6 +100,9 @@ class ViStreamPlugin : Plugin() {
                         force = it.optBoolean("force"),
                     )
                 } ?: SubStyle(),
+                ua = headerText(call.getString("ua")),
+                referer = call.getString("referer")?.takeIf { isWebUrl(it) && headerText(it) != null },
+                hls = call.getBoolean("hls") ?: false,
             ),
         )
         call.resolve()

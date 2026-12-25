@@ -207,7 +207,7 @@ object HelperRuntime {
     }
 
     /** Baixa um endereço http(s) com limite de bytes, seguindo até 5 redirecionamentos. */
-    fun download(url: String, maxBytes: Int): ByteArray {
+    fun download(url: String, maxBytes: Int, headers: Map<String, String> = emptyMap()): ByteArray {
         var next = URL(url)
         repeat(6) {
             val c = next.openConnection() as HttpURLConnection
@@ -215,6 +215,7 @@ object HelperRuntime {
             c.connectTimeout = 15_000
             c.readTimeout = 15_000
             c.setRequestProperty("User-Agent", "ViStream")
+            headers.forEach { (name, value) -> c.setRequestProperty(name, value) }
             try {
                 val code = c.responseCode
                 if (code in 300..399) {

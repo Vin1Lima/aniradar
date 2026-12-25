@@ -52,9 +52,10 @@ it('adiciona o Anime Fire com um toque e ele sai da oferta', async () => {
   ])
 })
 
-it('no celular o Anime Fire não é oferecido: lá ele vem pelas extensões', () => {
+it('no celular as fontes também são oferecidas, e a que não vale na TV avisa', () => {
   window.aniradar = { desktop: true, platform: 'android' } as typeof window.aniradar
   render(<AddonManager />)
-  expect(screen.queryByRole('button', { name: 'Adicionar o Anime Fire' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Adicionar o Anime Fire' }).closest('p')).not.toHaveTextContent('Não vale na TV')
+  expect(screen.getByRole('button', { name: 'Adicionar o DattebayoBR' }).closest('p')).toHaveTextContent('Não vale na TV')
   delete window.aniradar
 })

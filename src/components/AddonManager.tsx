@@ -3,7 +3,6 @@ import type { FormEvent } from 'react'
 import { addAddon, fetchManifest, loadAddons, removeAddon } from '../lib/addons'
 import type { Addon } from '../lib/addons'
 import { useAccount } from '../lib/account/AccountProvider'
-import { desktop } from '../lib/desktop'
 import { FONTES } from '../lib/fontes'
 
 /** Lista de add-ons do Stremio: colar o manifest.json para adicionar, × para tirar. */
@@ -75,10 +74,10 @@ export default function AddonManager() {
         </div>
       )}
       {added && <p className="hint">{added} adicionado.</p>}
-      {/* sites que o próprio ViStream lê; no celular eles vêm pelas extensões ("Fontes em português") */}
-      {desktop()?.platform !== 'android' && FONTES.some((f) => !addons.some((a) => a.base === f.addon.base)) && (
+      {/* sites que o próprio ViStream lê */}
+      {FONTES.some((f) => !addons.some((a) => a.base === f.addon.base)) && (
         <div className="hint addon-defaults" aria-label="Fontes em português">
-          <p>Fontes em português, em vídeo direto (sem torrent). Valem no PC e na TV:</p>
+          <p>Fontes em português, em vídeo direto (sem torrent). As que você adicionar vão com a sua conta para os outros aparelhos:</p>
           {FONTES.filter((f) => !addons.some((a) => a.base === f.addon.base)).map((f) => (
             <p key={f.addon.base}>
               <button
@@ -91,7 +90,10 @@ export default function AddonManager() {
               >
                 Adicionar o {f.addon.name}
               </button>{' '}
-              <span>{f.about}</span>
+              <span>
+                {f.about}
+                {f.tv === false && ' Não vale na TV.'}
+              </span>
             </p>
           ))}
         </div>

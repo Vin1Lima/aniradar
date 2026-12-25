@@ -46,7 +46,7 @@ private class SlowEngine(private val delayMs: Long) : Engine {
 class LoadingTest {
     // [RF 2] o trecho do torrent demora mais que os 8 s padrão do player: ele tem de esperar, não dar erro de rede
     @Test fun trechoLentoDoTorrentNaoViraErroDeRede() {
-        val server = HelperServer(SlowEngine(20_000), fetch = { _, _ -> ByteArray(0) }, version = "teste").apply { start() }
+        val server = HelperServer(SlowEngine(20_000), fetch = { _, _, _ -> ByteArray(0) }, version = "teste").apply { start() }
         val url = "http://127.0.0.1:${server.listeningPort}/stream/$HASH/0"
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val failed = CountDownLatch(1)
@@ -60,7 +60,7 @@ class LoadingTest {
                     failed.countDown()
                 }
             })
-            player.setMediaSource(Loading.mediaSourceFactory(context, url).createMediaSource(MediaItem.fromUri(url)))
+            player.setMediaSource(Loading.mediaSourceFactory(context, PlayOptions(url, "t")).createMediaSource(MediaItem.fromUri(url)))
             player.prepare()
         }
         try {

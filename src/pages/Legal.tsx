@@ -66,8 +66,8 @@ function Privacy() {
         a temporada e o episódio.
       </p>
       <p>
-        No Android, as fontes em português são opcionais e rodam num aplicativo à parte, o ViStream Extensões. Ele recebe só
-        o número do anime e do episódio, e consulta o Kitsu, o repositório Yūzōnō e os sites das fontes que você instalar.
+        As fontes em português são opcionais. Quando você adiciona uma e abre um episódio, o app pede os nomes do anime ao
+        Kitsu e procura por eles no site da fonte, que recebe esses nomes e o endereço IP do seu aparelho.
       </p>
 
       <h2>Neste computador</h2>

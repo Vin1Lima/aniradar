@@ -30,6 +30,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -314,7 +315,10 @@ class PlayerActivity : AppCompatActivity() {
                 .setLabel(info.label)
                 .build()
         }
-        val item = MediaItem.Builder().setUri(opts.url).setSubtitleConfigurations(subs).build()
+        val item = MediaItem.Builder().setUri(opts.url).setSubtitleConfigurations(subs)
+            // há site que dá à lista de pedaços o nome de uma imagem: sem isto o player não saberia o que é
+            .apply { if (opts.hls) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            .build()
         languagesChecked = false
         // legenda em português liga sozinha; com "Preferir dublado", começa no áudio em português.
         // O que foi escolhido no painel vale só para o vídeo anterior.
@@ -327,7 +331,7 @@ class PlayerActivity : AppCompatActivity() {
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .build()
         player.setMediaSource(
-            Loading.mediaSourceFactory(this, opts.url).createMediaSource(item),
+            Loading.mediaSourceFactory(this, opts).createMediaSource(item),
             ((opts.start ?: 0.0) * 1000).toLong(),
         )
         player.prepare()

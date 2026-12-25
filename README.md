@@ -171,7 +171,10 @@ Instalação: na release do GitHub, abra o `ViStream-<versão>.apk` no celular e
 dessa origem. Dali em diante, o app avisa das versões novas como no PC; o Android pede para confirmar
 a instalação.
 
-**Fontes em português:** na aba **Torrents**, em "Fontes em português", o app instala o **ViStream Extensões**
+**Fontes em português:** na aba **Torrents**, toque em **Adicionar** nas que quiser (Anime Fire, DattebayoBR, AnimesFHD
+e outras). O próprio ViStream lê esses sites, no PC, no celular e na TV (ver `src/lib/fontes/`).
+
+**Extensões do Aniyomi (desligadas por enquanto, `EXTENSIONS_ON` em `src/lib/addons.ts`):** ligadas, o app do celular instala o **ViStream Extensões**
 (pasta `ajudante/`, Android 8.1 ou mais novo) e mostra as extensões do Aniyomi em português do repositório
 [Yūzōnō](https://github.com/yuzono/anime-repo), para instalar, atualizar e remover. Elas são código de outras
 pessoas: por isso rodam nesse aplicativo à parte, que não tem acesso à conta nem aos dados do ViStream e só aceita

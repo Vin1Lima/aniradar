@@ -253,7 +253,7 @@ export function version(
   fonte: string,
   ask: Ask,
   name: string,
-  o: { url: string; dub: boolean; height?: number; note?: string; ua?: string; referer?: string },
+  o: { url: string; dub: boolean; height?: number; note?: string; ua?: string; referer?: string; hls?: boolean },
 ): AddonStream {
   const audio = o.dub ? 'Dublado' : 'Legendado'
   return {
@@ -264,6 +264,7 @@ export function version(
     ...(o.height ? { resolution: o.height } : {}),
     ...(o.ua ? { ua: o.ua } : {}),
     ...(o.referer ? { referer: o.referer } : {}),
+    ...(o.hls ? { hls: true } : {}),
   }
 }
 

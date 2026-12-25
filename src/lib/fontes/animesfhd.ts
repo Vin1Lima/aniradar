@@ -203,7 +203,7 @@ async function streams(path: string, deps: SiteDeps = siteDeps): Promise<AddonSt
   const seen = new Set<string>()
   return [...parseSources(first, target.audio === 'dublado'), ...more.flatMap((v) => v)]
     .filter((s) => !seen.has(s.url) && seen.add(s.url))
-    .map((s) => version(NAME, ask, name, { url: s.url, dub: s.dub, note }))
+    .map((s) => version(NAME, ask, name, { url: s.url, dub: s.dub, note, hls: s.url.indexOf('/api/v/s6?') > 0 }))
 }
 
 export const fonte: Fonte = {

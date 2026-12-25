@@ -94,6 +94,8 @@ function toStreams(streams: FireStream[], title: string, where: string | null): 
         details: [best ? `${audio} · até ${best}p` : audio, ...(where ? [where] : [])],
         url: s.url,
         ...(best ? { resolution: best } : {}),
+        // o site dá à lista de pedaços o nome "h.jpg"
+        hls: true,
       },
     ]
   })

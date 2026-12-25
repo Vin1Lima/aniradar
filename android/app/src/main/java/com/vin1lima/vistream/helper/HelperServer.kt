@@ -1,6 +1,7 @@
 package com.vin1lima.vistream.helper
 
 import fi.iki.elonen.NanoHTTPD
+import com.vin1lima.vistream.player.headerText
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -23,11 +24,12 @@ private val STREAM_PATH = Regex("^/stream/([0-9a-f]{40})/(\\d+)$")
 
 /**
  * O ajudante do celular: as mesmas rotas do ajudante do PC (helper/server.ts), em 127.0.0.1.
- * [fetch] baixa um endereço http(s) com limite de bytes (feeds RSS e arquivos .torrent).
+ * [fetch] baixa um endereço http(s) com limite de bytes (páginas, feeds RSS e arquivos .torrent), com os
+ * cabeçalhos que o app pediu: como se apresentar e de que página diz que veio.
  */
 class HelperServer(
     private val engine: Engine,
-    private val fetch: (url: String, maxBytes: Int) -> ByteArray,
+    private val fetch: (url: String, maxBytes: Int, headers: Map<String, String>) -> ByteArray,
     private val version: String,
     port: Int = 0,
     /** fora do Wi-Fi, espera a pessoa dizer se pode usar os dados móveis (false = não) */
@@ -86,7 +88,7 @@ class HelperServer(
         }
         if (isRead && path == "/feed") {
             val url = httpUrl(session.parameters["url"]?.firstOrNull())
-            val body = fetch(url, FEED_MAX)
+            val body = fetch(url, FEED_MAX, feedHeaders(session))
             return newFixedLengthResponse(Response.Status.OK, "text/plain; charset=utf-8", ByteArrayInputStream(body), body.size.toLong())
                 .apply { addHeader("Cache-Control", "no-store") }
         }
@@ -191,7 +193,7 @@ class HelperServer(
                 }
                 return TorrentInput.Magnet(magnet.trim())
             }
-            if (data.has("url")) return TorrentInput.Bytes(fetch(httpUrl(data.opt("url") as? String), TORRENT_MAX))
+            if (data.has("url")) return TorrentInput.Bytes(fetch(httpUrl(data.opt("url") as? String), TORRENT_MAX, emptyMap()))
             throw HelperException(400, "Envie um magnet, um endereço de .torrent ou o arquivo .torrent.")
         }
         if (body.isEmpty()) throw HelperException(400, "Arquivo .torrent vazio.")
@@ -209,6 +211,13 @@ class HelperServer(
             read += n
         }
         return out.copyOf(read)
+    }
+
+    private fun feedHeaders(session: IHTTPSession): Map<String, String> = buildMap {
+        session.parameters["ua"]?.firstOrNull()?.let {
+            put("User-Agent", headerText(it) ?: throw HelperException(400, "Identificação inválida."))
+        }
+        session.parameters["ref"]?.firstOrNull()?.let { put("Referer", httpUrl(it)) }
     }
 
     private fun httpUrl(value: String?): String {

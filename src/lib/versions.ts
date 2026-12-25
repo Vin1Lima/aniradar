@@ -22,6 +22,7 @@ export interface Version {
   /** como o player se apresenta ao servidor do vídeo, e de que página diz que veio (ver AddonStream) */
   ua?: string
   referer?: string
+  hls?: boolean
   /** por que parece não ser o que a pessoa pediu ("parece ser um extra"): vai para o fim da fila */
   doubt?: string
 }
@@ -57,6 +58,7 @@ export function fromAddon(s: AddonStream, i: number): Version {
     url: s.url,
     ...(s.ua ? { ua: s.ua } : {}),
     ...(s.referer ? { referer: s.referer } : {}),
+    ...(s.hls ? { hls: true } : {}),
   }
 }
 

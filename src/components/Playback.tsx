@@ -30,6 +30,7 @@ export default function Playback({ active, onStop, onStall, detail, notice, next
         url={active.url}
         ua={active.ua}
         referer={active.referer}
+        hls={active.hls}
         link={active.link}
         onStop={onStop}
         onStall={onStall}

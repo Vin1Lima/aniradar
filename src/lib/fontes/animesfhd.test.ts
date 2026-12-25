@@ -178,7 +178,7 @@ it('entrega o legendado e o dublado do episódio, com os endereços do próprio 
   })
   const streams = await fonte.streams('series/kitsu:46474:2', { ...s, anime: kitsu([FRIEREN]) })
   expect(streams).toEqual([
-    { addon: 'AnimesFHD', title: 'Sousou no Frieren - Episódio 2', details: ['Legendado'], url: `${API}/v/s6?source=4198979379494200&playlist=.m3u8` },
+    { addon: 'AnimesFHD', title: 'Sousou no Frieren - Episódio 2', details: ['Legendado'], url: `${API}/v/s6?source=4198979379494200&playlist=.m3u8`, hls: true },
     { addon: 'AnimesFHD', title: 'Sousou no Frieren - Episódio 2', details: ['Dublado'], url: `${API}/v/s5?source=4503591148989100` },
   ])
   expect(s.asked).toEqual([
@@ -203,7 +203,7 @@ it('temporada seguinte: o site junta tudo na primeira e conta corrido', async ()
   const streams = await fonte.streams('series/kitsu:45857:2', { ...s, anime: kitsu([JJK2, JJK1, JJK0]) })
   const note = 'No site: Jujutsu Kaisen, episódio 26'
   expect(streams).toEqual([
-    { addon: 'AnimesFHD', title: 'Jujutsu Kaisen Season 2 - Episódio 2', details: ['Legendado', note], url: `${API}/v/s6?source=4497266142240656&playlist=.m3u8` },
+    { addon: 'AnimesFHD', title: 'Jujutsu Kaisen Season 2 - Episódio 2', details: ['Legendado', note], url: `${API}/v/s6?source=4497266142240656&playlist=.m3u8`, hls: true },
     { addon: 'AnimesFHD', title: 'Jujutsu Kaisen Season 2 - Episódio 2', details: ['Dublado', note], url: `${API}/v/s5?source=4503591148989143` },
   ])
 })
@@ -330,7 +330,7 @@ it('filme: a página de filme com o nome pedido; o comercial que só cita o film
   const anime = kitsu([{ id: '11614', titles: ['Kimi no Na wa.', 'Your Name.'], episodes: 1, tv: false, prequel: null }])
   const streams = await fonte.streams('movie/kitsu:11614', { ...s, anime })
   expect(streams).toEqual([
-    { addon: 'AnimesFHD', title: 'Kimi no Na wa.', details: ['Legendado'], url: `${API}/v/s6?source=4100000000000900&playlist=.m3u8` },
+    { addon: 'AnimesFHD', title: 'Kimi no Na wa.', details: ['Legendado'], url: `${API}/v/s6?source=4100000000000900&playlist=.m3u8`, hls: true },
     { addon: 'AnimesFHD', title: 'Kimi no Na wa.', details: ['Dublado'], url: `${API}/v/s5?source=4100000000000901` },
   ])
   expect(s.asked.some((u) => u.includes('1708212714678850'))).toBe(false)

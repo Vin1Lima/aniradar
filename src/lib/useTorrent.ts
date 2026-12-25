@@ -23,6 +23,7 @@ export interface ActiveTorrent {
   /** vídeo direto: como o player se apresenta ao servidor, e de que página diz que veio */
   ua?: string
   referer?: string
+  hls?: boolean
   /** muda a cada vídeo aberto, mesmo que seja o mesmo torrent de novo: recria o player */
   seq?: number
 }

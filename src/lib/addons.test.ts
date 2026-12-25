@@ -7,6 +7,7 @@ const helper = vi.hoisted(() => ({
 vi.mock('./helper', () => helper)
 
 import {
+  ANIME_FIRE,
   addAddon,
   addonServes,
   AddonLimitError,
@@ -187,12 +188,23 @@ describe('withBuiltInAddons', () => {
   })
 })
 
-it('só no celular pergunta também às extensões do app ajudante', () => {
+it('extensões desligadas: o celular usa as fontes embutidas da pessoa, como o PC', () => {
   window.aniradar = { desktop: true, platform: 'android', helperUrl: 'http://127.0.0.1:1/k' } as never
   try {
-    expect(withBuiltInAddons([]).at(-1)).toMatchObject({ base: 'http://127.0.0.1:1/k/ext', id: 'vistream.extensoes', builtIn: true, idPrefixes: ['kitsu'] })
+    const list = withBuiltInAddons([ANIME_FIRE])
+    expect(list).toContainEqual(ANIME_FIRE)
+    expect(list.some((a) => a.id === 'vistream.extensoes')).toBe(false)
+  } finally {
+    delete window.aniradar
+  }
+})
+
+it('com as extensões ligadas, só no celular pergunta também ao app ajudante', () => {
+  window.aniradar = { desktop: true, platform: 'android', helperUrl: 'http://127.0.0.1:1/k' } as never
+  try {
+    expect(withBuiltInAddons([], true).at(-1)).toMatchObject({ base: 'http://127.0.0.1:1/k/ext', id: 'vistream.extensoes', builtIn: true, idPrefixes: ['kitsu'] })
     window.aniradar = { desktop: true, platform: 'windows' } as never
-    expect(withBuiltInAddons([]).some((a) => a.id === 'vistream.extensoes')).toBe(false)
+    expect(withBuiltInAddons([], true).some((a) => a.id === 'vistream.extensoes')).toBe(false)
   } finally {
     delete window.aniradar
   }

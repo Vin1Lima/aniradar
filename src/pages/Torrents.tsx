@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import AddonManager from '../components/AddonManager'
 import ExtensionSources from '../components/ExtensionSources'
+import { EXTENSIONS_ON } from '../lib/addons'
 import Playback from '../components/Playback'
 import { desktop } from '../lib/desktop'
 import { formatBytes, parseFeed } from '../lib/feed'
@@ -382,12 +383,12 @@ export default function Torrents() {
       )}
 
       <AddonManager />
-      <ExtensionSources />
+      {EXTENSIONS_ON && <ExtensionSources />}
 
       {!feed && !active && (
         <p className="hint">
-          Cole o endereço de um feed RSS/Atom de torrents, um link magnet, ou abra um arquivo .torrent. O app não
-          traz nenhuma fonte: você escolhe o que ler. O feed marcado com ★ também é usado na lista de episódios de
+          Cole o endereço de um feed RSS/Atom de torrents, um link magnet, ou abra um arquivo .torrent. Nenhuma
+          fonte vem ligada: você escolhe o que ler. O feed marcado com ★ também é usado na lista de episódios de
           cada anime; se o site aceita busca no endereço, ponha <code>{QUERY_MARK}</code> no lugar do termo (por
           exemplo <code>…&amp;q={QUERY_MARK}</code>) e o app troca pelo nome do anime.
         </p>

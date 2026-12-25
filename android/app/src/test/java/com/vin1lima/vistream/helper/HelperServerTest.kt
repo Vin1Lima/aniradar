@@ -87,7 +87,7 @@ class HelperServerTest {
 
     @Before fun liga() {
         engine = FakeEngine()
-        server = HelperServer(engine, fetch = { url, _ -> "<rss>$url</rss>".toByteArray() }, version = "0.5.0")
+        server = HelperServer(engine, fetch = { url, _, _ -> "<rss>$url</rss>".toByteArray() }, version = "0.5.0")
         server.start()
     }
 
@@ -134,7 +134,7 @@ class HelperServerTest {
     // fora do Wi-Fi e com "Cancelar": o torrent nem entra no motor (nada baixa)
     @Test fun semPermissaoDeDadosNaoAdiciona() {
         server.stop()
-        server = HelperServer(engine, fetch = { _, _ -> ByteArray(0) }, version = "0.5.0", allowDownload = { false })
+        server = HelperServer(engine, fetch = { _, _, _ -> ByteArray(0) }, version = "0.5.0", allowDownload = { false })
         server.start()
         val c = request("/torrents", "POST", body = """{"magnet":"magnet:?xt=urn:btih:$HASH"}""")
         assertEquals(409, c.responseCode)
@@ -208,6 +208,21 @@ class HelperServerTest {
         assertEquals("<rss>https://nyaa.si/?page=rss</rss>", c.text())
     }
 
+    /** Há serviço de vídeo que só responde a quem diz de que página veio. */
+    @Test fun feedDizDeQuePaginaVeio() {
+        server.stop()
+        val asked = mutableListOf<Map<String, String>>()
+        server = HelperServer(engine, fetch = { _, _, headers -> asked += headers; ByteArray(0) }, version = "0")
+        server.start()
+        assertEquals(200, request("/feed?url=https%3A%2F%2Fads.test%2F&ua=ViStream&ref=https%3A%2F%2Fsite.test%2F").responseCode)
+        assertEquals(200, request("/feed?url=https%3A%2F%2Fads.test%2F").responseCode)
+        assertEquals(listOf(mapOf("User-Agent" to "ViStream", "Referer" to "https://site.test/"), emptyMap()), asked)
+        // quebra de linha viraria outro cabeçalho; e a origem tem de ser um endereço http
+        assertEquals(400, request("/feed?url=https%3A%2F%2Fads.test%2F&ua=a%0D%0AX-Outro%3A1").responseCode)
+        assertEquals(400, request("/feed?url=https%3A%2F%2Fads.test%2F&ref=javascript%3Aalert(1)").responseCode)
+        assertEquals(2, asked.size)
+    }
+
     @Test fun feedSoHttp() = assertEquals(400, request("/feed?url=file%3A%2F%2F%2Fetc").responseCode)
 
     // o player do Android lê legenda como UTF-8: o ajudante converte (o mpv do PC detecta sozinho)
@@ -228,7 +243,7 @@ class HelperServerTest {
     /** Outro app do celular alcança 127.0.0.1 e pode inventar a origem: sem a chave do caminho, não entra. */
     @Test fun comChaveSoEntraQuemTemOCaminho() {
         server.stop()
-        server = HelperServer(engine, fetch = { url, _ -> "<rss>$url</rss>".toByteArray() }, version = "0.5.0", key = "segredo123")
+        server = HelperServer(engine, fetch = { url, _, _ -> "<rss>$url</rss>".toByteArray() }, version = "0.5.0", key = "segredo123")
         server.start()
         assertEquals(403, request("/status").responseCode)
         assertEquals(403, request("/feed?url=https://exemplo.com").responseCode)
@@ -247,7 +262,7 @@ class HelperServerTest {
         val answer = """[
             {"title":"Frieren - Episódio 1","url":"https://site.test/v/1.m3u8?t=9","headers":{"Referer":"https://site.test/","Ruim":"a\nb"}},
             {"title":"outro","url":"file:///data/data/segredo"}]"""
-        server = HelperServer(engine, fetch = { _, _ -> ByteArray(0) }, version = "0", key = "k1", extensions = { asked += it; answer })
+        server = HelperServer(engine, fetch = { _, _, _ -> ByteArray(0) }, version = "0", key = "k1", extensions = { asked += it; answer })
         server.start()
         val streams = JSONObject(request("/k1/ext/stream/series/kitsu:46474:1.json").text()).getJSONArray("streams")
         assertEquals(listOf("series/kitsu:46474:1"), asked)
@@ -265,7 +280,7 @@ class HelperServerTest {
     @Test fun listaDePedacosSemTerminacao() {
         server.stop()
         val answer = """[{"title":"a","url":"https://site.test/lista/9?t=1","hls":true},{"title":"b","url":"https://site.test/v/9","hls":false}]"""
-        server = HelperServer(engine, fetch = { _, _ -> ByteArray(0) }, version = "0", key = "k1", extensions = { answer })
+        server = HelperServer(engine, fetch = { _, _, _ -> ByteArray(0) }, version = "0", key = "k1", extensions = { answer })
         server.start()
         val streams = JSONObject(request("/k1/ext/stream/series/kitsu:1:1.json").text()).getJSONArray("streams")
         val urls = (0..1).map { streams.getJSONObject(it).getString("url") }
@@ -277,7 +292,7 @@ class HelperServerTest {
     @Test fun fontesDasExtensoes() {
         server.stop()
         val asked = mutableListOf<String>()
-        server = HelperServer(engine, fetch = { _, _ -> ByteArray(0) }, version = "0", key = "k1", sources = { action, pkg ->
+        server = HelperServer(engine, fetch = { _, _, _ -> ByteArray(0) }, version = "0", key = "k1", sources = { action, pkg ->
             asked += "$action $pkg"
             if (pkg == "a.b.ruim") throw HelperException(502, "sem espaço")
             JSONObject().put("instalado", true)

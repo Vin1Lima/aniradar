@@ -40,10 +40,15 @@ object Loading {
      * Muitos add-ons dão um link https que leva a um servidor http. O Media3 recusa essa troca por padrão
      * ("Response code: 302") e o vídeo bom parecia quebrado; o mpv do PC aceita.
      */
-    private fun webSource(context: Context) =
-        DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true))
+    private fun webSource(context: Context, ua: String? = null, referer: String? = null): DefaultDataSource.Factory {
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+        ua?.let(http::setUserAgent)
+        referer?.let { http.setDefaultRequestProperties(mapOf("Referer" to it)) }
+        return DefaultDataSource.Factory(context, http)
+    }
 
-    fun mediaSourceFactory(context: Context, url: String): MediaSource.Factory {
+    fun mediaSourceFactory(context: Context, opts: PlayOptions): MediaSource.Factory {
+        val url = opts.url
         ExtensionVideos.find(url)?.let { video ->
             // tudo que o vídeo pede (a lista e os pedaços) vai com os cabeçalhos que o site exige
             val sources = ResolvingDataSource.Factory(webSource(context)) { spec ->
@@ -52,7 +57,7 @@ object Loading {
             }
             return DefaultMediaSourceFactory(sources)
         }
-        if (!isHelperUrl(url)) return DefaultMediaSourceFactory(webSource(context))
+        if (!isHelperUrl(url)) return DefaultMediaSourceFactory(webSource(context, opts.ua, opts.referer))
         val http = DefaultHttpDataSource.Factory()
             .setConnectTimeoutMs(HELPER_CONNECT_TIMEOUT_MS)
             .setReadTimeoutMs(HELPER_READ_TIMEOUT_MS)

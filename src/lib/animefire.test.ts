@@ -84,6 +84,7 @@ it('entrega o dublado e o legendado do episódio pedido, com a qualidade', async
       details: ['Dublado · até 1080p'],
       url: 'https://v.test/dub/h.jpg',
       resolution: 1080,
+      hls: true,
     },
     {
       addon: 'Anime Fire',
@@ -91,6 +92,7 @@ it('entrega o dublado e o legendado do episódio pedido, com a qualidade', async
       details: ['Legendado (tradução automática) · até 720p'],
       url: 'https://v.test/leg/h.jpg',
       resolution: 720,
+      hls: true,
     },
   ])
   expect(asked[0]).toBe(`${API}/animes/pesquisar?v=3&page=1&q=Sousou%20no%20Frieren`)
@@ -119,6 +121,7 @@ it('temporada seguinte: o site junta tudo no primeiro anime, e a conta soma os e
       details: ['Dublado · até 720p', 'No site: Jujutsu Kaisen, episódio 26'],
       url: 'https://v.test/26/h.jpg',
       resolution: 720,
+      hls: true,
     },
   ])
   // o filme que vem antes na história não entra na conta nem na busca
@@ -134,7 +137,7 @@ it('filme: procura pelo nome e entrega o vídeo da página', async () => {
   const anime = kitsu([{ id: '44212', titles: ['Jujutsu Kaisen 0'], episodes: 1, tv: false, prequel: null }])
   const streams = await animeFireStreams('movie/kitsu:44212', { getJson, anime })
   expect(streams).toEqual([
-    { addon: 'Anime Fire', title: 'Jujutsu Kaisen 0', details: ['Legendado · até 1080p'], url: 'https://v.test/f/h.jpg', resolution: 1080 },
+    { addon: 'Anime Fire', title: 'Jujutsu Kaisen 0', details: ['Legendado · até 1080p'], url: 'https://v.test/f/h.jpg', resolution: 1080, hls: true },
   ])
 })
 

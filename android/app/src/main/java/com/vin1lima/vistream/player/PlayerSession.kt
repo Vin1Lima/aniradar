@@ -26,6 +26,12 @@ data class PlayOptions(
     val dub: Boolean = false,
     /** aparência da legenda */
     val sub: SubStyle = SubStyle(),
+    /** como se apresentar ao servidor do vídeo: os do Blogger só atendem quem pediu o endereço */
+    val ua: String? = null,
+    /** de que página dizer que veio: alguns servidores só entregam o vídeo assim */
+    val referer: String? = null,
+    /** é uma lista de pedaços (HLS), mesmo que o endereço não termine em .m3u8 */
+    val hls: Boolean = false,
 )
 
 /** Eventos do player para a página (o plugin os repassa como 'mpv' e 'progress'). */

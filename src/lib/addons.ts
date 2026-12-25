@@ -41,6 +41,12 @@ export const ERAI_ADDON: Addon = {
 }
 
 /**
+ * As extensões do celular (app ajudante) estão desligadas por enquanto: o celular usa só as fontes embutidas
+ * (pasta fontes/), como o PC e a TV. Para religar, true: a tela de escolher e a busca voltam juntas.
+ */
+export const EXTENSIONS_ON: boolean = false
+
+/**
  * No celular, as extensões do Aniyomi: rodam num app ajudante à parte (pasta ajudante/) e chegam aqui
  * como mais um add-on. Quieta quando o ajudante não está instalado.
  */
@@ -77,11 +83,10 @@ export const isErai = (a: Addon) => a.id === ERAI_ADDON.id || a.base.replace('lo
  * computador, ou a do túnel, num celular), vale o endereço dele, buscando pelo MAL como a embutida.
  * Só a embutida deste computador fica quieta quando não responde: a adicionada avisa.
  */
-export function withBuiltInAddons(list: Addon[]): Addon[] {
+export function withBuiltInAddons(list: Addon[], extensions = EXTENSIONS_ON): Addon[] {
   const app = desktop()
-  // no celular esses sites vêm pelas extensões (o player de lá precisa do que elas dizem do vídeo)
-  const all = withErai(app?.platform === 'android' ? list.filter((a) => !isEmbedded(a)) : list)
-  return app?.platform === 'android' && app.helperUrl ? [...all, extensionsAddon(app.helperUrl)] : all
+  const all = withErai(list)
+  return extensions && app?.platform === 'android' && app.helperUrl ? [...all, extensionsAddon(app.helperUrl)] : all
 }
 
 function withErai(list: Addon[]): Addon[] {
@@ -119,6 +124,8 @@ export interface AddonStream {
   ua?: string
   /** de que página o player diz que veio: alguns servidores só entregam o vídeo assim */
   referer?: string
+  /** é uma lista de pedaços (HLS) cujo endereço não termina em .m3u8: o player do Android precisa ser avisado */
+  hls?: boolean
 }
 
 /** O add-on recusou por excesso de pedidos: insistir só prolonga o bloqueio. */

@@ -159,6 +159,7 @@ export function useAutoPlay(show?: WatchedShow) {
       tag: v.title,
       ...(v.ua ? { ua: v.ua } : {}),
       ...(v.referer ? { referer: v.referer } : {}),
+      ...(v.hls ? { hls: true } : {}),
     })
     if (!opened || my !== run.current) return
     if (target.film != null) playedFilms.set(target.title, { id: target.film, at: Date.now() })
