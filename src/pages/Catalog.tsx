@@ -2,7 +2,8 @@ import { Loading, SkelCards } from '../components/Skeleton'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { browseAnime, FORMATS, GENRES, SORTS, STATUSES } from '../api/anilist'
-import type { BrowseFilters, SortKey } from '../api/anilist'
+import type { BrowseFilters, BrowsePage, SortKey } from '../api/anilist'
+import { readStored, writeStored } from '../lib/stored'
 import type { Media } from '../api/types'
 import AnimeCard from '../components/AnimeCard'
 import ErrorBox from '../components/ErrorBox'
@@ -77,9 +78,20 @@ export default function Catalog() {
     (page: number) => {
       const id = ++requestId.current
       const current: BrowseFilters = JSON.parse(key)
-      setState((s) => (page === 1 ? { ...EMPTY } : { ...s, loading: true, error: undefined }))
+      // a primeira página de uma lista (sem busca) fica guardada no aparelho: ao abrir, ela já aparece
+      // e é trocada pela nova quando chega
+      const keep = page === 1 && !current.search?.trim() ? `animes:${key}` : null
+      const stored = keep ? readStored<BrowsePage>(keep) : undefined
+      setState((s) =>
+        page !== 1
+          ? { ...s, loading: true, error: undefined }
+          : stored
+            ? { media: stored.media, page: 1, hasNextPage: stored.hasNextPage, total: stored.total, loading: true }
+            : { ...EMPTY },
+      )
       browseAnime(current, page).then(
         (res) => {
+          if (keep) writeStored(keep, res)
           if (id !== requestId.current) return
           setState((s) => {
             const base = page === 1 ? [] : s.media

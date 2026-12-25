@@ -14,6 +14,7 @@ vi.mock('../api/anilist', async (orig) => ({
 
 import App from '../App'
 import { clearKept } from '../lib/keepPages'
+import { clearStored, writeStored } from '../lib/stored'
 import Catalog from './Catalog'
 
 let location = ''
@@ -40,6 +41,7 @@ const anime = (id: number, name: string) =>
 beforeEach(() => {
   browse.mockReset()
   clearKept()
+  clearStored()
 })
 
 it('mostra os resultados, o total e carrega mais páginas', async () => {
@@ -235,4 +237,26 @@ it('trocar o gênero logo depois de digitar não perde nem a busca nem o gênero
   await userEvent.selectOptions(screen.getByLabelText('Gênero'), 'Drama')
   await waitFor(() => expect(location).toBe('/catalogo?genero=Drama&q=mob'))
   expect(screen.getByLabelText('Nome do anime')).toHaveValue('mob')
+})
+
+it('ao abrir, a lista guardada da última vez já aparece; a nova entra quando chega', async () => {
+  let arrive!: (p: BrowsePage) => void
+  browse.mockImplementation(() => new Promise<BrowsePage>((ok) => (arrive = ok)))
+  renderAt('/catalogo')
+  // a chave é a dos filtros que a página pediu
+  const asked = JSON.stringify(browse.mock.calls[0][0])
+  writeStored(`animes:${asked}`, { media: [anime(9, 'Guardado')], hasNextPage: true, total: 10 })
+  // outra abertura da mesma lista
+  renderAt('/catalogo')
+  expect(screen.getByText('Guardado')).toBeInTheDocument()
+  await act(async () => arrive({ media: [anime(1, 'Novo')], hasNextPage: false, total: 1 }))
+  expect(await screen.findByText('Novo')).toBeInTheDocument()
+  expect(screen.queryByText('Guardado')).toBeNull()
+})
+
+it('busca não é guardada', async () => {
+  browse.mockResolvedValue({ media: [anime(1, 'Frieren')], hasNextPage: false, total: 1 })
+  renderAt('/catalogo?q=frieren')
+  expect(await screen.findByText('Frieren')).toBeInTheDocument()
+  expect(Object.keys(localStorage).filter((k) => k.startsWith('aniradar:guardado:v1:animes'))).toEqual([])
 })

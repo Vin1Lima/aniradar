@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { GENRE_PT, GENRES, getCatalog } from '../api/cinemeta'
 import type { CatalogSort, TitleSummary, TitleType } from '../api/cinemeta'
+import { readStored, writeStored } from '../lib/stored'
 import AnimeCard from '../components/AnimeCard'
 import ErrorBox from '../components/ErrorBox'
 import { useKeep, useKept } from '../lib/keepPages'
@@ -62,9 +63,16 @@ export default function Titles({ type }: { type: TitleType }) {
   const load = useCallback(
     (skip: number) => {
       const id = ++requestId.current
-      setState((s) => (skip === 0 ? { ...EMPTY } : { ...s, loading: true, error: undefined }))
+      // a primeira página de uma lista (sem busca) fica guardada no aparelho: ao abrir, ela já aparece
+      // e é trocada pela nova quando chega
+      const keep = skip === 0 && !search ? `titulos:${type}:${sort}:${genre}` : null
+      const stored = keep ? readStored<TitleSummary[]>(keep) : undefined
+      setState((s) =>
+        skip !== 0 ? { ...s, loading: true, error: undefined } : stored?.length ? { items: stored, more: true, loading: true } : { ...EMPTY },
+      )
       getCatalog(type, { sort, genre: genre || undefined, search: search || undefined, skip }).then(
         (items) => {
+          if (keep) writeStored(keep, items)
           if (id !== requestId.current) return
           setState((s) => {
             const base = skip === 0 ? [] : s.items

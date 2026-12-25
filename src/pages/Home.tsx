@@ -25,7 +25,7 @@ const AIRING_STEP_MS = 5 * 60 * 1000
 
 /** Uma fileira de filmes ou séries populares; se o catálogo não responder, some sem atrapalhar. */
 function TitleRow({ type, label, more }: { type: TitleType; label: string; more: string }) {
-  const q = useAsync(() => getCatalog(type), [type])
+  const q = useAsync(() => getCatalog(type), [type], `inicio:${type}`)
   if (q.error) return null
   if (!q.data) return <SkelRow title={label} text={`Carregando ${label.toLowerCase()}…`} />
   return (
@@ -46,7 +46,7 @@ function TitleRow({ type, label, more }: { type: TitleType; label: string; more:
 export default function Home() {
   const { list, increment } = useList()
   const { season, year } = currentSeason(new Date())
-  const seasonQ = useAsync(() => getSeasonAnime(season, year), [season, year])
+  const seasonQ = useAsync(() => getSeasonAnime(season, year), [season, year], `temporada:${season}:${year}`)
 
   const entries = Object.values(list)
   const watched = useWatched()

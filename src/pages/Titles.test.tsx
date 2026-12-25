@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({ getCatalog: vi.fn<(type: string, opts: object) =
 vi.mock('../api/cinemeta', async (orig) => ({ ...(await orig<typeof import('../api/cinemeta')>()), getCatalog: api.getCatalog }))
 
 import { clearKept } from '../lib/keepPages'
+import { clearStored, writeStored } from '../lib/stored'
 import Titles from './Titles'
 
 const item = (n: number): TitleSummary => ({
@@ -22,6 +23,7 @@ const item = (n: number): TitleSummary => ({
 beforeEach(() => {
   api.getCatalog.mockReset()
   clearKept()
+  clearStored()
 })
 
 it('lista os populares, filtra por gênero e carrega mais', async () => {
@@ -100,4 +102,19 @@ it('clicar em Filmes no menu depois de uma busca limpa a busca', async () => {
   await userEvent.click(screen.getByText('menu'))
   expect(await screen.findByText('Filme 1')).toBeInTheDocument()
   expect(screen.getByLabelText('Nome do filme')).toHaveValue('')
+})
+
+it('ao abrir, os filmes guardados da última vez já aparecem; os novos entram quando chegam', async () => {
+  writeStored('titulos:movie:top:', [item(9)])
+  let arrive!: (list: TitleSummary[]) => void
+  api.getCatalog.mockImplementation(() => new Promise<TitleSummary[]>((ok) => (arrive = ok)))
+  render(
+    <MemoryRouter>
+      <Titles type="movie" />
+    </MemoryRouter>,
+  )
+  expect(screen.getByText('Filme 9')).toBeInTheDocument()
+  await act(async () => arrive([item(1)]))
+  expect(await screen.findByText('Filme 1')).toBeInTheDocument()
+  expect(screen.queryByText('Filme 9')).toBeNull()
 })
