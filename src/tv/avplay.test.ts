@@ -203,3 +203,14 @@ it('depois do fim, um aviso de tempo atrasado não desfaz o fim', () => {
   expect(on.ended).toHaveBeenCalledTimes(1)
   expect(on.time).toHaveBeenCalledTimes(1)
 })
+
+it('vídeo que só atende quem pediu o endereço: a TV se apresenta igual, antes de preparar', () => {
+  video.open('https://v.test/a.mp4', undefined, on, 'ViStream')
+  expect(tv.fake.properties).toEqual({ USER_AGENT: 'ViStream' })
+  expect(tv.fake.calls.indexOf('setStreamingProperty')).toBeLessThan(tv.fake.calls.indexOf('prepareAsync'))
+})
+
+it('sem pedido de identificação, a TV abre do jeito dela', () => {
+  video.open('https://v.test/a.mp4', undefined, on)
+  expect(tv.fake.properties).toEqual({})
+})

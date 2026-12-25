@@ -23,7 +23,8 @@ export interface VideoEvents {
 }
 
 export interface Video {
-  open(url: string, start: number | undefined, on: VideoEvents): void
+  /** [ua]: como se apresentar ao servidor do vídeo; sem isso, do jeito do aparelho */
+  open(url: string, start: number | undefined, on: VideoEvents, ua?: string): void
   play(): void
   pause(): void
   seek(to: number): void

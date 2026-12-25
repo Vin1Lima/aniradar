@@ -20,6 +20,9 @@ export interface ActiveTorrent {
   link?: string
   /** quem pediu (ex.: o número do episódio) */
   tag?: string
+  /** vídeo direto: como o player se apresenta ao servidor, e de que página diz que veio */
+  ua?: string
+  referer?: string
   /** muda a cada vídeo aberto, mesmo que seja o mesmo torrent de novo: recria o player */
   seq?: number
 }

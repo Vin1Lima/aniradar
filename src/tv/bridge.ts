@@ -71,11 +71,11 @@ export function createTvBridge(
         player.close()
         set({ session, error: null, skip: screen.skip?.title === session.title ? screen.skip : null })
       },
-      async play({ url, title, subFiles, start, dub, infoHash, resumeKey }) {
+      async play({ url, title, subFiles, start, dub, infoHash, resumeKey, ua }) {
         clearTimeout(closing)
         const same = screen.session?.title === title ? screen.session : null
         set({ session: { ...same, title, infoHash, resumeKey, start, searching: false }, error: null })
-        player.open({ url, title, subFiles, start, dub })
+        player.open({ url, title, subFiles, start, dub, ua })
       },
       async parts(info) {
         set({ skip: info })

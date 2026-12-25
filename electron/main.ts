@@ -14,7 +14,7 @@ import { createHelperServer } from '../helper/server.ts'
 import type { Engine } from '../helper/types.ts'
 import { readEnvFile, startEraiAddon, type RunningAddon } from '../erai-addon/start.ts'
 import { MpvController, findMpv } from './mpv.ts'
-import { allowPermission, cleanParts, dropDefaultMenu, isAppUrl, playableUrl } from './guard.ts'
+import { allowPermission, cleanParts, dropDefaultMenu, headerText, isAppUrl, playableUrl } from './guard.ts'
 import { installAfterVideo, installOnQuit, setupUpdates } from './updates.ts'
 import type { MpvEvent, PlayOptions } from './mpv.ts'
 import type { PlayerCommand } from '../src/lib/playerState.ts'
@@ -375,7 +375,7 @@ handle('mpv:prepare', async (_e, s: PlayerSession) => {
   })
 })
 
-handle('mpv:play', async (_e, opts: PlayOptions & PlayerSession) => {
+handle('mpv:play', async (_e, opts: PlayOptions & PlayerSession & { ua?: unknown; referer?: unknown }) => {
   const mpvPath = await locateMpv()
   if (!mpvPath) throw new Error('mpv não encontrado')
   const url = playableUrl(opts.url)
@@ -400,6 +400,8 @@ handle('mpv:play', async (_e, opts: PlayOptions & PlayerSession) => {
     logFile: path.join(app.getPath('userData'), 'mpv.log'),
     dub: opts.dub === true,
     sub: cleanSubStyle(opts.sub),
+    userAgent: headerText(opts.ua),
+    referer: playableUrl(opts.referer) ?? undefined,
   })
 })
 handle('mpv:stop', () => {

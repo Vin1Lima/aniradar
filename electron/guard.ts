@@ -18,6 +18,11 @@ export function playableUrl(value: unknown): string | null {
   }
 }
 
+/** Texto que vai num cabeçalho do pedido do vídeo (a identificação do player): só letras comuns, sem quebra de linha. */
+export function headerText(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[\x20-\x7e]{1,200}$/.test(value) ? value : undefined
+}
+
 const MAX_PARTS = 20
 const DAY_SECS = 86_400
 const secs = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= DAY_SECS

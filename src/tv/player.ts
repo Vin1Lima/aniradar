@@ -15,6 +15,8 @@ export interface TvOpen {
   start?: number
   /** "Preferir dublado" */
   dub?: boolean
+  /** como o player se apresenta ao servidor do vídeo (os do Blogger só atendem quem pediu o endereço) */
+  ua?: string
 }
 
 export interface TvView {
@@ -372,7 +374,7 @@ export function createTvPlayer(video: Video, events: TvPlayerEvents): TvPlayer {
           setLines(clean ? { top: [], bottom: [clean.text] } : NO_LINES)
           textTimer = setTimeout(() => setLines(NO_LINES), secs * 1000)
         }),
-    })
+    }, o.ua)
   }
 
   function seek(to: number) {

@@ -22,6 +22,10 @@ export interface PlayOptions {
   url: string
   title: string
   subFiles?: string[]
+  /** como o mpv se apresenta ao servidor do vídeo: os do Blogger só atendem quem pediu o endereço */
+  userAgent?: string
+  /** de que página o mpv diz que veio: alguns servidores só entregam o vídeo assim */
+  referer?: string
   /** janela onde o mpv desenha o vídeo (a do player) */
   wid?: string
   /** segundo onde começar (continuar de onde parou) */
@@ -105,6 +109,8 @@ export function mpvArgs(opts: PlayOptions, pipe: string): string[] {
           ...(opts.resume.paused ? ['--pause=yes'] : []),
         ]
       : []),
+    ...(opts.userAgent ? [`--user-agent=${opts.userAgent}`] : []),
+    ...(opts.referer ? [`--referrer=${opts.referer}`] : []),
     ...(opts.logFile ? [`--log-file=${opts.logFile}`] : []),
     ...(opts.subFiles ?? []).map((s) => `--sub-file=${s}`),
     '--',

@@ -294,3 +294,18 @@ it('vídeo direto que começou não pede outra versão', async () => {
   await act(() => new Promise((r) => setTimeout(r, 200)))
   expect(onStall).not.toHaveBeenCalled()
 })
+
+it('vídeo direto com identificação: o player recebe como se apresentar e de que página veio', async () => {
+  render(<DesktopPlayer title="Ep 3" url="https://v.test/ep3.mp4" ua="ViStream" referer="https://site.test/" onStop={() => {}} />)
+  await waitFor(() =>
+    expect(bridge.mpv.play).toHaveBeenCalledWith({
+      url: 'https://v.test/ep3.mp4',
+      subFiles: [],
+      title: 'Ep 3',
+      infoHash: undefined,
+      resumeKey: 'Ep 3',
+      ua: 'ViStream',
+      referer: 'https://site.test/',
+    }),
+  )
+})

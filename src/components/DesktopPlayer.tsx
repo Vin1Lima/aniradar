@@ -19,6 +19,9 @@ interface Props {
   pickFile?: PickFile
   /** vídeo direto por http, sem torrent */
   url?: string
+  /** vídeo direto: como o player se apresenta ao servidor do vídeo, e de que página diz que veio */
+  ua?: string
+  referer?: string
   /** magnet ou .torrent, para abrir no cliente de torrent */
   link?: string
   onStop: () => void
@@ -73,6 +76,8 @@ export default function DesktopPlayer({
   fileIdx,
   pickFile,
   url,
+  ua,
+  referer,
   link,
   onStop,
   onStall,
@@ -212,10 +217,11 @@ export default function DesktopPlayer({
     const prefs = readPrefs(localStorage)
     const dub = prefs.ptDub ? { dub: true } : {}
     const sub = prefs.sub ? { sub: prefs.sub } : {}
-    bridge.mpv.play({ ...target, title, infoHash, resumeKey: title, ...(start ? { start } : {}), ...dub, ...sub }).catch((err: unknown) => {
+    const who = { ...(ua ? { ua } : {}), ...(referer ? { referer } : {}) }
+    bridge.mpv.play({ ...target, title, infoHash, resumeKey: title, ...(start ? { start } : {}), ...dub, ...sub, ...who }).catch((err: unknown) => {
       fail(err instanceof Error ? err.message : `Não consegui abrir o ${playerName}.`)
     })
-  }, [bridge, fail, infoHash, launched, mpv, noVideo, picked, playerName, title, url])
+  }, [bridge, fail, infoHash, launched, mpv, noVideo, picked, playerName, referer, title, ua, url])
 
   // vídeo direto: o servidor pode aceitar a conexão e não mandar nada, e o mpv fica esperando sem avisar
   // (medido: mais de 45 s parado). Sem imagem depois de um tempo, pede outra versão.

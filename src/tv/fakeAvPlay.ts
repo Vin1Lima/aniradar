@@ -22,6 +22,8 @@ export function fakeAvPlay(tracks: { index: number; type: string; extra_info: st
     now: 0,
     selected: {} as Record<string, number>,
     silent: false,
+    /** o que foi pedido com setStreamingProperty */
+    properties: {} as Record<string, string>,
     state: () => state,
     prepared() {
       state = 'READY'
@@ -99,6 +101,10 @@ export function fakeAvPlay(tracks: { index: number; type: string; extra_info: st
     setSilentSubtitle(on) {
       need('setSilentSubtitle', 'PLAYING', 'PAUSED')
       fake.silent = on
+    },
+    setStreamingProperty(name, value) {
+      need('setStreamingProperty', 'IDLE')
+      fake.properties[name] = value
     },
     suspend: () => need('suspend', 'READY', 'PLAYING', 'PAUSED'),
     restore: () => need('restore', 'NONE', 'PLAYING', 'PAUSED'),

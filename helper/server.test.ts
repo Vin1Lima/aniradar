@@ -281,3 +281,18 @@ describe('parada automática', () => {
     expect(fake.calls.remove).toEqual([HASH])
   })
 })
+
+describe('feed com identificação', () => {
+  it('repassa como o app pediu para se apresentar ao site', async () => {
+    fetchBytes.mockResolvedValue(new TextEncoder().encode('ok'))
+    const res = await get(`/feed?url=${encodeURIComponent('https://www.blogger.com/video.g?token=abc')}&ua=ViStream`)
+    expect(res.status).toBe(200)
+    expect(fetchBytes).toHaveBeenCalledWith('https://www.blogger.com/video.g?token=abc', 5 * 1024 * 1024, 'ViStream')
+  })
+
+  it('recusa identificação com quebra de linha (viraria outro cabeçalho)', async () => {
+    const res = await get(`/feed?url=${encodeURIComponent('https://example.com/')}&ua=${encodeURIComponent('a\r\nX-Outro: 1')}`)
+    expect(res.status).toBe(400)
+    expect(fetchBytes).not.toHaveBeenCalled()
+  })
+})

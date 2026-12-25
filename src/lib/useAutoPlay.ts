@@ -157,6 +157,8 @@ export function useAutoPlay(show?: WatchedShow) {
       fileIdx: v.fileIdx,
       pickFile: target.pickFile,
       tag: v.title,
+      ...(v.ua ? { ua: v.ua } : {}),
+      ...(v.referer ? { referer: v.referer } : {}),
     })
     if (!opened || my !== run.current) return
     if (target.film != null) playedFilms.set(target.title, { id: target.film, at: Date.now() })
@@ -233,7 +235,8 @@ export function useAutoPlay(show?: WatchedShow) {
       const found = await gather()
       if (my !== run.current) return
       const ranked = rankVersions(
-        found.versions.filter((v) => (v.url ? isDesktop : canTorrent())),
+        // a TV não manda "de que página veio": vídeo que exige isso não toca nela
+        found.versions.filter((v) => (v.url ? isDesktop && !(isTv() && v.referer) : canTorrent())),
         { desktop: isDesktop, tv: isTv(), preferDub: readPrefs(localStorage).ptDub },
       )
       // sem nenhuma versão, ou sem como tocar aqui (site sem ajudante): mostra a lista

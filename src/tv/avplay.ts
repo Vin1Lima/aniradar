@@ -30,6 +30,7 @@ export interface AvPlayApi {
   getCurrentStreamInfo(): { index: number; type: string; extra_info: string }[]
   setSelectTrack(type: string, index: number): void
   setSilentSubtitle(on: boolean): void
+  setStreamingProperty(name: string, value: string): void
   suspend(): void
   restore(): void
 }
@@ -200,7 +201,7 @@ export function createAvPlay(api: AvPlayApi): Video {
   }
 
   return {
-    open(url, start, events) {
+    open(url, start, events, ua) {
       reset()
       const my = run
       const mine = () => my === run
@@ -219,6 +220,8 @@ export function createAvPlay(api: AvPlayApi): Video {
       }
       try {
         api.open(url)
+        // só vale entre abrir e preparar; uma TV que recuse segue do jeito dela
+        if (ua) attempt(() => api.setStreamingProperty('USER_AGENT', ua))
         api.setListener({
           onbufferingstart: () => mine() && events.buffering(0),
           onbufferingprogress: (p) => mine() && events.buffering(p),

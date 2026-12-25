@@ -28,6 +28,8 @@ export default function Playback({ active, onStop, onStall, detail, notice, next
         fileIdx={active.fileIdx}
         pickFile={active.pickFile}
         url={active.url}
+        ua={active.ua}
+        referer={active.referer}
         link={active.link}
         onStop={onStop}
         onStall={onStall}

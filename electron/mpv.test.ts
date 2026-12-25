@@ -613,3 +613,16 @@ it('programa que escreve muito não trava por falta de quem leia', async () => {
   proc.kill()
   expect(ended).toBe('terminou')
 }, 10_000)
+
+describe('identificação do player', () => {
+  it('manda ao servidor do vídeo como se apresentar e de que página veio, só quando pedido', async () => {
+    const { mpvArgs } = await import('./mpv.ts')
+    const plain = mpvArgs({ url: 'https://v.test/a.mp4', title: 'Ep 1' }, 'p')
+    expect(plain.some((a) => a.startsWith('--user-agent=') || a.startsWith('--referrer='))).toBe(false)
+    const args = mpvArgs({ url: 'https://v.test/a.mp4', title: 'Ep 1', userAgent: 'ViStream', referer: 'https://site.test/' }, 'p')
+    expect(args).toContain('--user-agent=ViStream')
+    expect(args).toContain('--referrer=https://site.test/')
+    // as opções vêm antes do "--": depois dele o mpv só lê endereços
+    expect(args.indexOf('--user-agent=ViStream')).toBeLessThan(args.indexOf('--'))
+  })
+})

@@ -68,3 +68,15 @@ describe('dropDefaultMenu', () => {
     expect(menu.setApplicationMenu).not.toHaveBeenCalled()
   })
 })
+
+describe('headerText', () => {
+  it('aceita texto comum e recusa quebra de linha, acento e o que não é texto', async () => {
+    const { headerText } = await import('./guard.ts')
+    expect(headerText('ViStream')).toBe('ViStream')
+    expect(headerText('a\r\nX-Outro: 1')).toBeUndefined()
+    expect(headerText('ação')).toBeUndefined()
+    expect(headerText('')).toBeUndefined()
+    expect(headerText(42)).toBeUndefined()
+    expect(headerText('x'.repeat(201))).toBeUndefined()
+  })
+})

@@ -112,6 +112,10 @@ export interface AddonStream {
   size?: number
   /** qualidade dita só no nome da fonte ou do arquivo, quando o texto não diz */
   resolution?: number
+  /** como o player tem de se apresentar ao servidor do vídeo (os do Blogger só atendem quem pediu o endereço) */
+  ua?: string
+  /** de que página o player diz que veio: alguns servidores só entregam o vídeo assim */
+  referer?: string
 }
 
 /** O add-on recusou por excesso de pedidos: insistir só prolonga o bloqueio. */

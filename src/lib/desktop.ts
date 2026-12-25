@@ -91,7 +91,7 @@ export interface DesktopBridge {
     /** abre o player já mostrando o carregamento, antes de o vídeo estar pronto */
     prepare(session: PlayerSession): Promise<void>
     /** dub: começar no áudio em português (opção "Preferir dublado"); sub: aparência da legenda */
-    play(opts: { url: string; title: string; subFiles?: string[]; infoHash?: string; resumeKey?: string; start?: number; dub?: boolean; sub?: SubStyle }): Promise<void>
+    play(opts: { url: string; title: string; subFiles?: string[]; infoHash?: string; resumeKey?: string; start?: number; dub?: boolean; sub?: SubStyle; ua?: string; referer?: string }): Promise<void>
     /** chegam depois do pedido de tocar, para não atrasar o vídeo */
     parts?(info: SkipInfo): Promise<void>
     stop(): Promise<void>
