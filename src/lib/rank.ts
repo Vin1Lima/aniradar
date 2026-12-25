@@ -44,6 +44,29 @@ const PT_MARK = /\b(pt-?br|ptbr)\b|portugu[eê]s\b|🇧🇷/i
 /** o texto fala de legendas: aí o português de PT_MARK é da legenda, não do áudio */
 const SUBS_TALK = /multi[- ]?subs?|\bsubs?\b|\besubs?\b|softsub|legenda/i
 
+/** grupos brasileiros de anime: com "DUAL" no nome, os áudios são sempre japonês e português */
+const BR_GROUP = /^\s*\[(anitsu|wf)\]/i
+/** só marcas de áudio: "PT-BR", "JAP PT-BR", "DUAL JAP PT-BR" ("SUB PT-BR ENG" não entra) */
+const AUDIO_TAG = /^(?:\s*(?:dual|[áa]udio|jap|jpn|jp|ja|pt-?br)\b[\s,/+&-]*)+$/i
+const DUAL_TAG = /^\s*dual(?:[- ]?[áa]udio)?\s*$/i
+/** uma língua sozinha num colchete ("ES-LA", "ENG"): quando vêm em fila, são as legendas */
+const LANG_TAG = /^\s*(?:[a-z]{2}-[a-z]{2}|eng?|esp?|spa|fre?|ger|ita?|rus|ara)\s*$/i
+
+/**
+ * Os grupos brasileiros dizem o áudio e a legenda em colchetes separados: "[DUAL JAP PT-BR] [SUB PT-BR ENG]",
+ * "[DUAL][PT-BR JAP]". Lendo o nome inteiro, o "SUB" faria o português parecer só da legenda.
+ */
+function taggedPtAudio(title: string): boolean {
+  const tags = [...title.matchAll(/\[([^\]]*)\]/g)].map((m) => m[1])
+  if (BR_GROUP.test(title) && tags.some((t) => /^\s*dual\b/i.test(t))) return true
+  const ptAudio = (t: string | undefined) => !!t && AUDIO_TAG.test(t) && /pt-?br/i.test(t)
+  return tags.some(
+    (t, i) =>
+      (ptAudio(t) && /\bdual\b/i.test(t)) ||
+      (DUAL_TAG.test(t) && ptAudio(tags[i + 1]) && !LANG_TAG.test(tags[i + 2] ?? '')),
+  )
+}
+
 /** O que a TV Samsung não toca: aí a versão vai para o fim da fila (o nome pode estar errado, então ela não some). */
 function tvBlock(v: Version, t: Traits): string | null {
   const text = [v.title, ...v.details].join(' ')
@@ -78,7 +101,9 @@ export function analyze(v: Version): Traits {
     codec,
     ptbr: /\b(pt-?br|por-?br|ptbr|pob)\b|portugu[eê]s|brazil|legendado|🇧🇷|🇵🇹/i.test(text),
     ptDub:
-      /\bdublado\b|\bnacional\b/i.test(text) || (DUBBISH.test(text) && PT_MARK.test(text) && !SUBS_TALK.test(text)),
+      /\bdublado\b|\bnacional\b/i.test(text) ||
+      taggedPtAudio(v.title) ||
+      (DUBBISH.test(text) && PT_MARK.test(text) && !SUBS_TALK.test(text)),
     subs: /legend|\bsub(s|bed|title|titles)?\b|softsub|multi-?sub/i.test(text),
     multiSubs: /multi[- ]?subs?|multisub|multiple[- ]subtitle/i.test(text),
     dualAudio: /dual[- ]?audio|multi[- ]?audio/i.test(text),

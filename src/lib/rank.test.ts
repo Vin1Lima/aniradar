@@ -165,6 +165,34 @@ describe('preferir dublado em português', () => {
     expect(analyze(v('Dual 2022 1080p WEB-DL', { details: ['🇧🇷'] })).ptDub).toBe(false)
   })
 
+  it('os colchetes dos grupos brasileiros dizem o áudio, mesmo com a legenda ao lado', () => {
+    // títulos reais (Nyaa, pelo Torrentio)
+    for (const title of [
+      "[Anitsu] Sousou no Frieren (Frieren: Beyond Journey's End) S01 [BD 1080p x265 Opus] [DUAL JAP PT-BR] [SUB PT-BR ENG]",
+      '[Anitsu] Jujutsu Kaisen (Sorcery Fight) S01 [BD 1080p x265 FLAC] [DUAL] [JPN PT-BR] [SUB PT-BR ENG]',
+      '[WF] Sousou no Frieren (S01) [BD 1080p x265 OPUS][DUAL][PT-BR JAP]',
+      '[WF] Sousou no Frieren 2nd Season [BD 1080p x265 OPUS AAC][DUAL][PT-BR]',
+      // o Torrentio às vezes corta o fim do nome: estes grupos só dublam em português
+      '[WF] Sousou no Frieren 2nd Season [BD 1080p x265 OPUS AAC][DUAL]…',
+    ]) {
+      expect(analyze(v(title)).ptDub, title).toBe(true)
+    }
+  })
+
+  it('português num colchete de legenda, ou numa lista de línguas, não é áudio', () => {
+    for (const title of [
+      '[IceBlue] Jujutsu Kaisen (Season 2) - 17v2 [BD 1080p x265 FLAC][PT-BR][ES-LA][EN-US]',
+      '[Grupo] Anime S01 [1080p][DUAL][PT-BR][ES-LA][EN-US]',
+      '[Grupo] Anime S01 [1080p][DUAL][SUB PT-BR]',
+      '[Grupo] Anime S01 [1080p][DUAL JAP ENG][PT-BR]',
+      '[Kyoshiro] Jujutsu Kaisen 01-11 [Sub PT-BR] [1080p]',
+      '[Judas] Sousou no Frieren (Season 02) [1080p][HEVC x265 10bit][Dual-Audio][Multi-Subs] (Batch)',
+      '[WF] Anime - 01 [1080p][PT-BR]',
+    ]) {
+      expect(analyze(v(title)).ptDub, title).toBe(false)
+    }
+  })
+
   it('a razão diz que é dublado', () => {
     const r = scoreVersion(dub('Frieren S01E02 720p Dublado PT-BR'), { desktop: true, preferDub: true })
     expect(r.reasons).toContain('dublado em português')
