@@ -17,12 +17,12 @@ const v = (title: string, seeders: number): Version => ({
 const legendado = v('[Erai-raws] Frieren - 02 [1080p][POR-BR]', 300)
 const dublado = v('Frieren S01E02 720p Dublado PT-BR', 20)
 
-const show = (versions: Version[]) =>
+const show = (versions: Version[], limited?: string[]) =>
   render(
     <VersionList
       label="Versões do episódio 2"
       loadKey="ep2"
-      gather={async () => ({ versions, failed: [], noKitsu: false })}
+      gather={async () => ({ versions, failed: [], limited, noKitsu: false })}
       sources={['Torrentio']}
       canPlay
       desktop
@@ -52,4 +52,10 @@ it('desligada, nem muda a ordem nem avisa', async () => {
   const items = await screen.findAllByRole('listitem')
   expect(within(items[0]).getByText(/Erai-raws/)).toBeInTheDocument()
   expect(screen.queryByText(NO_DUB)).toBeNull()
+})
+
+it('diz quando o add-on bloqueou por excesso de pedidos', async () => {
+  show([], ['Brazuca Torrents'])
+  expect(await screen.findByText('Brazuca Torrents recebeu pedidos demais e bloqueou por um tempo. Tente mais tarde.')).toBeInTheDocument()
+  expect(screen.queryByText(/não respondeu agora/)).toBeNull()
 })

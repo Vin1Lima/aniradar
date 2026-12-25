@@ -9,8 +9,10 @@ vi.mock('./helper', () => helper)
 import {
   addAddon,
   addonServes,
+  AddonLimitError,
   ERAI_ADDON,
   fetchManifest,
+  fetchStreams,
   imdbStreamPath,
   loadAddons,
   normalizeManifestUrl,
@@ -207,4 +209,65 @@ it('na TV a Erai-raws do próprio aparelho não existe; a de um túnel vale', ()
   } finally {
     delete window.aniradar
   }
+})
+
+describe('a qualidade do vídeo', () => {
+  const direct = (name: string, title: string, filename?: string) => ({ name, title, url: 'https://cdn.test/v', behaviorHints: { filename } })
+
+  it('vem do nome da fonte ou do arquivo quando o texto não diz (FenixFlix)', () => {
+    const list = parseStreams(
+      {
+        streams: [
+          direct('FenixFlix 4K', '🐦‍🔥 Oppenheimer\n🇧🇷 Dublado'),
+          direct('FenixFlix', '🐦‍🔥 Oppenheimer\n🇧🇷 Dublado', '720p'),
+          direct('FenixFlix', '🐦‍🔥 Oppenheimer\n🇧🇷 Dublado'),
+        ],
+      },
+      'FenixFlix',
+    )
+    expect(list.map((s) => s.resolution)).toEqual([2160, 720, undefined])
+  })
+
+  it('o que o texto diz vale mais que o nome', () => {
+    expect(parseStreams({ streams: [direct('Fonte 4K', 'Filme 1080p')] }, 'F')[0].resolution).toBeUndefined()
+  })
+})
+
+describe('add-on que bloqueia por excesso de pedidos', () => {
+  const addon = { id: 'b', name: 'Brazuca', manifestUrl: 'https://b.test/manifest.json', base: 'https://b.test' }
+  const ask = () => fetchStreams(addon, 'movie/tt1')
+
+  it('não insiste pelo ajudante', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('Too many requests', { status: 429 })))
+    helper.helperOnline.mockResolvedValue(true)
+    await expect(ask()).rejects.toBeInstanceOf(AddonLimitError)
+    expect(helper.fetchFeedText).not.toHaveBeenCalled()
+  })
+
+  it('reconhece o bloqueio contado pelo ajudante', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('cors'))))
+    helper.helperOnline.mockResolvedValue(true)
+    for (const text of ['O endereço respondeu 429.', 'O endereço respondeu com erro 429.']) {
+      helper.fetchFeedText.mockRejectedValueOnce(new Error(text))
+      await expect(ask()).rejects.toBeInstanceOf(AddonLimitError)
+    }
+    helper.fetchFeedText.mockRejectedValueOnce(new Error('O endereço respondeu 500.'))
+    await expect(ask()).rejects.not.toBeInstanceOf(AddonLimitError)
+  })
+
+  it('reconhece o aviso que vem no lugar dos vídeos (FenixFlix)', async () => {
+    const notice = { name: '⏳ Muitas Requisições', title: 'Muitas requisições em pouco tempo.', externalUrl: 'https://b.test/x' }
+    const answer = (streams: unknown[]) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ streams }))))
+    answer([notice])
+    await expect(ask()).rejects.toBeInstanceOf(AddonLimitError)
+    answer([notice, { title: 'Filme 1080p', url: 'https://cdn.test/v' }])
+    expect(await ask()).toHaveLength(1)
+    answer([])
+    expect(await ask()).toEqual([])
+  })
+
+  it('ao adicionar, diz que é bloqueio e não endereço errado', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 429 })))
+    await expect(fetchManifest(addon.manifestUrl)).rejects.toThrow(/pedidos demais/)
+  })
 })

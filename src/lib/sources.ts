@@ -1,6 +1,6 @@
 // Junta as versões de um vídeo vindas de todas as fontes: add-ons do Stremio e feed RSS.
 import { kitsuIdFromMal } from '../api/kitsu'
-import { addonServes, fetchStreams, imdbStreamPath, malStreamPath, streamPath } from './addons'
+import { addonServes, AddonLimitError, fetchStreams, imdbStreamPath, malStreamPath, streamPath } from './addons'
 import { norm } from './match'
 import type { Addon, IdPrefix } from './addons'
 import { titleDoubt } from './doubt'
@@ -20,6 +20,8 @@ export interface Gathered {
   versions: Version[]
   /** add-ons que não responderam */
   failed: string[]
+  /** add-ons que bloquearam por excesso de pedidos */
+  limited?: string[]
   /** o anime não está no Kitsu: os add-ons não conseguem buscar */
   noKitsu: boolean
   /** nenhum add-on instalado busca este tipo de vídeo */
@@ -29,8 +31,13 @@ export interface Gathered {
 const CACHE_MS = 5 * 60 * 1000
 const cache = new Map<string, { at: number; promise: Promise<Version[]> }>()
 
+/** Depois de um bloqueio, o add-on fica este tempo sem ser perguntado. */
+const LIMIT_MS = 10 * 60 * 1000
+const limitedUntil = new Map<string, number>()
+
 export function clearSourcesCache() {
   cache.clear()
+  limitedUntil.clear()
 }
 
 /** Resultado de um add-on, guardado por alguns minutos (a lista e o "tocar sozinho" pedem o mesmo). */
@@ -38,22 +45,27 @@ function addonVersions(addon: Addon, path: string): Promise<Version[]> {
   const key = `${addon.base}|${path}`
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.promise
+  if (Date.now() < (limitedUntil.get(addon.base) ?? 0)) return Promise.reject(new AddonLimitError())
   const promise = fetchStreams(addon, path).then((streams) => streams.map(fromAddon))
   cache.set(key, { at: Date.now(), promise })
-  promise.catch(() => cache.delete(key))
+  promise.catch((err) => {
+    cache.delete(key)
+    if (err instanceof AddonLimitError) limitedUntil.set(addon.base, Date.now() + LIMIT_MS)
+  })
   return promise
 }
 
 /** Pergunta a todos os add-ons que entendem esse tipo de id, ao mesmo tempo. */
-async function askAddons(addons: Addon[], path: string): Promise<{ versions: Version[]; failed: string[] }> {
+async function askAddons(addons: Addon[], path: string): Promise<{ versions: Version[]; failed: string[]; limited: string[] }> {
   const results = await Promise.allSettled(addons.map((a) => addonVersions(a, path)))
   const versions: Version[] = []
   const failed: string[] = []
+  const limited: string[] = []
   results.forEach((r, i) => {
     if (r.status === 'fulfilled') versions.push(...r.value)
-    else if (!addons[i].builtIn) failed.push(addons[i].name)
+    else if (!addons[i].builtIn) (r.reason instanceof AddonLimitError ? limited : failed).push(addons[i].name)
   })
-  return { versions, failed }
+  return { versions, failed, limited }
 }
 
 export async function gatherVersions(q: EpisodeQuery): Promise<Gathered> {
@@ -70,7 +82,8 @@ export async function gatherVersions(q: EpisodeQuery): Promise<Gathered> {
   const results = await Promise.all([malAsk, kitsuAsk])
   const versions = results.flatMap((r) => r?.versions ?? [])
   const failed = results.flatMap((r) => r?.failed ?? [])
-  return { versions: [...versions, ...q.feedVersions], failed, noKitsu: byKitsu.length > 0 && !kitsuId }
+  const limited = results.flatMap((r) => r?.limited ?? [])
+  return { versions: [...versions, ...q.feedVersions], failed, limited, noKitsu: byKitsu.length > 0 && !kitsuId }
 }
 
 export interface TitleQuery {
@@ -90,13 +103,14 @@ export async function gatherTitleVersions(q: TitleQuery): Promise<Gathered> {
   const prefix: IdPrefix = 'tt'
   const addons = q.addons.filter((a) => addonServes(a, prefix))
   if (addons.length === 0) return { versions: [], failed: [], noKitsu: false, noAddon: true }
-  const { versions, failed } = await askAddons(addons, imdbStreamPath(q.imdbId, q.season, q.episode))
+  const { versions, failed, limited } = await askAddons(addons, imdbStreamPath(q.imdbId, q.season, q.episode))
   const { name, season, episode } = q
   const found = versions.filter((v) => matchesTitle(v, q))
-  if (season == null || episode == null) return { versions: found, failed, noKitsu: false }
+  if (season == null || episode == null) return { versions: found, failed, limited, noKitsu: false }
   return {
     versions: found.map((v) => ({ ...v, doubt: titleDoubt([v.title, ...v.details], name, season, episode) })),
     failed,
+    limited,
     noKitsu: false,
   }
 }
@@ -104,7 +118,8 @@ export async function gatherTitleVersions(q: TitleQuery): Promise<Gathered> {
 /**
  * Confere se a versão é mesmo deste filme ou episódio. Add-ons de anime às vezes devolvem
  * qualquer coisa para um id do IMDb (ex.: um pacote de Pokémon para "Duna"). Vale o nome, ou o
- * ano no filme (releases dublados vêm com o nome em português), ou o S02E01 no episódio.
+ * ano no filme (releases dublados vêm com o nome em português), ou o S02E01 no episódio. Um filme em
+ * vídeo direto, sem ano no texto, vale: o add-on foi perguntado pelo número, e o nome pode estar traduzido.
  */
 export function matchesTitle(
   v: Version,
@@ -115,7 +130,8 @@ export function matchesTitle(
   if (name.trim() && text.includes(name)) return true
   if (q.season == null || q.episode == null) {
     const year = q.year?.match(/\d{4}/)?.[0]
-    return !!year && text.includes(` ${year} `)
+    if (year && text.includes(` ${year} `)) return true
+    return !!v.url && !/ (19|20)\d\d /.test(text)
   }
-  return new RegExp(`\\bs0?${q.season}\\s?e0?${q.episode}\\b|\\b${q.season}x0?${q.episode}\\b`).test(text)
+  return new RegExp(`\\b[st]0?${q.season}\\s?ep?0?${q.episode}\\b|\\b${q.season}x0?${q.episode}\\b`).test(text)
 }

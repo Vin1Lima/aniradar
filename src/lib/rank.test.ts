@@ -204,3 +204,12 @@ describe('na TV Samsung', () => {
     }
   })
 })
+
+it('sem qualidade no texto, usa a que o add-on informou', () => {
+  const direct = (resolution?: number) => v('Oppenheimer', { details: ['🇧🇷 Dublado'], magnet: undefined, url: 'https://cdn.test/v', resolution })
+  const [best, ...rest] = rankVersions([direct(2160), direct(), direct(1080)], { desktop: true })
+  expect(best.version.resolution).toBe(1080)
+  expect(best.reasons).toContain('1080p')
+  expect(rest.map((r) => r.version.resolution)).toEqual([undefined, 2160])
+  expect(analyze(v('Filme 720p', { resolution: 2160 })).resolution).toBe(720)
+})

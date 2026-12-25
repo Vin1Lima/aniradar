@@ -12,6 +12,8 @@ export interface Version {
   seeders?: number
   /** tamanho do arquivo do episódio, em bytes */
   size?: number
+  /** qualidade que o add-on informou fora do texto (2160, 1080…) */
+  resolution?: number
   magnet?: string
   torrentUrl?: string
   fileIdx?: number
@@ -46,6 +48,7 @@ export function fromAddon(s: AddonStream, i: number): Version {
     details: s.details,
     seeders: s.seeders,
     size: s.size,
+    resolution: s.resolution,
     magnet: s.magnet,
     fileIdx: s.fileIdx,
     url: s.url,

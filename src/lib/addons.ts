@@ -6,6 +6,7 @@ import { fetchFeedText, helperOnline } from './helper'
 import { buildMagnet } from './magnet'
 import { noteWrite } from './account/writes'
 import { desktop, isTv } from './desktop'
+import { resolutionIn } from './rank'
 
 export interface Addon {
   id: string
@@ -94,6 +95,15 @@ export interface AddonStream {
   url?: string
   seeders?: number
   size?: number
+  /** qualidade dita só no nome da fonte ou do arquivo, quando o texto não diz */
+  resolution?: number
+}
+
+/** O add-on recusou por excesso de pedidos: insistir só prolonga o bloqueio. */
+export class AddonLimitError extends Error {
+  constructor() {
+    super('O add-on recebeu pedidos demais e bloqueou por um tempo. Tente mais tarde.')
+  }
 }
 
 export const ADDONS_KEY = 'aniradar:addons:v1'
@@ -149,10 +159,16 @@ async function fetchText(url: string): Promise<string> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) })
     if (res.ok) return await res.text()
+    if (res.status === 429) throw new AddonLimitError()
     throw new Error(`erro ${res.status}`)
   } catch (err) {
-    if (await helperOnline()) return fetchFeedText(url)
-    throw err
+    if (err instanceof AddonLimitError || !(await helperOnline())) throw err
+    try {
+      return await fetchFeedText(url)
+    } catch (again) {
+      // o ajudante só repassa o número da resposta no texto do erro
+      throw again instanceof Error && /respondeu (com erro )?429\b/.test(again.message) ? new AddonLimitError() : again
+    }
   }
 }
 
@@ -210,6 +226,10 @@ export function parseStreams(data: unknown, addon: string): AddonStream[] {
       title: lines[0] ?? filename ?? 'Sem título',
       details: lines.slice(1),
     }
+    if (resolutionIn(all) === null) {
+      const resolution = resolutionIn([r.name, filename].filter((x) => typeof x === 'string').join(' '))
+      if (resolution) base.resolution = resolution
+    }
     if (seeds) base.seeders = Number(seeds[1])
     if (size) {
       const n = parseSize(size[1])
@@ -229,7 +249,19 @@ export function parseStreams(data: unknown, addon: string): AddonStream[] {
 }
 
 export async function fetchStreams(addon: Addon, path: string): Promise<AddonStream[]> {
-  return parseStreams(await fetchJson(`${addon.base}/stream/${path}.json`), addon.name)
+  const data = await fetchJson(`${addon.base}/stream/${path}.json`)
+  const streams = parseStreams(data, addon.name)
+  if (streams.length === 0 && saysLimit(data)) throw new AddonLimitError()
+  return streams
+}
+
+/** Alguns add-ons respondem "certo" com um aviso no lugar dos vídeos ("⏳ Muitas Requisições"). */
+function saysLimit(data: unknown): boolean {
+  const list = (data as { streams?: unknown } | null)?.streams
+  return (
+    Array.isArray(list) &&
+    list.some((s) => /muitas requisi[cç][oõ]es|too many requests|rate limit/i.test(`${s?.name ?? ''} ${s?.title ?? ''} ${s?.description ?? ''}`))
+  )
 }
 
 function isAddon(v: unknown): v is Addon {

@@ -56,15 +56,17 @@ function tvBlock(v: Version, t: Traits): string | null {
 /** maior que qualquer soma das outras notas */
 const TV_BLOCK = 500
 
+/** A qualidade que um texto diz ("1080p", "4K"). */
+export function resolutionIn(text: string): number | null {
+  if (/\b(2160p|4k|uhd)\b/i.test(text)) return 2160
+  const m = text.match(/\b1080p\b/i) ?? text.match(/\b720p\b/i) ?? text.match(/\b480p\b/i) ?? text.match(/\b360p\b/i)
+  return m ? parseInt(m[0], 10) : null
+}
+
 export function analyze(v: Version): Traits {
   const text = [v.title, ...v.details].join(' ')
   const low = text.toLowerCase()
-  let resolution: number | null = null
-  if (/\b(2160p|4k|uhd)\b/.test(low)) resolution = 2160
-  else if (/\b1080p\b/.test(low)) resolution = 1080
-  else if (/\b720p\b/.test(low)) resolution = 720
-  else if (/\b480p\b/.test(low)) resolution = 480
-  else if (/\b360p\b/.test(low)) resolution = 360
+  const resolution = resolutionIn(low) ?? v.resolution ?? null
 
   let codec: Traits['codec'] = null
   if (/\bav1\b/.test(low)) codec = 'av1'

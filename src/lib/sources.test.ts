@@ -1,5 +1,5 @@
-import { expect, it, vi } from 'vitest'
-import { gatherTitleVersions, matchesTitle } from './sources'
+import { afterEach, expect, it, vi } from 'vitest'
+import { clearSourcesCache, gatherTitleVersions, matchesTitle } from './sources'
 import type { Version } from './versions'
 
 const v = (title: string, details: string[] = []): Version => ({ key: title, source: 'Torrentio', title, details })
@@ -28,4 +28,36 @@ it('na série, marca as versões que parecem ser de outra temporada', async () =
   const { versions } = await gatherTitleVersions({ imdbId: 'tt1', name: 'Breaking Bad', season: 1, episode: 1, addons: [addon] })
   expect(versions.map((v) => v.doubt)).toEqual(['parece ser de outra temporada', undefined])
   vi.unstubAllGlobals()
+})
+
+it('vídeo direto com o nome em português e sem ano vale (o add-on foi perguntado pelo número)', () => {
+  const direct = (title: string, ...details: string[]): Version => ({ ...v(title, details), url: 'https://cdn.test/v' })
+  const movie = { name: 'Inside Out 2', year: '2024' }
+  expect(matchesTitle(direct('🐦‍🔥 Divertida Mente 2', '🇧🇷 Dublado'), movie)).toBe(true)
+  expect(matchesTitle(direct('Divertida Mente (2015)', '🇧🇷 Dublado'), movie)).toBe(false)
+  expect(matchesTitle(v('Divertida Mente 2'), movie)).toBe(false)
+
+  const series = { name: 'Squid Game', season: 1, episode: 1 }
+  expect(matchesTitle(direct('🐦‍🔥 Round 6', '⏸️ T01 EP01'), series)).toBe(true)
+  expect(matchesTitle(direct('🐦‍🔥 Round 6', '⏸️ T01 EP02'), series)).toBe(false)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  clearSourcesCache()
+})
+
+it('add-on que bloqueou fica 10 minutos sem ser perguntado, e a lista diz por quê', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const fetch = vi.fn(async () => new Response('', { status: 429 }))
+  vi.stubGlobal('fetch', fetch)
+  const addon = { id: 'b', name: 'Brazuca', manifestUrl: 'https://b.test/manifest.json', base: 'https://b.test' }
+  const ask = (imdbId: string) => gatherTitleVersions({ imdbId, name: 'X', addons: [addon] })
+  expect(await ask('tt1')).toMatchObject({ versions: [], failed: [], limited: ['Brazuca'] })
+  expect(await ask('tt2')).toMatchObject({ limited: ['Brazuca'] })
+  expect(fetch).toHaveBeenCalledTimes(1)
+  vi.setSystemTime(Date.now() + 10 * 60 * 1000 + 1)
+  await ask('tt2')
+  expect(fetch).toHaveBeenCalledTimes(2)
 })

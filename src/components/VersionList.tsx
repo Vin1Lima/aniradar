@@ -68,6 +68,11 @@ export default function VersionList({ label, loadKey, gather, sources, canPlay, 
           {name} não respondeu agora.
         </p>
       ))}
+      {result?.limited?.map((name) => (
+        <p key={name} className="hint">
+          {name} recebeu pedidos demais e bloqueou por um tempo. Tente mais tarde.
+        </p>
+      ))}
       {result && !result.noAddon && ranked.length === 0 && <p className="hint">Nenhuma versão encontrada.</p>}
       {noDub && <p className="hint">Nenhuma versão dublada encontrada; tocando legendado.</p>}
       {ranked.length > 0 && (
