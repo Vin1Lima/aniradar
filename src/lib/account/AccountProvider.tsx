@@ -155,7 +155,8 @@ export function AccountProvider({ children, client = supabase }: { children: Rea
       if (!alive) return
       setSession(got.session)
       if (!got.session && error && isAuthRetryableFetchError(error)) setOfflineUser(storedUser(client))
-      else if (!got.session && !remembers()) forgetLocalCopy()
+      // a janela do player tem um sessionStorage só dela, sempre vazio: lá, faltar a sessão não quer dizer que a pessoa saiu
+      else if (!got.session && !remembers() && !isPlayerWindow()) forgetLocalCopy()
       setLoading(false)
     })()
     return () => {
