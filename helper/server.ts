@@ -230,7 +230,11 @@ export function createHelperServer(opts: ServerOptions): http.Server {
       const ref = url.searchParams.get('ref')
       const referer = ref === null ? undefined : httpUrl(ref)
       const target = httpUrl(url.searchParams.get('url'))
-      const bytes = await (ua || referer ? download(target, FEED_MAX, ua ?? undefined, referer) : download(target, FEED_MAX))
+      const bytes = await (referer
+        ? download(target, FEED_MAX, ua ?? undefined, referer)
+        : ua
+          ? download(target, FEED_MAX, ua)
+          : download(target, FEED_MAX))
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
       res.end(new TextDecoder().decode(bytes))
       return
