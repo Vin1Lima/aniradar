@@ -68,8 +68,10 @@ it('o Anime Fire é perguntado pelo próprio app, não como um servidor de add-o
   const asked: string[] = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) => {
-      asked.push(String(url))
+    vi.fn(async (raw: string) => {
+      // as páginas do site vão pelo ajudante, com o endereço dentro do pedido
+      const url = decodeURIComponent(String(raw))
+      asked.push(url)
       const body = String(url).includes('/mappings')
         ? { data: [{ relationships: { item: { data: { type: 'anime', id: '46474' } } } }] }
         : String(url).includes('kitsu.io/api/edge/anime/46474')
@@ -88,4 +90,6 @@ it('o Anime Fire é perguntado pelo próprio app, não como um servidor de add-o
     ['Anime Fire', 'Sousou no Frieren - Episódio 1', 'https://v.test/h.jpg', 1080],
   ])
   expect(asked.some((u) => u.startsWith('vistream://'))).toBe(false)
+  // o site é lido pelo ajudante, que se apresenta como o player
+  expect(asked.some((u) => u.includes('/feed?url=https://api.animefire.one/animes/pesquisar') && u.endsWith('&ua=ViStream'))).toBe(true)
 })

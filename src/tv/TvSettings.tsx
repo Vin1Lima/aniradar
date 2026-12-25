@@ -3,7 +3,8 @@ import DubToggle from '../components/DubToggle'
 import SkipToggle from '../components/SkipToggle'
 import SubStyleOptions from '../components/SubStyleOptions'
 import { useAccount } from '../lib/account/AccountProvider'
-import { addAddon, ANIME_FIRE, fetchManifest, isAnimeFire, loadAddons, TORRENTIO_MANIFEST } from '../lib/addons'
+import { addAddon, fetchManifest, loadAddons, TORRENTIO_MANIFEST } from '../lib/addons'
+import { FONTES } from '../lib/fontes'
 import { canTorrent, desktop } from '../lib/desktop'
 import { usePrefs, withSubStyle } from '../lib/prefs'
 import { TvUpdateStatus } from './TvUpdate'
@@ -33,11 +34,11 @@ function Addons() {
         </button>
       )}
       {/* animes dublados e legendados em vídeo direto: não precisa do serviço de torrent da TV */}
-      {!addons.some(isAnimeFire) && (
-        <button className="btn" onClick={() => setAddons(addAddon(localStorage, ANIME_FIRE))}>
-          Adicionar o Anime Fire
+      {FONTES.filter((f) => !addons.some((a) => a.base === f.addon.base)).map((f) => (
+        <button className="btn" key={f.addon.base} onClick={() => setAddons(addAddon(localStorage, f.addon))}>
+          Adicionar o {f.addon.name}
         </button>
-      )}
+      ))}
       {error && <p className="hint">{error}</p>}
     </section>
   )

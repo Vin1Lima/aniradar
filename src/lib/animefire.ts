@@ -1,10 +1,10 @@
 // Fonte embutida do site Anime Fire: animes dublados e legendados em português, em vídeo direto.
 // No celular isso vem das extensões (app à parte); aqui o próprio ViStream pergunta ao site, e por isso
 // vale também no PC e na TV. O caminho é o mesmo dos add-ons: "series/kitsu:ID:EPISÓDIO" -> vídeos.
-import { kitsuAnime } from '../api/kitsu'
 import type { KitsuAnime } from '../api/kitsu'
-import { ANIME_FIRE, fetchJson } from './addons'
+import { ANIME_FIRE } from './addons'
 import type { AddonStream } from './addons'
+import { siteDeps } from './fontes/base'
 
 const API = 'https://api.animefire.one'
 const PATH = /^(series|movie)\/kitsu:(\d+)(?::(\d+))?$/
@@ -102,7 +102,7 @@ function toStreams(streams: FireStream[], title: string, where: string | null): 
 /** Os vídeos de um episódio ("series/kitsu:46474:2") ou filme ("movie/kitsu:44212") no Anime Fire. */
 export async function animeFireStreams(
   path: string,
-  deps: FireDeps = { getJson: fetchJson, anime: kitsuAnime },
+  deps: FireDeps = siteDeps,
 ): Promise<AddonStream[]> {
   const m = PATH.exec(path)
   if (!m) return []

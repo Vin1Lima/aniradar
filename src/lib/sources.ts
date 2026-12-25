@@ -1,7 +1,7 @@
 // Junta as versões de um vídeo vindas de todas as fontes: add-ons do Stremio e feed RSS.
 import { kitsuIdFromMal } from '../api/kitsu'
-import { addonServes, AddonLimitError, fetchStreams, imdbStreamPath, isAnimeFire, malStreamPath, streamPath } from './addons'
-import { animeFireStreams } from './animefire'
+import { addonServes, AddonLimitError, fetchStreams, imdbStreamPath, isEmbedded, malStreamPath, streamPath } from './addons'
+import { fonteOf } from './fontes'
 import { norm } from './match'
 import type { Addon, IdPrefix } from './addons'
 import { titleDoubt } from './doubt'
@@ -47,8 +47,10 @@ function addonVersions(addon: Addon, path: string): Promise<Version[]> {
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.promise
   if (Date.now() < (limitedUntil.get(addon.base) ?? 0)) return Promise.reject(new AddonLimitError())
-  // o Anime Fire não é um servidor de add-on: quem pergunta ao site é o próprio app
-  const asked = isAnimeFire(addon) ? animeFireStreams(path) : fetchStreams(addon, path)
+  // fonte embutida não é um servidor de add-on: quem pergunta ao site é o próprio app.
+  // Uma que esta versão do app não conhece (veio com a conta, de uma versão mais nova) fica quieta
+  const fonte = fonteOf(addon)
+  const asked = fonte ? fonte.streams(path) : isEmbedded(addon) ? Promise.resolve([]) : fetchStreams(addon, path)
   const promise = asked.then((streams) => streams.map(fromAddon))
   cache.set(key, { at: Date.now(), promise })
   promise.catch((err) => {

@@ -57,15 +57,18 @@ const extensionsAddon = (helperUrl: string): Addon => ({
  * O site Anime Fire (animes dublados e legendados), lido pelo próprio ViStream: ver animefire.ts. Entra na lista
  * de add-ons da pessoa, e assim vai com a conta para o PC e a TV. O endereço não é de internet: só marca a fonte.
  */
-export const ANIME_FIRE: Addon = {
-  id: 'vistream.animefire',
-  name: 'Anime Fire',
-  manifestUrl: 'vistream://animefire/manifest.json',
-  base: 'vistream://animefire',
+export const embedded = (id: string, name: string): Addon => ({
+  id: `vistream.${id}`,
+  name,
+  manifestUrl: `vistream://${id}/manifest.json`,
+  base: `vistream://${id}`,
   idPrefixes: ['kitsu'],
-}
+})
 
-export const isAnimeFire = (a: Addon) => a.base === ANIME_FIRE.base
+export const ANIME_FIRE: Addon = embedded('animefire', 'Anime Fire')
+
+/** Fonte embutida (um site lido pelo próprio app, ver a pasta fontes/), e não um servidor de add-on. */
+export const isEmbedded = (a: Addon) => a.base.startsWith('vistream://')
 
 export const isErai = (a: Addon) => a.id === ERAI_ADDON.id || a.base.replace('localhost', '127.0.0.1') === ERAI_ADDON.base
 
@@ -76,8 +79,8 @@ export const isErai = (a: Addon) => a.id === ERAI_ADDON.id || a.base.replace('lo
  */
 export function withBuiltInAddons(list: Addon[]): Addon[] {
   const app = desktop()
-  // no celular o Anime Fire vem pelas extensões (o player de lá precisa do que elas dizem do vídeo)
-  const all = withErai(app?.platform === 'android' ? list.filter((a) => !isAnimeFire(a)) : list)
+  // no celular esses sites vêm pelas extensões (o player de lá precisa do que elas dizem do vídeo)
+  const all = withErai(app?.platform === 'android' ? list.filter((a) => !isEmbedded(a)) : list)
   return app?.platform === 'android' && app.helperUrl ? [...all, extensionsAddon(app.helperUrl)] : all
 }
 
