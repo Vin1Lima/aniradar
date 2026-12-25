@@ -54,9 +54,10 @@ export function createFocus({
     return el && el !== document.body && scope().contains(el) ? el : null
   }
 
-  function best(from: Box, list: HTMLElement[], dir: Dir): HTMLElement | null {
+  /** `loose`: para o lado, vale também quem não está na mesma altura (só dentro de uma janela). */
+  function best(from: Box, list: HTMLElement[], dir: Dir, loose = false): HTMLElement | null {
     const across = dir === 'left' || dir === 'right'
-    const width = size().width
+    const { width, height } = size()
     let winner: HTMLElement | null = null
     let low = Infinity
     for (const el of list) {
@@ -71,11 +72,14 @@ export function createFocus({
       const aside = across
         ? Math.max(0, to.top - from.bottom, from.top - to.bottom)
         : Math.max(0, to.left - from.right, from.left - to.right)
-      if (across && aside > 0) continue
+      if (across && aside > 0 && !loose) continue
+      // o fim de um texto comprido, lá embaixo, não é "o do lado"
+      if (loose && (to.bottom <= 0 || to.top >= height)) continue
       // uma capa fora da tela, na linha que rola, não é "a de baixo"
       if (!across && (to.right <= 0 || to.left >= width)) continue
       const offset = across ? Math.abs(to.top + to.bottom - from.top - from.bottom) : Math.abs(to.left - from.left)
-      const score = Math.max(0, ahead) + aside * 3 + offset * 0.1
+      // sem a mesma altura, manda a coluna mais perto; nela, quem está mais perto na altura
+      const score = loose ? Math.max(0, ahead) * 3 + aside : Math.max(0, ahead) + aside * 3 + offset * 0.1
       if (score < low) {
         low = score
         winner = el
@@ -156,6 +160,9 @@ export function createFocus({
     // quem não aparece sai em best(), que já mede: medir duas vezes pesa na TV
     const others = enabled(row ?? inside).filter((el) => el !== from && (zone || !here.contains(zoneOf(el)) || here !== document.body))
     let next = best(rect(from), others, dir)
+    // numa janela não há menu ao lado para receber o foco: com colunas de alturas diferentes, a seta para o lado
+    // não fazia nada e o controle parecia travado. Nas páginas nada muda
+    if (!next && here !== document.body && (dir === 'left' || dir === 'right')) next = best(rect(from), others, dir, true)
     if (!next && zone) {
       const kind = zone.getAttribute('data-zone')
       if (kind === 'nav' && dir === 'right' && main()) {

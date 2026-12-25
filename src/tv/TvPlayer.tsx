@@ -20,6 +20,11 @@ const POLL_MS = 2000
 const STEP = 10
 const NEXT_SECS = 10
 const NOTICE_MS = 6000
+/** quanto vale o primeiro Voltar, à espera do segundo */
+const EXIT_MS = 3000
+const EXIT_HINT = 'Aperte Voltar de novo para sair'
+/** o serviço da TV solta o torrent que ninguém usa há 3 minutos, e se desliga depois de 10: é o que a tecla Home faz */
+const LOST = 'O download parou enquanto o app estava fora da tela. Abra de novo: ele continua de onde parou.'
 
 const ICON = {
   tracks: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM6.5 12h5M14.5 12h3M6.5 15.5h2.5M12 15.5h5.5',
@@ -90,14 +95,18 @@ function Screen() {
   const [gone, setGone] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [countdown, setCountdown] = useState<number | null>(null)
+  const [leaving, setLeaving] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLButtonElement>(null)
   const action = useRef<HTMLButtonElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  /** o app saiu da tela (tecla Home) com este vídeo aberto */
+  const away = useRef(false)
 
   const { title, resumeKey, next, infoHash } = session
   const { command } = store
-  const problem = error ?? (gone ? 'O download parou enquanto o app estava fora da tela. Abra de novo: ele continua de onde parou.' : null)
+  // sem o torrent, o player só sabe dizer que o vídeo parou de chegar: o aviso que explica o que fazer vale mais
+  const problem = gone ? LOST : error
 
   // a página some para o vídeo, que passa por trás, aparecer
   useEffect(() => {
@@ -145,6 +154,7 @@ function Screen() {
     // a tecla Home não avisa que o app vai fechar: guarda ao sair da tela
     const onVisible = () => {
       if (document.hidden) {
+        away.current = true
         save()
         store.hide()
       } else store.show()
@@ -158,14 +168,23 @@ function Screen() {
   }, [resumeKey, store])
 
   /* ---------- pessoas e velocidade, enquanto carrega ---------- */
+  useEffect(() => setGone(false), [infoHash])
+  const failed = !!error
+  const failedRef = useRef(failed)
+  failedRef.current = failed
   useEffect(() => {
-    setGone(false)
     if (!infoHash) return
     let alive = true
     const poll = () =>
       torrentInfo(infoHash).then(
         (data) => alive && setTorrent(data),
-        (err: unknown) => alive && (err as { status?: number } | null)?.status === 404 && stateRef.current.started && setGone(true),
+        (err: unknown) => {
+          if (!alive || !stateRef.current.started) return
+          const status = (err as { status?: number } | null)?.status
+          // 404: o serviço soltou o torrent. Sem resposta nenhuma, depois de o app sair da tela e com o player já
+          // em erro: o serviço inteiro se desligou, e o torrent foi junto
+          if (status === 404 || (status === undefined && away.current && failedRef.current)) setGone(true)
+        },
       )
     void poll()
     const every = setInterval(poll, POLL_MS)
@@ -173,7 +192,8 @@ function Screen() {
       alive = false
       clearInterval(every)
     }
-  }, [infoHash])
+    // o player deu erro: pergunta já pelo torrent, para o aviso certo não chegar depois do errado
+  }, [infoHash, failed])
 
   /* ---------- abertura, créditos e próximo episódio ---------- */
   const { chapters, duration } = state
@@ -229,19 +249,32 @@ function Screen() {
   }, [countdown, goNext])
 
   /* ---------- controle remoto ---------- */
+  useEffect(() => {
+    if (!leaving) return
+    const t = setTimeout(() => setLeaving(false), EXIT_MS)
+    return () => clearTimeout(t)
+  }, [leaving])
+
   const searching = !!session.searching
   const loading = !problem && !state.ended && (!state.started || state.buffering || state.seeking)
   const shown = state.started && !problem && !state.ended && (active || state.paused || menu)
   const card = !!problem || ended
 
-  const onKey: KeyHandler = (key) => {
+  const onKey: KeyHandler = (key, e) => {
     if (menu) {
       poke()
       if (key !== 'back') return false
       setMenu(false)
       return true
     }
-    if (key === 'back' || key === 'stop') store.leave()
+    // qualquer outra tecla mostra que a pessoa não quer sair
+    if (key !== 'back') setLeaving(false)
+    if (key === 'back' && state.started && !card) {
+      // com o vídeo na tela, sair solta o torrent: um toque sem querer custaria carregar tudo de novo. O primeiro
+      // só avisa; a tecla segurada repete o aviso dela, e não vale como o segundo
+      if (!leaving) setLeaving(true)
+      else if (!e.repeat) store.leave()
+    } else if (key === 'back' || key === 'stop') store.leave()
     else if (card) return false
     else if (!state.started) return true
     else if (key === 'playpause') command({ type: 'toggle-pause' })
@@ -275,7 +308,9 @@ function Screen() {
   keyRef.current = onKey
   useEffect(() => keys.push((key, e) => keyRef.current(key, e)), [keys])
 
-  // o foco acompanha o que está na tela: barra, menu ou aviso
+  // o foco acompanha o que está na tela: barra, menu ou aviso. "Cancelar" some com a contagem, e o foco passa
+  // para outro botão do cartão
+  const counting = countdown != null
   useEffect(() => {
     if (menu || card) {
       focus.ensure()
@@ -284,7 +319,7 @@ function Screen() {
     const holder = shown ? bar.current : root.current
     const now = document.activeElement
     if (!shown || !root.current?.contains(now) || now === root.current) holder?.focus()
-  }, [shown, menu, card, focus])
+  }, [shown, menu, card, counting, focus])
 
   const stats = torrent?.ready
     ? `${torrent.numPeers} ${torrent.numPeers === 1 ? 'pessoa enviando' : 'pessoas enviando'} · ${formatBytes(torrent.downloadSpeed)}/s`
@@ -299,6 +334,7 @@ function Screen() {
   const percent = (at: number) => (duration ? Math.max(0, Math.min(100, (at / duration) * 100)) : 0)
   const done = percent(state.time)
   const [name, episode] = splitTitle(title)
+  const hint = leaving ? EXIT_HINT : toast
   const heading = (
     <div className="tvp-title">
       <h1>{name}</h1>
@@ -324,7 +360,7 @@ function Screen() {
         </div>
       )}
 
-      {toast && !card && <p className="tvp-toast" role="status">{toast}</p>}
+      {hint && !card && <p className="tvp-toast" role="status">{hint}</p>}
 
       {problem && (
         <div className="tvp-card" role="alert" data-scope>
@@ -343,6 +379,12 @@ function Screen() {
           <button className="btn btn-primary" onClick={goNext}>
             Assistir agora
           </button>
+          {/* para a contagem; o cartão fica, para a pessoa escolher com calma */}
+          {countdown != null && (
+            <button className="btn" onClick={() => setCountdown(null)}>
+              Cancelar
+            </button>
+          )}
           <button className="btn" onClick={() => command({ type: 'seek', to: 0 })}>
             Ver de novo
           </button>

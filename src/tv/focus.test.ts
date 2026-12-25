@@ -195,3 +195,46 @@ it('sem nada para focar naquela direção, a página rola (textos longos)', () =
   expect(window.scrollBy).toHaveBeenCalled()
   expect(focus()).toBe('b')
 })
+
+/** O menu "Áudio e legendas": três colunas de alturas diferentes, dentro de uma janela. */
+const MENU = `<div data-scope>
+    <button id="a1" data-box="96 500 432 60"></button><button id="a2" data-box="96 570 432 60"></button>
+    <button id="s1" data-box="582 500 432 60"></button><button id="s2" data-box="582 570 432 60"></button>
+    <button id="s3" data-box="582 640 432 60"></button><button id="s4" data-box="582 710 432 60"></button>
+    <button id="c1" data-box="1068 500 170 56"></button><button id="c2" data-box="1450 500 160 56"></button>
+    <button id="c3" data-box="1068 600 140 50"></button>
+  </div>`
+
+it('numa janela, sem ninguém na mesma altura, esquerda e direita vão para o mais perto da coluna ao lado', () => {
+  page(HOME + MENU)
+  at('s4')
+  f.move('left')
+  expect(focus()).toBe('a2')
+  // na mesma altura continua valendo o vizinho de sempre
+  f.move('right')
+  expect(focus()).toBe('s2')
+  at('s4')
+  f.move('right')
+  expect(focus()).toBe('c3')
+  // a coluna ao lado ganha de uma mais longe, mesmo com alguém de lá quase na mesma altura
+  page(MENU.replace('</div>', '<button id="far" data-box="96 920 432 60"></button><button id="low" data-box="1068 850 140 50"></button></div>'))
+  at('low')
+  f.move('left')
+  expect(focus()).toBe('s4')
+})
+
+it('numa janela, o que está fora da tela não entra nessa conta', () => {
+  page(`<div aria-modal="true"><button id="close" data-box="1700 50 150 60"></button><a id="end" href="#/privacidade" data-box="300 4000 200 40"></a></div>`)
+  at('close')
+  f.move('left')
+  expect(focus()).toBe('close')
+})
+
+it('numa página, esquerda e direita continuam só na mesma altura', () => {
+  page(`<main data-zone="main">${MENU.replace(' data-scope', '')}</main>`)
+  at('s4')
+  f.move('right')
+  expect(focus()).toBe('s4')
+  f.move('left')
+  expect(focus()).toBe('s4')
+})
