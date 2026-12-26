@@ -23,6 +23,8 @@ class FakeSource extends EventTarget {
 
 /** a sala aberta agora; null: nenhuma */
 let open: string | null
+/** o que a porta responde; null: pode entrar */
+let door: object | null
 const asked: string[] = []
 const state = (run: number) => ({
   v: String(run),
@@ -40,6 +42,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   asked.length = 0
   open = 'primeira'
+  door = null
   document.body.innerHTML = readFileSync(path.join(import.meta.dirname, 'index.html'), 'utf8').replace(/[\s\S]*<body[^>]*>|<\/body>[\s\S]*/g, '')
   vi.stubGlobal('MediaSource', FakeSource)
   URL.createObjectURL = () => 'blob:x'
@@ -53,6 +56,7 @@ beforeEach(() => {
     if (!open || !url.startsWith(`/sala/${open}/`)) throw new Error('sem resposta')
     if (url.endsWith('/hora')) return new Response(JSON.stringify({ now: Date.now() }))
     if (url.includes('/estado')) {
+      if (door) return new Response(JSON.stringify(door))
       const run = open === 'primeira' ? 1 : 2
       await new Promise((ok) => setTimeout(ok, 1000))
       return new Response(JSON.stringify(state(run)))
@@ -65,9 +69,26 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('a sala fecha: para de buscar o vídeo dela; abre outra: busca o da nova', async () => {
+it('espera ser aceita; a sala fecha: para de buscar o vídeo dela; abre outra: busca o da nova', async () => {
+  door = { wait: 4827 }
   await import('./app.js' as string)
   await vi.advanceTimersByTimeAsync(5000)
+  const $ = (id: string) => document.getElementById(id)!
+  expect($('pedido').textContent).toContain('4827')
+  expect($('entrar').hidden).toBe(true)
+  expect(asked.some((u) => u.includes('/v/'))).toBe(false)
+  door = { refused: true }
+  await vi.advanceTimersByTimeAsync(5000)
+  expect($('pedido').textContent).toMatch(/não deixou/)
+
+  door = null
+  await vi.advanceTimersByTimeAsync(8000)
+  expect($('pedido').hidden).toBe(true)
+  expect($('entrar').hidden).toBe(false)
+  // a página se identifica nos pedidos, e sempre do mesmo jeito
+  const groups = asked.filter((u) => /\/(estado|v)\b/.test(u)).map((u) => new URL(u, 'http://x').searchParams.get('g'))
+  expect(new Set(groups).size).toBe(1)
+  expect(groups[0]).toMatch(/^[\w-]{6,}$/)
   expect(asked.some((u) => u.startsWith('/sala/primeira/v/1/lista'))).toBe(true)
 
   open = null

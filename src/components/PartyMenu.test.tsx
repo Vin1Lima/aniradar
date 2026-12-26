@@ -58,3 +58,8 @@ it('endereço fixo: não pede para colar nada; se não deu para anotar, mostra o
   expect(screen.getByText(/Não consegui avisar a atividade/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Copiar o endereço' })).toBeInTheDocument()
 })
+
+it('diz que ninguém assiste sem a permissão', () => {
+  setup({ ...on, fixed: true })
+  expect(screen.getByText(/só assiste quem você deixar/i)).toBeInTheDocument()
+})

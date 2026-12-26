@@ -82,6 +82,8 @@ export interface PartyBridge {
   stop(): Promise<void>
   /** a janela do app conta se conseguiu anotar o endereço na conta */
   fixed(ok: boolean): Promise<void>
+  /** deixa entrar, ou não, a atividade com este número */
+  answer(number: number, ok: boolean): Promise<void>
   /** copia o endereço da sala */
   copy(): Promise<void>
   onState(cb: (s: PartyState) => void): () => void

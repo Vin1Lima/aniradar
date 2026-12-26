@@ -23,7 +23,12 @@ const TYPE = 'video/mp4; codecs="av01.0.08M.08,opus"'
 const canPlay = 'MediaSource' in window && MediaSource.isTypeSupported(TYPE)
 const AHEAD_SECS = 30
 
+const random = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')
+/** quem está na mesma atividade do Discord entra junto; fora dele, cada página é uma */
+const group = query.get('instance_id') || random()
+
 let room = null
+let gate = null // o que falta para entrar: { wait: número } ou { refused: true }
 let offset = 0 // relógio do PC de quem começou menos o daqui
 let joined = false
 let lost = false
@@ -55,7 +60,7 @@ async function syncClock() {
 }
 
 async function listen() {
-  const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')
+  const id = random()
   let version = ''
   let misses = 0
   let search = !!rooms // perguntar de novo qual é a sala
@@ -79,10 +84,20 @@ async function listen() {
         }
         search = false
       }
-      const res = await fetch(`${base}/estado?v=${version}&id=${id}`, { cache: 'no-store', signal: AbortSignal.timeout(25_000) })
+      const res = await fetch(`${base}/estado?v=${version}&id=${id}&g=${encodeURIComponent(group)}`, { cache: 'no-store', signal: AbortSignal.timeout(25_000) })
       full = res.status === 503
       if (!res.ok) throw new Error(String(res.status))
       const next = await res.json()
+      gate = next.wait || next.refused ? next : null
+      if (gate) {
+        leaveRoom()
+        version = ''
+        misses = 0
+        lost = false
+        show()
+        await wait(gate.refused ? 5000 : 1500)
+        continue
+      }
       if (lost) void syncClock()
       room = next
       version = next.v
@@ -107,7 +122,7 @@ const ranges = () => Array.from({ length: video.buffered.length }, (_, i) => [vi
 async function download(run, name) {
   for (let i = 0; ; i++) {
     try {
-      const res = await fetch(`${base}/v/${run}/${name}`, { signal: AbortSignal.timeout(15_000) })
+      const res = await fetch(`${base}/v/${run}/${name}?g=${encodeURIComponent(group)}`, { signal: AbortSignal.timeout(15_000) })
       if (!res.ok) throw new Error(String(res.status))
       return await res.arrayBuffer()
     } catch (err) {
@@ -213,10 +228,17 @@ const clock = (s) => {
   return `${t >= 3600 ? `${Math.floor(t / 3600)}:` : ''}${mm}:${String(t % 60).padStart(2, '0')}`
 }
 
+function doorText() {
+  if (gate?.wait) return `Esperando quem começou deixar entrar. O número desta atividade é ${gate.wait}.`
+  if (gate?.refused) return 'Quem começou não deixou esta atividade entrar.'
+  return ''
+}
+
 function message() {
   if (!canPlay) return 'Este aparelho não toca o formato do vídeo (AV1). Tente pelo Discord do computador.'
   if (full) return 'A sala está cheia.'
   if (closed) return 'Nenhuma sala aberta. Quem começou precisa abrir a sala no ViStream.'
+  if (gate) return doorText()
   if (lost) return 'Sem contato com quem começou a sessão. Tentando de novo…'
   if (!room) return 'Conectando…'
   if (!room.title) return 'Esperando quem começou abrir um vídeo.'
@@ -230,6 +252,9 @@ function message() {
 function show() {
   $('nome').textContent = $('titulo').textContent = room?.title ?? 'ViStream'
   $('tempo').textContent = room?.title ? `${clock(here())}${room.duration ? ` / ${clock(room.duration)}` : ''}${room.paused ? ' (pausado)' : ''}` : ''
+  $('pedido').textContent = doorText()
+  $('pedido').hidden = !gate
+  $('entrar').hidden = !!gate
   const text = joined ? message() : ''
   $('aviso').textContent = text
   $('aviso').hidden = !text

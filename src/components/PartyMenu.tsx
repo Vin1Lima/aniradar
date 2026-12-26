@@ -80,7 +80,7 @@ export default function PartyMenu({ state, onAction }: { state: PartyState; onAc
               </ol>
             </>
           )}
-          <p className="vp-party-hint">{!state.fixed && 'O endereço muda a cada sala. '}Quem tiver o endereço consegue ver o vídeo.</p>
+          <p className="vp-party-hint">{!state.fixed && 'O endereço muda a cada sala. '}Só assiste quem você deixar: o pedido aparece aqui no player.</p>
           <button className="btn" onClick={() => onAction('stop')}>
             Encerrar a sala
           </button>

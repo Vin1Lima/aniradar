@@ -8,6 +8,7 @@ import { follow, positionAt } from './clock.ts'
 import type { Clock } from './clock.ts'
 import type { Converter } from './converter.ts'
 import type { Source } from './encoder.ts'
+import { Door } from './door.ts'
 import { segmentsAround } from './playlist.ts'
 import { createPartyServer } from './server.ts'
 import type { Page, PartyServer } from './server.ts'
@@ -78,6 +79,8 @@ export class Party {
   private okAt = 0
   private usedAt = 0
   private published = ''
+  /** quem pode assistir; outra a cada sala */
+  private door = new Door()
 
   constructor(deps: Deps) {
     this.deps = deps
@@ -119,7 +122,7 @@ export class Party {
       const ready = await deps.converter(mpvPath)
       conv = ready
       if (my !== this.turn) return undo()
-      const srv = createPartyServer({ pages: deps.pages, snapshot: () => this.snapshot(), file: (run, name) => ready.file(run, name) })
+      const srv = createPartyServer({ door: (this.door = new Door()), pages: deps.pages, snapshot: () => this.snapshot(), file: (run, name) => ready.file(run, name) })
       http = srv
       await new Promise<void>((resolve, reject) => {
         srv.server.once('error', reject)
@@ -144,6 +147,18 @@ export class Party {
   /** A janela do app avisou (ou não conseguiu avisar) a atividade do endereço de agora. */
   setFixed(fixed: boolean) {
     if (this.state.status === 'on') this.set({ ...this.state, fixed })
+  }
+
+  /** Quem começou respondeu ao pedido da atividade com este número. */
+  answer(number: number, ok: boolean) {
+    if (this.state.status !== 'on') return
+    this.door.answer(number, ok)
+    this.set({ ...this.state, asking: this.asking(Date.now()) })
+  }
+
+  private asking(now: number) {
+    const list = this.door.asking(now)
+    return list.length ? list : undefined
   }
 
   stop() {
@@ -246,6 +261,6 @@ export class Party {
       this.published = text
       room.http.changed()
     }
-    this.set({ ...this.state, viewers: room.http.viewers(now), video: this.video(room, now) })
+    this.set({ ...this.state, viewers: room.http.viewers(now), video: this.video(room, now), asking: this.asking(now) })
   }
 }

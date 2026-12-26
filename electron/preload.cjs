@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('aniradar', {
     start: () => ipcRenderer.invoke('party:start'),
     stop: () => ipcRenderer.invoke('party:stop'),
     copy: () => ipcRenderer.invoke('party:copy'),
+    answer: (number, ok) => ipcRenderer.invoke('party:answer', number, ok),
     fixed: (ok) => ipcRenderer.invoke('party:fixed', ok),
     onState: (cb) => listen('party:state', cb),
   },

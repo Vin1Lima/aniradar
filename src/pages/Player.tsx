@@ -195,6 +195,7 @@ export default function Player() {
       onSubStyle={onSubStyle}
       party={partyBridge && (prefs.discord || party.status !== 'off') ? party : undefined}
       onParty={onParty}
+      onPartyAnswer={(number, ok) => void partyBridge?.answer(number, ok)}
       onCommand={onCommand}
       onWindow={onWindow}
       onClose={onClose}

@@ -17,6 +17,7 @@ let conv: Omit<ConverterLike, 'run' | 'start' | 'stop'> & { run: ConverterLike['
 let party: Party
 let last: PartyState
 let tunnelExit: () => void
+let roomPort: number
 const closeTunnel = vi.fn()
 
 const play = (over: Partial<PlayerState> = {}) => {
@@ -52,8 +53,9 @@ beforeEach(() => {
     mpvPath: async () => 'mpv.exe',
     cloudflared: () => 'cloudflared.exe',
     converter: async () => conv,
-    tunnel: (_file, _port, onExit) => {
+    tunnel: (_file, port, onExit) => {
       tunnelExit = onExit
+      roomPort = port
       return { address: Promise.resolve('a-b.trycloudflare.com'), close: closeTunnel }
     },
     pages: {},
@@ -180,4 +182,20 @@ it('lembra se a atividade foi avisada do endereço, só enquanto a sala está ab
   expect(last.fixed).toBe(true)
   party.stop()
   expect(last.fixed).toBeUndefined()
+})
+
+it('mostra quem quer entrar, e a resposta vale até a sala fechar', async () => {
+  vi.useRealTimers() // o de mentira segura a rede
+  const ask = () => fetch(`http://127.0.0.1:${roomPort}/estado?v=&id=pessoa001&g=amigos`).then((r) => r.json())
+  await party.start()
+  const { wait: n } = await ask()
+  await vi.waitFor(() => expect(last.asking).toBeDefined(), 3000)
+  expect(last.asking).toEqual([n])
+  party.answer(n, true)
+  expect(last.asking).toBeUndefined()
+  expect(await ask()).toMatchObject({ title: 'Sintel' })
+
+  party.stop()
+  await party.start()
+  expect(await ask()).toEqual({ wait: expect.any(Number) })
 })

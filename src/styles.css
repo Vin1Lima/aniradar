@@ -2084,6 +2084,40 @@ html.player-page #root {
   text-decoration: underline;
 }
 
+/* pedido para entrar na sala do Discord */
+.vp-ask {
+  position: absolute;
+  z-index: 3;
+  top: 76px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 40px);
+  padding: 12px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--scrim);
+  transform: translateX(-50%);
+  cursor: default;
+}
+
+.vp-ask p {
+  margin: 0 8px 0 0;
+}
+
+.vp-ask strong {
+  color: var(--accent);
+  font-size: 1.15em;
+}
+
+.vp-ask span {
+  display: block;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9rem;
+}
+
 /* --- menu de áudio e legendas --- */
 .vp-menu {
   position: absolute;

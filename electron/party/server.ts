@@ -5,6 +5,7 @@ import { stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { Server, ServerResponse } from 'node:http'
 import { pipeline } from 'node:stream'
+import type { Door } from './door.ts'
 
 /** Quem está em dia espera até algo mudar, e no máximo isto. */
 const HOLD_MS = 15_000
@@ -19,6 +20,7 @@ export interface Page {
 }
 
 interface Options {
+  door: Door
   pages: Record<string, Page>
   snapshot: () => object
   file: (run: number, name: string) => string | null
@@ -32,7 +34,7 @@ export interface PartyServer {
   close(): void
 }
 
-export function createPartyServer({ pages, snapshot, file }: Options): PartyServer {
+export function createPartyServer({ door, pages, snapshot, file }: Options): PartyServer {
   // não começa do zero: quem ficou de uma sala anterior estaria "em dia" por engano
   let version = Date.now()
   const waiting = new Map<ServerResponse, ReturnType<typeof setTimeout>>()
@@ -55,6 +57,10 @@ export function createPartyServer({ pages, snapshot, file }: Options): PartyServ
   }
 
   function state(res: ServerResponse, query: URLSearchParams) {
+    const entry = door.ask(query.get('g') ?? '', Date.now())
+    if (entry === 'full') return json(res, { error: 'A sala está cheia.' }, 503)
+    if (entry === 'refused') return json(res, { refused: true })
+    if (entry !== 'in') return json(res, entry)
     const id = query.get('id') ?? ''
     if (!/^[\w-]{6,40}$/.test(id)) return answer(res)
     if (viewers(Date.now()) >= MAX_VIEWERS && !seen.has(id)) return json(res, { error: 'A sala está cheia.' }, 503)
@@ -87,6 +93,7 @@ export function createPartyServer({ pages, snapshot, file }: Options): PartyServ
       return res.end(body)
     }
     const [, run, name] = /^\/v\/(\d{1,15})\/([\w.]{1,40})$/.exec(pathname) ?? []
+    if (name && !door.isIn(new URLSearchParams(query).get('g') ?? '')) return json(res, { error: 'Falta a permissão de quem começou.' }, 403)
     const found = name ? file(Number(run), name) : null
     if (!found) return notFound(res)
     void video(res, found)

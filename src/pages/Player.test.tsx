@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { DesktopBridge, PlayerSession, SkipInfo } from '../lib/desktop'
+import type { PartyState } from '../lib/party'
 import { INITIAL_STATE } from '../lib/playerState'
 import type { PlayerState } from '../lib/playerState'
 import { isFinished, resumePosition } from '../lib/resume'
@@ -209,13 +210,15 @@ it('outra versão começa do zero na tela', async () => {
 })
 
 it('"Assistir no Discord" só aparece ligado em Minha conta, e fala com a sala do app', async () => {
+  let push: (s: PartyState) => void = () => {}
   const party = {
     state: vi.fn(async () => ({ status: 'off' as const, viewers: 0, video: 'none' as const })),
     start: vi.fn(async () => {}),
     stop: vi.fn(async () => {}),
     copy: vi.fn(async () => {}),
     fixed: vi.fn(async () => {}),
-    onState: vi.fn(() => () => {}),
+    answer: vi.fn(async () => {}),
+    onState: vi.fn((cb: (s: PartyState) => void) => ((push = cb), () => {})),
   }
   window.aniradar!.party = party
   const { unmount } = render(<Player />)
@@ -228,6 +231,16 @@ it('"Assistir no Discord" só aparece ligado em Minha conta, e fala com a sala d
   await userEvent.click(await screen.findByRole('button', { name: 'Assistir no Discord' }))
   await userEvent.click(screen.getByRole('button', { name: 'Abrir a sala' }))
   expect(party.start).toHaveBeenCalled()
+  // o pedido aparece por cima do vídeo, com ou sem o painel aberto
+  act(() => push({ status: 'on', viewers: 0, video: 'ready', asking: [4827, 1234] }))
+  expect(screen.getByRole('group', { name: 'Pedido para entrar' })).toHaveTextContent('4827')
+  await userEvent.click(screen.getByRole('button', { name: 'Deixar entrar' }))
+  expect(party.answer).toHaveBeenLastCalledWith(4827, true)
+  act(() => push({ status: 'on', viewers: 0, video: 'ready', asking: [1234] }))
+  await userEvent.click(screen.getByRole('button', { name: 'Recusar' }))
+  expect(party.answer).toHaveBeenLastCalledWith(1234, false)
+  act(() => push({ status: 'on', viewers: 0, video: 'ready' }))
+  expect(screen.queryByRole('group', { name: 'Pedido para entrar' })).toBeNull()
   // um menu por vez
   await userEvent.click(screen.getByRole('button', { name: 'Áudio e legendas' }))
   expect(screen.queryByRole('dialog', { name: 'Assistir no Discord' })).toBeNull()

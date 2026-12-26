@@ -11,6 +11,8 @@ export interface PartyState {
   message?: string
   /** a atividade já sabe achar esta sala (endereço fixo); false: não deu para avisar */
   fixed?: boolean
+  /** números das atividades que esperam a permissão para entrar */
+  asking?: number[]
 }
 
 export const PARTY_OFF: PartyState = { status: 'off', viewers: 0, video: 'none' }

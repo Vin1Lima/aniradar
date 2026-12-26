@@ -10,6 +10,7 @@ import { partAt, reachesEnd, SKIP_LABEL, UP_NEXT_SECS } from '../lib/skip'
 import type { FittedPart, SkipKind } from '../lib/skip'
 import type { PartyState } from '../lib/party'
 import type { SubStyle } from '../lib/subStyle'
+import PartyAsk from './PartyAsk'
 import PartyMenu from './PartyMenu'
 import type { PartyAction } from './PartyMenu'
 import SubStyleOptions from './SubStyleOptions'
@@ -56,6 +57,7 @@ interface Props {
   /** a sala do Discord; ausente: sem o botão */
   party?: PartyState
   onParty?: (action: PartyAction) => void
+  onPartyAnswer?: (number: number, ok: boolean) => void
   onCommand: (cmd: PlayerCommand) => void
   onWindow: (action: PlayerWindowAction) => void
   onClose: () => void
@@ -371,6 +373,7 @@ export default function PlayerView({
   onSubStyle,
   party,
   onParty,
+  onPartyAnswer,
   onCommand,
   onWindow,
   onClose,
@@ -714,6 +717,7 @@ export default function PlayerView({
       )}
 
       {menu === 'tracks' && <TracksMenu state={state} subStyle={subStyle} onSubStyle={onSubStyle} onCommand={onCommand} />}
+      {party?.asking && onPartyAnswer && <PartyAsk asking={party.asking} onAnswer={onPartyAnswer} />}
       {menu === 'party' && party && onParty && <PartyMenu state={party} onAction={onParty} />}
 
       <footer className={`vp-bottom${show ? '' : ' vp-hidden'}`}>

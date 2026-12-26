@@ -443,6 +443,9 @@ handle('party:start', (e) => (fromPlayer(e) ? party.start() : undefined))
 handle('party:stop', (e) => {
   if (fromPlayer(e)) party.stop()
 })
+handle('party:answer', (e, number, ok) => {
+  if (fromPlayer(e) && typeof number === 'number') party.answer(number, ok === true)
+})
 handle('party:fixed', (_e, ok) => party.setFixed(ok === true))
 handle('party:copy', (e) => {
   const { address } = party.current

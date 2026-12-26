@@ -47,3 +47,12 @@ O que essa pessoa faz no player (tocar, pausar, avançar, trocar de vídeo, áud
   mais antiga, segue sem aplicar: um `db push` comum a levaria junto ou reclamaria da ordem.
 - O aviso do Supabase sobre `sala_aberta` ser aberta a visitantes é esperado: quem está na atividade não tem conta.
 - Falta citar o dado novo na Política de privacidade.
+
+## Quem pode entrar (aprovado em 25/12/2026)
+- O código do aplicativo é público, então achar a sala não basta: `electron/party/door.ts` só libera nome e vídeo
+  para atividades aceitas por quem começou.
+- Quem está na mesma atividade manda o mesmo `instance_id`: uma resposta vale para todos. Fora do Discord, cada página
+  é um pedido.
+- O número de 4 dígitos é sorteado no PC, para ninguém escolher o de outra atividade.
+- A resposta vale até a sala fechar. Recusada, a atividade só volta a pedir se for aberta de novo no Discord.
+- Limites: até 5 pedidos por vez; quem foi aceito pode repassar o acesso enquanto a sala estiver aberta.
