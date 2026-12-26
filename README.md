@@ -1,11 +1,11 @@
 # ViStream
 
 <p>
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.11.0/ViStream-Setup-0.11.0.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.11.1/ViStream-Setup-0.11.1.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
   &nbsp;
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.11.0/ViStream-0.11.0.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.11.1/ViStream-0.11.1.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
   &nbsp;
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.11.0/ViStream-TV-0.11.0.wgt"><img src="docs/botoes/tv.svg" width="260" height="72" alt="Baixar para Smart TV Samsung"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.11.1/ViStream-TV-0.11.1.wgt"><img src="docs/botoes/tv.svg" width="260" height="72" alt="Baixar para Smart TV Samsung"></a>
 </p>
 
 Animes, filmes e séries num lugar só, sem anúncios, no computador, no celular e na TV Samsung.
@@ -16,14 +16,7 @@ Animes, filmes e séries num lugar só, sem anúncios, no computador, no celular
 
 1. Clique no botão **Windows** acima e abra o arquivo baixado. Se o Windows mostrar um aviso azul, clique em
    **Mais informações** e em **Executar assim mesmo**: ele aparece porque o instalador não é assinado.
-2. Instale o player de vídeo, o [mpv](https://mpv.io), só uma vez: abra o **Terminal** do Windows, cole o comando
-   abaixo e aperte Enter.
-
-   ```powershell
-   winget install shinchiro.mpv
-   ```
-
-3. Abra o ViStream e crie a sua conta.
+2. Abra o ViStream e crie a sua conta. O player de vídeo já vem junto.
 
 ### Android
 
@@ -56,8 +49,8 @@ celular ou pelo PC, com os dois na mesma rede. Só é preciso fazer isso uma vez
    (`sdb devices` mostra o da TV):
 
    ```bash
-   tizen package -t wgt -s MeuCertificado -- ViStream-TV-0.11.0.wgt
-   tizen install -n ViStream-TV-0.11.0.wgt -t NOME-DA-TV
+   tizen package -t wgt -s MeuCertificado -- ViStream-TV-0.11.1.wgt
+   tizen install -n ViStream-TV-0.11.1.wgt -t NOME-DA-TV
    ```
 
 </details>
@@ -95,6 +88,8 @@ Para dar preferência a áudio em português, ligue **Preferir dublado em portug
 - O vídeo continua de onde parou, mesmo em outro aparelho.
 - Dá para trocar o áudio e a legenda.
 - No fim do episódio, o próximo começa sozinho depois de uma contagem, que você pode cancelar.
+- No PC, dá para **assistir com amigos**: ligue a opção em **Minha conta**, abra a sala pelo botão do player e mande o
+  link. Eles assistem pelo navegador, num computador, sem instalar nada.
 - No PC: espaço pausa, ← → voltam e avançam 10 segundos, ↑ ↓ mudam o volume, F põe em tela cheia e Shift+N vai para o
   próximo episódio.
 
