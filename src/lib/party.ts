@@ -9,6 +9,8 @@ export interface PartyState {
   /** o vídeo que vai para elas; "slow": a conversão não alcança o player */
   video: 'none' | 'preparing' | 'ready' | 'slow' | 'failed'
   message?: string
+  /** a atividade já sabe achar esta sala (endereço fixo); false: não deu para avisar */
+  fixed?: boolean
 }
 
 export const PARTY_OFF: PartyState = { status: 'off', viewers: 0, video: 'none' }

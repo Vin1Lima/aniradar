@@ -141,6 +141,11 @@ export class Party {
     }
   }
 
+  /** A janela do app avisou (ou não conseguiu avisar) a atividade do endereço de agora. */
+  setFixed(fixed: boolean) {
+    if (this.state.status === 'on') this.set({ ...this.state, fixed })
+  }
+
   stop() {
     this.close()
     this.set(PARTY_OFF)

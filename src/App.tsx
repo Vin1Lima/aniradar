@@ -8,6 +8,7 @@ import Login, { NewPassword, TermsPrompt } from './pages/Login'
 import Account from './pages/Account'
 import LegalPage from './pages/Legal'
 import { TERMS_VERSION } from './lib/legal'
+import PartyAddress from './components/PartyAddress'
 import ErrorBoundary from './components/ErrorBoundary'
 import Nav from './components/Nav'
 import NotFound from './components/NotFound'
@@ -60,6 +61,7 @@ function Shell() {
       <Nav />
       <main>
         <LegacyPrompt />
+        <PartyAddress />
         <Pages />
       </main>
     </div>

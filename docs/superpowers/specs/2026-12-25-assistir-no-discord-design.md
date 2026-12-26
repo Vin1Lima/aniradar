@@ -29,7 +29,17 @@ O que essa pessoa faz no player (tocar, pausar, avançar, trocar de vídeo, áud
 - **Desligado por padrão**, em Minha conta, e só no PC.
 
 ## Fora desta etapa
-- Endereço fixo: hoje o endereço muda a cada vez que o app abre e precisa ser colado no portal do Discord.
 - Baixar ou instalar o cloudflared pelo app.
 - Vídeo HDR: as cores saem lavadas (sem conversão de HDR para SDR).
 - Publicar: só com o OK do dono.
+
+## Endereço fixo (aprovado em 25/12/2026, ainda não publicado)
+- No portal do Discord, uma vez só e nesta ordem: `/conta` → Supabase, `/sala/{subdomain}` →
+  `{subdomain}.trycloudflare.com`, `/` → `vin1lima.github.io/aniradar/discord`.
+- `electron/party/site.ts` põe no site a mesma página que o PC serve; só o `config.js` muda.
+- `src/components/PartyAddress.tsx` anota a sala na conta (`anotar_sala`) e renova a cada 4 minutos; a página
+  pergunta com `sala_aberta`. Sem renovação, a sala deixa de valer em 10 minutos.
+- Se não der para anotar, o painel volta ao jeito manual.
+- O código do aplicativo é público e vale para a primeira conta que o usar.
+- Falta confirmar no Discord: a linha com `{subdomain}` e se o pedido ao Supabase passa.
+- Falta aplicar a migração `20261225230000_salas_discord.sql` e citar o dado novo na Política de privacidade.

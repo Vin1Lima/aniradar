@@ -15,6 +15,8 @@ export interface Prefs {
   skipAuto?: boolean
   /** mostrar "Assistir no Discord" no player do PC */
   discord?: boolean
+  /** Application ID do aplicativo da pessoa no Discord */
+  discordApp?: string
 }
 
 const EMPTY: Prefs = {}
@@ -25,11 +27,12 @@ export function readPrefs(storage: Storage): Prefs {
     const data: unknown = raw ? JSON.parse(raw) : null
     if (!data || typeof data !== 'object' || Array.isArray(data)) return EMPTY
     // o que esta versão não conhece fica: a conta pode vir de um app mais novo
-    const { ptDub, skipAuto, discord, sub, ...rest } = data as Record<string, unknown>
+    const { ptDub, skipAuto, discord, discordApp, sub, ...rest } = data as Record<string, unknown>
     const known = {
       ...(typeof ptDub === 'boolean' ? { ptDub } : {}),
       ...(typeof skipAuto === 'boolean' ? { skipAuto } : {}),
       ...(typeof discord === 'boolean' ? { discord } : {}),
+      ...(typeof discordApp === 'string' && /^\d{17,20}$/.test(discordApp) ? { discordApp } : {}),
     }
     return withSubStyle({ ...rest, ...known }, cleanSubStyle(sub))
   } catch {

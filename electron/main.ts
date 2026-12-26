@@ -129,7 +129,10 @@ const party = createParty({
   dir: path.join(app.getPath('temp'), 'vistream-sala'),
   host: () => ({ state: mpv.current, opts: mpv.source }),
   mpvPath: locateMpv,
-  onState: (s) => player?.webContents.send('party:state', s),
+  onState: (s) => {
+    player?.webContents.send('party:state', s)
+    win?.webContents.send('party:state', s)
+  },
 })
 
 /** O que a tela do player precisa saber do vídeo aberto. */
@@ -440,6 +443,7 @@ handle('party:start', (e) => (fromPlayer(e) ? party.start() : undefined))
 handle('party:stop', (e) => {
   if (fromPlayer(e)) party.stop()
 })
+handle('party:fixed', (_e, ok) => party.setFixed(ok === true))
 handle('party:copy', (e) => {
   const { address } = party.current
   if (fromPlayer(e) && address) clipboard.writeText(address)

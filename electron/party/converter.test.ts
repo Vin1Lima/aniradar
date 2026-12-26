@@ -32,7 +32,8 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   conv.stop()
-  await rm(dir, { recursive: true, force: true })
+  // o conversor pode estar apagando a mesma pasta
+  await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
 })
 
 /** o mpv de mentira gravou [count] pedaços de 2 s */

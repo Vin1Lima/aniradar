@@ -50,28 +50,37 @@ export default function PartyMenu({ state, onAction }: { state: PartyState; onAc
           <p role="status">
             {people(state.viewers)} {VIDEO[state.video]}
           </p>
-          <code>{address}</code>
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              onAction('copy')
-              setCopied(true)
-            }}
-          >
-            {copied ? 'Endereço copiado' : 'Copiar o endereço'}
-          </button>
-          <ol>
-            <li>
-              No{' '}
-              <a href="https://discord.com/developers/applications" target="_blank" rel="noreferrer">
-                portal do Discord
-              </a>
-              , abra o seu aplicativo e entre em Activities, URL Mappings.
-            </li>
-            <li>Cole o endereço em Target, na linha do prefixo /, e salve.</li>
-            <li>No canal de voz, comece a atividade. Seus amigos entram por ela.</li>
-          </ol>
-          <p className="vp-party-hint">O endereço muda a cada sala. Quem tiver o endereço consegue ver o vídeo.</p>
+          {state.fixed ? (
+            <p>No canal de voz, comece a atividade. Ela acha esta sala sozinha, e seus amigos entram por ela.</p>
+          ) : (
+            <>
+              {state.fixed === false && (
+                <p>Não consegui avisar a atividade desta sala. Desta vez, cole o endereço à mão.</p>
+              )}
+              <code>{address}</code>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  onAction('copy')
+                  setCopied(true)
+                }}
+              >
+                {copied ? 'Endereço copiado' : 'Copiar o endereço'}
+              </button>
+              <ol>
+                <li>
+                  No{' '}
+                  <a href="https://discord.com/developers/applications" target="_blank" rel="noreferrer">
+                    portal do Discord
+                  </a>
+                  , abra o seu aplicativo e entre em Activities, URL Mappings.
+                </li>
+                <li>Cole o endereço em Target, na linha do prefixo /, e salve.</li>
+                <li>No canal de voz, comece a atividade. Seus amigos entram por ela.</li>
+              </ol>
+            </>
+          )}
+          <p className="vp-party-hint">{!state.fixed && 'O endereço muda a cada sala. '}Quem tiver o endereço consegue ver o vídeo.</p>
           <button className="btn" onClick={() => onAction('stop')}>
             Encerrar a sala
           </button>

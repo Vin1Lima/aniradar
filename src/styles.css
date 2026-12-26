@@ -2242,6 +2242,27 @@ html.player-page #root {
   user-select: text;
 }
 
+.party-setup {
+  display: grid;
+  gap: 10px;
+  max-width: 640px;
+}
+
+.party-setup table {
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.party-setup :is(th, td) {
+  padding: 6px 14px 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.party-setup td {
+  font-family: ui-monospace, monospace;
+  user-select: text;
+}
+
 .vp-party-hint {
   color: rgba(255, 255, 255, 0.65);
   font-size: 0.9rem;

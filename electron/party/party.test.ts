@@ -169,3 +169,15 @@ it('encerrar enquanto o túnel ainda abre não deixa nada ligado', async () => {
   expect(last.status).toBe('off')
   expect(closeTunnel).toHaveBeenCalled()
 })
+
+it('lembra se a atividade foi avisada do endereço, só enquanto a sala está aberta', async () => {
+  party.setFixed(true)
+  expect(party.current.fixed).toBeUndefined()
+  await party.start()
+  party.setFixed(true)
+  expect(last).toMatchObject({ status: 'on', fixed: true })
+  await wait(1000)
+  expect(last.fixed).toBe(true)
+  party.stop()
+  expect(last.fixed).toBeUndefined()
+})

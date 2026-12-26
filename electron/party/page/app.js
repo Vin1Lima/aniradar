@@ -1,16 +1,20 @@
 // A página que os amigos veem no Discord: toca os pedaços do filme no relógio de quem começou.
+import { rooms } from './config.js'
+import { findRoom } from './room.js'
 import { correction, nextSegment, target } from './sync.js'
 
 const $ = (id) => document.getElementById(id)
 const video = $('video')
 const query = new URLSearchParams(location.search)
 const inDiscord = location.hostname.endsWith('.discordsays.com')
-const base = inDiscord ? '/.proxy' : ''
+const app = location.hostname.split('.')[0]
+/** por onde chegar à sala; no site do ViStream, só depois de perguntar qual é */
+let base = rooms ? null : inDiscord ? '/.proxy' : ''
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms))
 
 // avisa o Discord de que a atividade carregou
 if (inDiscord && query.get('frame_id')) {
-  const hello = { v: 1, encoding: 'json', client_id: location.hostname.split('.')[0], frame_id: query.get('frame_id') }
+  const hello = { v: 1, encoding: 'json', client_id: app, frame_id: query.get('frame_id') }
   ;(window.parent.opener ?? window.parent).postMessage([0, hello], document.referrer || '*')
 }
 
@@ -23,6 +27,7 @@ let room = null
 let offset = 0 // relógio do PC de quem começou menos o daqui
 let joined = false
 let lost = false
+let closed = false // perguntou, e não há sala aberta
 let full = false
 let broken = false
 const now = () => Date.now() + offset
@@ -30,6 +35,7 @@ const here = () => target(room, now())
 
 // ---- estado da sala ----
 async function syncClock() {
+  if (base === null) return
   let best = Infinity
   for (let i = 0; i < 5; i++) {
     try {
@@ -54,6 +60,18 @@ async function listen() {
   let misses = 0
   for (;;) {
     try {
+      if (base === null) {
+        base = await findRoom(rooms, app)
+        closed = base === null
+        if (closed) {
+          misses = 0
+          lost = false
+          show()
+          await wait(5000)
+          continue
+        }
+        void syncClock()
+      }
       const res = await fetch(`${base}/estado?v=${version}&id=${id}`, { cache: 'no-store', signal: AbortSignal.timeout(25_000) })
       full = res.status === 503
       if (!res.ok) throw new Error(String(res.status))
@@ -65,7 +83,11 @@ async function listen() {
       lost = false
       openRun()
     } catch {
-      if (++misses >= 3) lost = true
+      if (++misses >= 3) {
+        lost = true
+        // quem começou pode ter aberto outra sala, em outro endereço
+        if (rooms && !full) base = null
+      }
       await wait(Math.min(5000, 500 * misses))
     }
     show()
@@ -176,6 +198,7 @@ const clock = (s) => {
 function message() {
   if (!canPlay) return 'Este aparelho não toca o formato do vídeo (AV1). Tente pelo Discord do computador.'
   if (full) return 'A sala está cheia.'
+  if (closed) return 'Nenhuma sala aberta. Quem começou precisa abrir a sala no ViStream.'
   if (lost) return 'Sem contato com quem começou a sessão. Tentando de novo…'
   if (!room) return 'Conectando…'
   if (!room.title) return 'Esperando quem começou abrir um vídeo.'

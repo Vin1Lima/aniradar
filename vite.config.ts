@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { cspPlugin } from './csp.ts'
+import { discordPage } from './electron/party/site.ts'
 
 // `--mode electron` e `--mode android`: builds dos apps, sem service worker (não serve dentro de app)
 export default defineConfig(({ mode }) => ({
@@ -10,8 +11,11 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     cspPlugin(),
+    mode !== 'electron' && mode !== 'android' && discordPage(mode),
     mode !== 'electron' && mode !== 'android' && VitePWA({
       registerType: 'autoUpdate',
+      // a página da atividade do Discord não faz parte do site instalado
+      workbox: { globIgnores: ['discord/**'], navigateFallbackDenylist: [/\/discord\//] },
       includeAssets: ['icon.svg', 'icon-*.png'],
       manifest: {
         name: 'ViStream',

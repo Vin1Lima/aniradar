@@ -7,8 +7,10 @@ import type { PartyState } from '../../src/lib/party.ts'
 import { Converter } from './converter.ts'
 import { probeArgs, workingEncoders } from './encoder.ts'
 import type { Encoder } from './encoder.ts'
+import config from './page/config.js?raw'
 import app from './page/app.js?raw'
 import html from './page/index.html?raw'
+import room from './page/room.js?raw'
 import sync from './page/sync.js?raw'
 import { Party } from './party.ts'
 import type { Host } from './party.ts'
@@ -18,6 +20,8 @@ const JS = 'text/javascript; charset=utf-8'
 const PAGES = {
   '/': { type: 'text/html; charset=utf-8', body: html },
   '/app.js': { type: JS, body: app },
+  '/config.js': { type: JS, body: config },
+  '/room.js': { type: JS, body: room },
   '/sync.js': { type: JS, body: sync },
 }
 
@@ -47,7 +51,7 @@ interface Options {
 }
 
 export function createParty({ dir, host, mpvPath, onState }: Options): Party {
-  const config = path.join(dir, 'vazio.yml')
+  const tunnelConfig = path.join(dir, 'vazio.yml')
   let encoders: Encoder[] | null = null
   return new Party({
     host,
@@ -59,10 +63,10 @@ export function createParty({ dir, host, mpvPath, onState }: Options): Party {
       // sobras de uma sala que não fechou direito
       await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }).catch(() => {})
       await mkdir(dir, { recursive: true })
-      await writeFile(config, '')
+      await writeFile(tunnelConfig, '')
       encoders ??= await workingEncoders(probe(mpv, dir))
       return new Converter({ dir, encoders })
     },
-    tunnel: (file, port, onExit) => openTunnel({ file, port, configFile: config, onExit }),
+    tunnel: (file, port, onExit) => openTunnel({ file, port, configFile: tunnelConfig, onExit }),
   })
 }

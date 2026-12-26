@@ -48,3 +48,13 @@ it('deu errado: diz por quê e deixa tentar de novo', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
   expect(onAction).toHaveBeenCalledWith('start')
 })
+
+it('endereço fixo: não pede para colar nada; se não deu para anotar, mostra o jeito manual', () => {
+  const { unmount } = render(<PartyMenu state={{ ...on, fixed: true }} onAction={vi.fn()} />)
+  expect(screen.queryByRole('button', { name: 'Copiar o endereço' })).toBeNull()
+  expect(screen.getByText(/comece a atividade/i)).toBeInTheDocument()
+  unmount()
+  setup({ ...on, fixed: false })
+  expect(screen.getByText(/Não consegui avisar a atividade/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Copiar o endereço' })).toBeInTheDocument()
+})

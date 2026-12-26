@@ -214,6 +214,7 @@ it('"Assistir no Discord" só aparece ligado em Minha conta, e fala com a sala d
     start: vi.fn(async () => {}),
     stop: vi.fn(async () => {}),
     copy: vi.fn(async () => {}),
+    fixed: vi.fn(async () => {}),
     onState: vi.fn(() => () => {}),
   }
   window.aniradar!.party = party

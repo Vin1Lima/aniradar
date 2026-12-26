@@ -41,12 +41,13 @@ contextBridge.exposeInMainWorld('aniradar', {
     onEvent: (cb) => listen('player:event', cb),
     onWindow: (cb) => listen('player:window', cb),
   },
-  // "Assistir no Discord", também só da janela do player
+  // "Assistir no Discord": o player abre e encerra; a janela do app anota o endereço na conta
   party: {
     state: () => ipcRenderer.invoke('party:state'),
     start: () => ipcRenderer.invoke('party:start'),
     stop: () => ipcRenderer.invoke('party:stop'),
     copy: () => ipcRenderer.invoke('party:copy'),
+    fixed: (ok) => ipcRenderer.invoke('party:fixed', ok),
     onState: (cb) => listen('party:state', cb),
   },
 })
