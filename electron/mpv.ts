@@ -4,6 +4,8 @@ import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import net from 'node:net'
 import path from 'node:path'
+import { cleanFit, hasBars, panscan } from '../src/lib/fit.ts'
+import type { Fit } from '../src/lib/fit.ts'
 import { applyProperty, INITIAL_STATE, markStarted, mpvCommand, OBSERVED } from '../src/lib/playerState.ts'
 import type { MpvTrack, PlayerCommand, PlayerState } from '../src/lib/playerState.ts'
 import { cleanSubStyle, mpvSubProps } from '../src/lib/subStyle.ts'
@@ -36,6 +38,8 @@ export interface PlayOptions {
   dub?: boolean
   /** aparência da legenda; ausente ou {}: a do mpv */
   sub?: SubStyle
+  /** quanto da tela a imagem ocupa */
+  fit?: Fit
   /** como a pessoa deixou no vídeo anterior */
   sound?: Pick<PlayerState, 'volume' | 'muted' | 'speed'>
   /** reabrindo depois de travar: as faixas e a pausa como estavam */
@@ -69,6 +73,9 @@ function soundArgs(s: PlayOptions['sound']): string[] {
     ...(s.speed !== INITIAL_STATE.speed ? [`--speed=${s.speed}`] : []),
   ]
 }
+
+/** O tamanho da janela e a proporção do vídeo: só para calcular a imagem, a tela não precisa deles. */
+const VIEW = ['osd-dimensions', 'video-out-params/aspect']
 
 export function mpvArgs(opts: PlayOptions, pipe: string): string[] {
   const embedded = opts.wid
@@ -209,6 +216,10 @@ export class MpvController {
   private watch: ReturnType<typeof setInterval> | null = null
   private unanswered = 0
   private recoveredAt = -Infinity
+  /** largura ÷ altura da janela e do vídeo, e o que já foi pedido ao mpv */
+  private screen: number | null = null
+  private video: number | null = null
+  private panscan = 0
   private opened: { mpvPath: string; opts: PlayOptions } | null = null
   private readonly send: (ev: MpvEvent) => void
   private readonly spawnFn: Spawn
@@ -234,6 +245,8 @@ export class MpvController {
     this.started = false
     this.failed = false
     this.dub = opts.dub === true
+    this.screen = this.video = null
+    this.panscan = 0
     this.subsDecided = !!opts.resume
     const pipe = `\\\\.\\pipe\\aniradar-mpv-${process.pid}-${my}`
     let proc: ChildProcess
@@ -276,7 +289,7 @@ export class MpvController {
         return
       }
       this.socket = socket
-      OBSERVED.forEach((name, i) => this.write(['observe_property', i + 1, name]))
+      ;[...OBSERVED, ...VIEW].forEach((name, i) => this.write(['observe_property', i + 1, name]))
       const sub = this.opened?.opts.sub
       if (sub && Object.keys(sub).length) this.styleSubs(sub)
     })
@@ -308,7 +321,9 @@ export class MpvController {
     } catch {
       return // linha que não é JSON
     }
-    if (msg.event === 'property-change' && msg.name) {
+    if (msg.event === 'property-change' && msg.name && VIEW.includes(msg.name)) {
+      this.look(msg.name, msg.data)
+    } else if (msg.event === 'property-change' && msg.name) {
       this.state = applyProperty(this.state, msg.name, msg.data)
       if (msg.name === 'track-list') this.decideSubtitles()
       // o vídeo pode abrir antes de o canal ligar, e aí o playback-restart já passou: "seeking" falso diz o mesmo
@@ -322,6 +337,30 @@ export class MpvController {
       const why = msg.file_error ? ` (${msg.file_error})` : ''
       this.fail(`O mpv não conseguiu abrir este vídeo${why}.`)
     }
+  }
+
+  private look(name: string, data: unknown) {
+    if (name === 'osd-dimensions') {
+      const { w, h } = (data ?? {}) as { w?: number; h?: number }
+      this.screen = w && h ? w / h : null
+    } else this.video = typeof data === 'number' && data > 0 ? data : null
+    const bars = !!this.screen && !!this.video && hasBars(this.screen, this.video)
+    if (bars !== !!this.state.bars) {
+      this.state = { ...this.state, bars }
+      this.schedule()
+    }
+    this.fitVideo()
+  }
+
+  /** Amplia (ou não) a imagem, conforme a escolha, a janela e o vídeo de agora. */
+  private fitVideo() {
+    if (!this.screen || !this.video) return
+    const value = panscan(this.opened?.opts.fit ?? 'whole', this.screen, this.video)
+    if (value === this.panscan) return
+    this.write(['set_property', 'panscan', value])
+    // com a borda cortada, a fala das legendas ASS iria junto: passa a contar da borda da tela
+    if (value > 0 !== this.panscan > 0) this.write(['set_property', 'sub-ass-force-margins', value > 0])
+    this.panscan = value
   }
 
   private markStarted() {
@@ -440,6 +479,10 @@ export class MpvController {
       // se o mpv travar e for reaberto, a escolha continua
       if (this.opened) this.opened.opts = { ...this.opened.opts, sub }
       return
+    }
+    if (cmd?.type === 'fit') {
+      if (this.opened) this.opened.opts = { ...this.opened.opts, fit: cleanFit(cmd.value) }
+      return this.fitVideo()
     }
     // o vídeo parou de chegar e a pessoa pediu "Tentar de novo": é ela que decide quantas vezes
     if (cmd?.type === 'retry') return this.reopen(true)

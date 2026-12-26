@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { desktop } from '../lib/desktop'
 import type { MpvStatus } from '../lib/desktop'
 import { formatBytes } from '../lib/feed'
+import { readFit } from '../lib/fit'
 import { streamUrl, torrentInfo } from '../lib/helper'
 import type { TorrentFile, TorrentInfo } from '../lib/helper'
 import { readPrefs } from '../lib/prefs'
@@ -220,8 +221,11 @@ export default function DesktopPlayer({
     const prefs = readPrefs(localStorage)
     const dub = prefs.ptDub ? { dub: true } : {}
     const sub = prefs.sub ? { sub: prefs.sub } : {}
+    // só o player do PC amplia a imagem
+    const fit = readFit(localStorage)
+    const image = bridge.platform !== 'android' && fit !== 'whole' ? { fit } : {}
     const who = { ...(ua ? { ua } : {}), ...(referer ? { referer } : {}), ...(hls ? { hls } : {}) }
-    bridge.mpv.play({ ...target, title, infoHash, resumeKey: title, ...(start ? { start } : {}), ...dub, ...sub, ...who }).catch((err: unknown) => {
+    bridge.mpv.play({ ...target, title, infoHash, resumeKey: title, ...(start ? { start } : {}), ...dub, ...sub, ...image, ...who }).catch((err: unknown) => {
       fail(err instanceof Error ? err.message : `Não consegui abrir o ${playerName}.`)
     })
   }, [bridge, fail, hls, infoHash, launched, mpv, noVideo, picked, playerName, referer, title, ua, url])

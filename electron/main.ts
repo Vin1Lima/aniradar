@@ -19,6 +19,7 @@ import { allowPermission, cleanParts, dropDefaultMenu, headerText, isAppUrl, pla
 import { installAfterVideo, installOnQuit, setupUpdates } from './updates.ts'
 import type { MpvEvent, PlayOptions } from './mpv.ts'
 import type { PlayerCommand } from '../src/lib/playerState.ts'
+import { cleanFit } from '../src/lib/fit.ts'
 import { cleanSubStyle } from '../src/lib/subStyle.ts'
 import type { SkipInfo } from '../src/lib/desktop.ts'
 
@@ -419,6 +420,7 @@ handle('mpv:play', async (_e, opts: PlayOptions & PlayerSession & { ua?: unknown
     logFile: path.join(app.getPath('userData'), 'mpv.log'),
     dub: opts.dub === true,
     sub: cleanSubStyle(opts.sub),
+    fit: cleanFit(opts.fit),
     userAgent: headerText(opts.ua),
     referer: playableUrl(opts.referer) ?? undefined,
   })

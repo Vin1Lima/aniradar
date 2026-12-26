@@ -67,6 +67,16 @@ it('mostra o vídeo aberto, manda comandos e guarda a posição ao fechar', asyn
   expect(resumePosition('Duna')).toBe(754)
 })
 
+it('a imagem escolhida vale já, e fica guardada para os próximos vídeos', async () => {
+  render(<Player />)
+  await screen.findByRole('heading', { name: 'Duna' })
+  act(() => pushState({ ...INITIAL_STATE, started: true, time: 5, duration: 9300, bars: true }))
+  await userEvent.click(screen.getByRole('button', { name: 'Imagem inteira. Trocar' }))
+  expect(player.command).toHaveBeenCalledWith({ type: 'fit', value: 'wide' })
+  expect(localStorage.getItem('aniradar:imagem:v1')).toBe('wide')
+  expect(screen.getByRole('button', { name: 'Imagem ampliada. Trocar' })).toBeInTheDocument()
+})
+
 it('ir para o próximo no meio guarda a posição; quase no fim, conta como visto', async () => {
   vi.mocked(player.session).mockResolvedValue({
     session: { title: 'Ep 1', resumeKey: 'Ep 1', next: 'Ep 2' },

@@ -1,5 +1,6 @@
 // Estado do player (vindo do mpv) e comandos que a tela manda. Usado pelo processo do
 // Electron, que conversa com o mpv, e pela tela do player, que só desenha e pede coisas.
+import type { Fit } from './fit.ts'
 import type { SubStyle } from './subStyle.ts'
 
 export interface MpvTrack {
@@ -42,6 +43,8 @@ export interface PlayerState {
   seeking: boolean
   /** capítulos do arquivo (o mpv só diz onde cada um começa) */
   chapters: { title?: string; time: number }[]
+  /** o vídeo não tem o formato da tela: sobram faixas, e dá para ampliar */
+  bars?: boolean
 }
 
 export const INITIAL_STATE: PlayerState = {
@@ -196,6 +199,8 @@ export type PlayerCommand =
   | { type: 'track'; kind: 'audio' | 'sub'; id: number | null }
   | { type: 'speed'; value: number }
   | { type: 'sub-delay'; value: number }
+  /** depende do tamanho da tela e do vídeo: também é com o MpvController */
+  | { type: 'fit'; value: Fit }
   /** são vários ajustes do mpv: quem trata é o MpvController */
   | { type: 'sub-style'; style: SubStyle }
   /** o vídeo parou de chegar: abrir de novo no ponto onde parou (também é com o MpvController) */

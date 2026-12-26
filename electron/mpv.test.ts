@@ -345,6 +345,57 @@ describe('MpvController', () => {
     })
   })
 
+  describe('imagem em tela larga', () => {
+    const sent = (socket: FakeSocket, name: string) =>
+      socket.written.map((w) => JSON.parse(w).command as unknown[]).filter((c) => c[0] === 'set_property' && c[1] === name).map((c) => c[2])
+    const view = (socket: FakeSocket, w: number, h: number, aspect: number) => {
+      socket.emit('data', line({ event: 'property-change', name: 'osd-dimensions', data: { w, h } }))
+      socket.emit('data', line({ event: 'property-change', name: 'video-out-params/aspect', data: aspect }))
+    }
+
+    it('amplia conforme a tela e o vídeo, e refaz a conta quando a janela muda', () => {
+      const { ctl, socket } = setup()
+      ctl.play('mpv', { url: 'u', title: 't', fit: 'fill' })
+      socket.emit('connect')
+      expect(sent(socket, 'panscan')).toEqual([])
+      view(socket, 3440, 1440, 16 / 9)
+      expect(sent(socket, 'panscan')).toEqual([1])
+      // sem isto a fala das legendas de anime (ASS) ficaria na parte cortada
+      expect(sent(socket, 'sub-ass-force-margins')).toEqual([true])
+      expect(ctl.current.bars).toBe(true)
+      view(socket, 1920, 1080, 16 / 9)
+      expect(sent(socket, 'panscan')).toEqual([1, 0])
+      expect(sent(socket, 'sub-ass-force-margins')).toEqual([true, false])
+      expect(ctl.current.bars).toBe(false)
+    })
+
+    it('sem escolha, não mexe em nada; escolhida no meio, continua se o mpv for reaberto', () => {
+      const { ctl, socket, spawnFn } = setup()
+      ctl.play('mpv', { url: 'u', title: 't', wid: '9' })
+      socket.emit('connect')
+      socket.emit('data', line({ event: 'playback-restart' }))
+      view(socket, 3440, 1440, 16 / 9)
+      expect(sent(socket, 'panscan')).toEqual([])
+      ctl.command({ type: 'fit', value: 'wide' })
+      expect(sent(socket, 'panscan')).toEqual([0.5])
+      vi.advanceTimersByTime(CHECK_MS * 4)
+      expect(spawnFn).toHaveBeenCalledTimes(2)
+      socket.written = []
+      socket.emit('connect')
+      view(socket, 3440, 1440, 16 / 9)
+      expect(sent(socket, 'panscan')).toEqual([0.5])
+    })
+
+    it('vídeo sem imagem, ou medida que não faz sentido: ignora', () => {
+      const { ctl, socket } = setup()
+      ctl.play('mpv', { url: 'u', title: 't', fit: 'fill' })
+      socket.emit('connect')
+      socket.emit('data', line({ event: 'property-change', name: 'osd-dimensions', data: { w: 0, h: 0 } }))
+      socket.emit('data', line({ event: 'property-change', name: 'video-out-params/aspect', data: null }))
+      expect(sent(socket, 'panscan')).toEqual([])
+    })
+  })
+
   describe('o mpv parou de responder no meio do vídeo', () => {
     const opts = { url: 'u1', title: 'Ep 1', wid: '9', dub: true, subFiles: ['s1'] }
     const playing = () => {

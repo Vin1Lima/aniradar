@@ -1,6 +1,7 @@
 // O que o app de desktop (Electron) expõe para a página. No site, `desktop()` é null.
 
 import type { ExtensionsAppState } from './extensions'
+import type { Fit } from './fit'
 import type { PartyState } from './party'
 import type { MpvTrack, PlayerCommand, PlayerState } from './playerState'
 import type { SkipPart } from './skip'
@@ -105,8 +106,8 @@ export interface DesktopBridge {
     choose(): Promise<MpvStatus>
     /** abre o player já mostrando o carregamento, antes de o vídeo estar pronto */
     prepare(session: PlayerSession): Promise<void>
-    /** dub: começar no áudio em português (opção "Preferir dublado"); sub: aparência da legenda */
-    play(opts: { url: string; title: string; subFiles?: string[]; infoHash?: string; resumeKey?: string; start?: number; dub?: boolean; sub?: SubStyle; ua?: string; referer?: string; hls?: boolean }): Promise<void>
+    /** dub: começar no áudio em português (opção "Preferir dublado"); sub: aparência da legenda; fit: a imagem na tela */
+    play(opts: { url: string; title: string; subFiles?: string[]; infoHash?: string; resumeKey?: string; start?: number; dub?: boolean; sub?: SubStyle; fit?: Fit; ua?: string; referer?: string; hls?: boolean }): Promise<void>
     /** chegam depois do pedido de tocar, para não atrasar o vídeo */
     parts?(info: SkipInfo): Promise<void>
     stop(): Promise<void>

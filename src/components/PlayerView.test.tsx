@@ -246,6 +246,25 @@ it('controles somem com o vídeo tocando e o mouse parado', () => {
   }
 })
 
+it('com faixas na tela, o botão e a tecla Z trocam a imagem e dizem qual ficou', async () => {
+  const onFit = vi.fn()
+  const { rerender, ...props } = setup({ state: { ...playing, bars: true }, fit: 'whole', onFit })
+  await userEvent.click(screen.getByRole('button', { name: 'Imagem inteira. Trocar' }))
+  expect(onFit).toHaveBeenLastCalledWith('wide')
+  rerender(<PlayerView {...props} fit="wide" />)
+  expect(screen.getByRole('status')).toHaveTextContent('Imagem ampliada')
+  fireEvent.keyDown(window, { key: 'z' })
+  expect(onFit).toHaveBeenLastCalledWith('fill')
+})
+
+it('sem faixas não há o que ampliar: sem botão, e a tecla não faz nada', () => {
+  const onFit = vi.fn()
+  setup({ fit: 'fill', onFit })
+  expect(screen.queryByRole('button', { name: /Imagem/ })).toBeNull()
+  fireEvent.keyDown(window, { key: 'z' })
+  expect(onFit).not.toHaveBeenCalled()
+})
+
 it('mostra a versão escolhida e o aviso de troca de versão', () => {
   setup({ detail: 'Torrentio · Duna 2021 1080p', notice: '“A” não começou a tocar. Tentando a próxima: “B”.' })
   expect(screen.getByText('Torrentio · Duna 2021 1080p')).toBeInTheDocument()

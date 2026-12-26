@@ -1715,6 +1715,25 @@ html.player-page #root {
   color: #fff;
   user-select: none;
   --scrim: rgba(5, 9, 12, 0.82);
+  /* monitor grande visto de longe: tudo cresce junto. O vw e o vh crescem com o zoom, então são divididos por ele */
+  --grow: 1;
+  --vw: calc(1vw / var(--grow));
+  --vh: calc(1vh / var(--grow));
+  zoom: var(--grow);
+  /* tela larga (21:9, 32:9): os controles ficam na área de uma tela 16:9, no meio, e não espalhados pelos cantos */
+  --side: max(20px, min((100 * var(--vw) - 177.78 * var(--vh)) / 2, (100 * var(--vw) - 900px) / 2));
+}
+
+@media (min-height: 1300px) {
+  .vplayer {
+    --grow: 1.15;
+  }
+}
+
+@media (min-height: 1700px) {
+  .vplayer {
+    --grow: 1.5;
+  }
 }
 
 .vplayer.vp-started {
@@ -1738,7 +1757,7 @@ html.player-page #root {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 8px 40px 12px;
+  padding: 10px 8px 40px calc(var(--side) - 8px);
   background: linear-gradient(var(--scrim), transparent);
   -webkit-app-region: drag;
   transition: opacity 0.25s;
@@ -1766,7 +1785,7 @@ html.player-page #root {
   position: absolute;
   top: 76px;
   left: 50%;
-  max-width: min(640px, 90vw);
+  max-width: min(640px, 90 * var(--vw));
   margin: 0;
   padding: 9px 14px;
   border-left: 3px solid var(--accent);
@@ -1818,7 +1837,7 @@ html.player-page #root {
 .vp-bottom {
   position: absolute;
   inset: auto 0 0;
-  padding: 48px 20px 12px;
+  padding: 48px var(--side) 12px;
   background: linear-gradient(transparent, var(--scrim));
   transition: opacity 0.25s;
 }
@@ -1999,7 +2018,7 @@ html.player-page #root {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  max-width: min(520px, 90vw);
+  max-width: min(520px, 90 * var(--vw));
   text-align: center;
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -2060,7 +2079,7 @@ html.player-page #root {
   /* acima do rodapé dos controles, que é mais alto que o desenho dele e tomaria o clique */
   z-index: 1;
   bottom: 104px;
-  left: 24px;
+  left: calc(var(--side) + 4px);
   display: flex;
   align-items: center;
   gap: 14px;
@@ -2094,7 +2113,7 @@ html.player-page #root {
   align-items: center;
   gap: 10px;
   width: max-content;
-  max-width: calc(100vw - 40px);
+  max-width: calc(100 * var(--vw) - 40px);
   padding: 12px 14px;
   border-left: 3px solid var(--accent);
   border-radius: 6px;
@@ -2122,13 +2141,13 @@ html.player-page #root {
 .vp-menu {
   position: absolute;
   z-index: 2;
-  right: 20px;
+  right: var(--side);
   bottom: 96px;
   display: grid;
   grid-template-columns: minmax(180px, 1fr) minmax(200px, 1.2fr);
   gap: 6px 22px;
-  max-width: calc(100vw - 40px);
-  max-height: calc(100vh - 170px);
+  max-width: calc(100 * var(--vw) - 40px);
+  max-height: calc(100 * var(--vh) - 170px);
   overflow-y: auto;
   padding: 16px 18px;
   border-radius: 12px;
@@ -2372,7 +2391,7 @@ html.player-page #root {
 .vp-skip {
   position: absolute;
   z-index: 1;
-  right: 20px;
+  right: var(--side);
   bottom: 104px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
 }
@@ -2381,12 +2400,12 @@ html.player-page #root {
 .vp-upnext {
   position: absolute;
   z-index: 1;
-  right: 20px;
+  right: var(--side);
   bottom: 104px;
   display: flex;
   align-items: center;
   gap: 14px;
-  max-width: min(460px, calc(100vw - 40px));
+  max-width: min(460px, calc(100 * var(--vw) - 40px));
   padding: 12px 8px 12px 16px;
   border-radius: 10px;
   background: rgba(13, 24, 33, 0.95);

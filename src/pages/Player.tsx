@@ -3,6 +3,8 @@ import type { PartyAction } from '../components/PartyMenu'
 import PlayerView from '../components/PlayerView'
 import { desktop } from '../lib/desktop'
 import type { PlayerSession, PlayerWindowAction, PlayerWindowState, SkipInfo } from '../lib/desktop'
+import { readFit, saveFit } from '../lib/fit'
+import type { Fit } from '../lib/fit'
 import { torrentInfo } from '../lib/helper'
 import type { TorrentInfo } from '../lib/helper'
 import { INITIAL_STATE, reachedEnd } from '../lib/playerState'
@@ -27,6 +29,7 @@ export default function Player() {
   const [torrent, setTorrent] = useState<TorrentInfo | null>(null)
   const [skip, setSkip] = useState<SkipInfo | null>(null)
   const [prefs, savePrefs] = usePrefs()
+  const [fit, setFit] = useState(() => readFit(localStorage))
   const partyBridge = desktop()?.party
   const [party, setParty] = useState<PartyState>(PARTY_OFF)
   const stateRef = useRef(state)
@@ -153,6 +156,11 @@ export default function Player() {
     savePrefs(withSubStyle(prefs, style))
     onCommand({ type: 'sub-style', style })
   }
+  const onFit = (value: Fit) => {
+    setFit(value)
+    saveFit(localStorage, value)
+    onCommand({ type: 'fit', value })
+  }
   const onNext = useCallback(() => {
     // nos créditos ou quase no fim, conta como visto; antes disso, a posição fica guardada
     const s = stateRef.current
@@ -193,6 +201,8 @@ export default function Player() {
       autoSkip={prefs.skipAuto}
       subStyle={prefs.sub}
       onSubStyle={onSubStyle}
+      fit={fit}
+      onFit={onFit}
       party={partyBridge && (prefs.discord || party.status !== 'off') ? party : undefined}
       onParty={onParty}
       onPartyAnswer={(number, ok) => void partyBridge?.answer(number, ok)}

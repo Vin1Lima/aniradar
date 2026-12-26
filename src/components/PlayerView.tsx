@@ -3,6 +3,8 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from
 import { trackLabel } from '../lib/desktop'
 import type { PlayerWindowAction, PlayerWindowState } from '../lib/desktop'
 import { formatBytes } from '../lib/feed'
+import { FIT_LABEL, nextFit } from '../lib/fit'
+import type { Fit } from '../lib/fit'
 import type { TorrentInfo } from '../lib/helper'
 import { formatTime, MAX_VOLUME, reachedEnd, SPEEDS } from '../lib/playerState'
 import type { PlayerCommand, PlayerState, TimeRange } from '../lib/playerState'
@@ -20,6 +22,7 @@ export const IDLE_MS = 2800
 const CLICK_MS = 220
 const RESUME_TOAST_MS = 9000
 const SKIPPED_TOAST_MS = 5000
+const FIT_TOAST_MS = 1800
 const NO_PARTS: FittedPart[] = []
 const SKIPPED: Record<SkipKind, [done: string, undo: string]> = {
   intro: ['Abertura pulada', 'Ver a abertura'],
@@ -54,6 +57,9 @@ interface Props {
   /** aparência da legenda; sem onSubStyle o menu não oferece */
   subStyle?: SubStyle
   onSubStyle?: (style: SubStyle) => void
+  /** quanto da tela a imagem ocupa; o botão só aparece quando sobram faixas (state.bars) */
+  fit?: Fit
+  onFit?: (fit: Fit) => void
   /** a sala dos amigos; ausente: sem o botão */
   party?: PartyState
   onParty?: (action: PartyAction) => void
@@ -124,6 +130,14 @@ const TracksIcon = () => (
   <Icon>
     <rect x="3" y="5" width="18" height="14" rx="2.5" />
     <path d="M7 11.5h3M12.5 11.5H17M7 15h6M15.5 15H17" />
+  </Icon>
+)
+/** as setas empurram a imagem para as bordas; cheia, o quadro fica pintado */
+const FitIcon = ({ fit }: { fit: Fit }) => (
+  <Icon>
+    <rect x="2.5" y="6" width="19" height="12" rx="2" fill={fit === 'fill' ? 'currentColor' : 'none'} />
+    {fit === 'whole' && <path d="M7.5 6v12M16.5 6v12" />}
+    {fit === 'wide' && <path d="M5.5 6v12M18.5 6v12" />}
   </Icon>
 )
 const PartyIcon = () => (
@@ -371,6 +385,8 @@ export default function PlayerView({
   autoSkip,
   subStyle,
   onSubStyle,
+  fit = 'whole',
+  onFit,
   party,
   onParty,
   onPartyAnswer,
@@ -383,6 +399,7 @@ export default function PlayerView({
   const toggleMenu = (name: 'tracks' | 'party') => setMenu((m) => (m === name ? null : name))
   const [toast, setToast] = useState(false)
   const [showNotice, setShowNotice] = useState(!!notice)
+  const [fitToast, setFitToast] = useState(false)
   // aviso do próximo: dispensado pelo usuário, e a contagem no fim
   const [dismissed, setDismissed] = useState(false)
   const [countdown, setCountdown] = useState<number | null>(null)
@@ -420,6 +437,17 @@ export default function PlayerView({
     const t = setTimeout(() => setShowNotice(false), RESUME_TOAST_MS)
     return () => clearTimeout(t)
   }, [notice])
+
+  const changeFit = useCallback(() => {
+    if (!state.bars || !onFit) return
+    onFit(nextFit(fit))
+    setFitToast(true)
+  }, [fit, onFit, state.bars])
+  useEffect(() => {
+    if (!fitToast) return
+    const t = setTimeout(() => setFitToast(false), FIT_TOAST_MS)
+    return () => clearTimeout(t)
+  }, [fitToast, fit])
 
   // o mpv também diz "fim" quando o vídeo deixa de chegar no meio: só é o fim com o tempo no fim
   const over = reachedEnd(state)
@@ -500,6 +528,7 @@ export default function PlayerView({
         ArrowDown: () => setVolume(Math.max(0, volume - 5)),
         m: () => onCommand({ type: 'mute', value: !state.muted }),
         f: () => onWindow('fullscreen'),
+        z: changeFit,
         // sem o menu do Electron o F11 chega aqui: vale o mesmo que o F, pelo caminho que o app acompanha
         F11: () => onWindow('fullscreen'),
         Escape: () => (menu ? setMenu(null) : win.fullscreen && onWindow('exit-fullscreen')),
@@ -516,7 +545,7 @@ export default function PlayerView({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [creditsEnd, part, hasNext, menu, onClose, onCommand, onNext, onWindow, poke, setVolume, state.muted, volume, win.fullscreen])
+  }, [changeFit, creditsEnd, part, hasNext, menu, onClose, onCommand, onNext, onWindow, poke, setVolume, state.muted, volume, win.fullscreen])
 
   const loading = !error && !state.ended && (!state.started || state.buffering)
   // com erro o mpv já não desenha nada (fechou): sem o fundo escuro, a janela transparente mostraria a área de trabalho
@@ -710,10 +739,17 @@ export default function PlayerView({
         </div>
       )}
 
-      {showNotice && notice && (
+      {fitToast ? (
         <p className="vp-notice" role="status">
-          {notice}
+          {FIT_LABEL[fit]}
         </p>
+      ) : (
+        showNotice &&
+        notice && (
+          <p className="vp-notice" role="status">
+            {notice}
+          </p>
+        )
       )}
 
       {menu === 'tracks' && <TracksMenu state={state} subStyle={subStyle} onSubStyle={onSubStyle} onCommand={onCommand} />}
@@ -785,6 +821,11 @@ export default function PlayerView({
             <span className="vp-stats" title="Peers e velocidade do torrent">
               {torrent.numPeers} {torrent.numPeers === 1 ? 'peer' : 'peers'} · {formatBytes(torrent.downloadSpeed)}/s
             </span>
+          )}
+          {state.bars && onFit && (
+            <button className="vp-btn" aria-label={`${FIT_LABEL[fit]}. Trocar`} title={`${FIT_LABEL[fit]}. Trocar (Z)`} onClick={changeFit}>
+              <FitIcon fit={fit} />
+            </button>
           )}
           {party && onParty && (
             <button
