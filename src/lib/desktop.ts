@@ -84,7 +84,7 @@ export interface PartyBridge {
   fixed(ok: boolean): Promise<void>
   /** deixa entrar, ou não, a atividade com este número */
   answer(number: number, ok: boolean): Promise<void>
-  /** copia o endereço da sala */
+  /** copia o link dos convidados */
   copy(): Promise<void>
   onState(cb: (s: PartyState) => void): () => void
 }
@@ -115,7 +115,7 @@ export interface DesktopBridge {
     onEvent(cb: (ev: MpvEvent) => void): () => void
   }
   player: PlayerBridge
-  /** só no PC: a sala "Assistir no Discord" */
+  /** só no PC: a sala "Assistir com amigos" */
   party?: PartyBridge
   /** só no app instalado de versões com atualização automática */
   updates?: {

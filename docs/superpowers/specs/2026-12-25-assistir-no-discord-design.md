@@ -48,7 +48,8 @@ O que essa pessoa faz no player (tocar, pausar, avançar, trocar de vídeo, áud
 - O aviso do Supabase sobre `sala_aberta` ser aberta a visitantes é esperado: quem está na atividade não tem conta.
 - A Política de privacidade cita a sala, e "Baixar meus dados" traz a linha dela. Como é opcional e nasce desligado,
   `TERMS_VERSION` não mudou.
-- Falta publicar e, depois, trocar as linhas `/` e `/conta` do portal pelos endereços definitivos.
+- Publicado na 0.11.0 e confirmado no Discord com a conta, o Supabase e a página do site (25/12/2026). O painel
+  não tem mais o jeito manual: sem o Application ID, diz o que falta em vez de mandar mexer no portal.
 
 ## Quem pode entrar (aprovado em 25/12/2026)
 - O código do aplicativo é público, então achar a sala não basta: `electron/party/door.ts` só libera nome e vídeo
@@ -58,3 +59,13 @@ O que essa pessoa faz no player (tocar, pausar, avançar, trocar de vídeo, áud
 - O número de 4 dígitos é sorteado no PC, para ninguém escolher o de outra atividade.
 - A resposta vale até a sala fechar. Recusada, a atividade só volta a pedir se for aberta de novo no Discord.
 - Limites: até 5 pedidos por vez; quem foi aceito pode repassar o acesso enquanto a sala estiver aberta.
+
+## Link para o navegador (aprovado em 26/12/2026; ainda não publicado)
+- O recurso passa a se chamar "Assistir com amigos". A sala dá um link que abre no navegador, sem Discord, conta ou
+  Application ID; a atividade do Discord continua como opção.
+- O link é `https://<túnel>.trycloudflare.com/#<chave>`. A chave (`Door.key`, 18 bytes sorteados) vale só para aquela
+  sala, e quem a tem entra sem pedir. Depois do `#`, ela não vai no pedido da página. Sem a chave, a página pede
+  permissão com número, como antes.
+- Quem recebe o link pode repassar. O limite de 20 pessoas vale para todos.
+- A página ganhou tela cheia: botão, dois cliques no vídeo ou tecla F.
+- iPhone: fora por enquanto. A página usa MediaSource e AV1; atender exigiria outra conversão (H.264).

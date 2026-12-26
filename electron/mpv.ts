@@ -124,14 +124,17 @@ export interface FindDeps {
   listDir: (dir: string) => string[]
   /** caminho escolhido pelo usuário e salvo nas configurações */
   saved?: string | null
+  /** o que veio com o ViStream */
+  bundled?: string
 }
 
-/** Procura o mpv.exe: escolhido pelo usuário, variável ANIRADAR_MPV, PATH, winget, scoop e Arquivos de Programas. */
-export function findMpv({ env, exists, listDir, saved }: FindDeps): string | null {
+/** Procura o mpv.exe: escolhido pelo usuário, variável ANIRADAR_MPV, o que veio com o ViStream, PATH, winget, scoop e Arquivos de Programas. */
+export function findMpv({ env, exists, listDir, saved, bundled }: FindDeps): string | null {
   const win = path.win32
   const candidates: string[] = []
   if (saved) candidates.push(saved)
   if (env.ANIRADAR_MPV) candidates.push(env.ANIRADAR_MPV)
+  if (bundled) candidates.push(bundled)
   for (const dir of (env.PATH ?? env.Path ?? '').split(';').filter(Boolean)) {
     candidates.push(win.join(dir, 'mpv.exe'))
   }

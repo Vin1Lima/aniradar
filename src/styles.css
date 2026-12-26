@@ -2084,7 +2084,7 @@ html.player-page #root {
   text-decoration: underline;
 }
 
-/* pedido para entrar na sala do Discord */
+/* pedido para entrar na sala */
 .vp-ask {
   position: absolute;
   z-index: 3;
@@ -2241,7 +2241,7 @@ html.player-page #root {
   font-weight: 650;
 }
 
-/* sala do Discord */
+/* sala com amigos */
 .vp-btn.vp-on {
   color: var(--accent);
 }
@@ -2257,29 +2257,16 @@ html.player-page #root {
   margin: 0;
 }
 
-.vp-party a {
-  color: var(--accent);
-}
-
-.vp-party ol {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding-left: 1.3em;
-}
-
-.vp-party code {
-  padding: 9px 11px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-
 .party-setup {
-  display: grid;
-  gap: 10px;
   max-width: 640px;
+}
+
+.party-setup > * + * {
+  margin-top: 10px;
+}
+
+.party-setup summary {
+  cursor: pointer;
 }
 
 .party-setup table {

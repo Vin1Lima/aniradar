@@ -1,4 +1,4 @@
-// A sala "Assistir no Discord": junta o player, a conversão, o servidor e o túnel.
+// A sala "Assistir com amigos": junta o player, a conversão, o servidor e o túnel.
 import type { AddressInfo } from 'node:net'
 import { PARTY_OFF } from '../../src/lib/party.ts'
 import type { PartyState } from '../../src/lib/party.ts'
@@ -116,9 +116,9 @@ export class Party {
     }
     try {
       const file = deps.cloudflared()
-      if (!file) throw new Error('Falta o programa cloudflared, da Cloudflare. É ele que leva o vídeo do seu PC até o Discord.')
+      if (!file) throw new Error('Não achei o cloudflared, que vem com o ViStream e leva o vídeo do seu PC até os seus amigos. Instale o ViStream de novo; se continuar, veja se o antivírus bloqueou esse arquivo.')
       const mpvPath = await deps.mpvPath()
-      if (!mpvPath) throw new Error('Não achei o mpv, que toca e converte o vídeo.')
+      if (!mpvPath) throw new Error('Não achei o mpv, que vem com o ViStream e prepara o vídeo. Instale o ViStream de novo; se continuar, veja se o antivírus bloqueou esse arquivo.')
       const ready = await deps.converter(mpvPath)
       conv = ready
       if (my !== this.turn) return undo()
@@ -135,7 +135,8 @@ export class Party {
       const address = await tunnel.address
       if (my !== this.turn) return undo()
       this.room = { mpvPath, conv: ready, http: srv, tunnel }
-      this.set({ status: 'on', address, viewers: 0, video: 'none' })
+      // depois do #, a chave não vai nos pedidos ao servidor nem fica no registro de ninguém pelo caminho
+      this.set({ status: 'on', address, link: `https://${address}/#${this.door.key}`, viewers: 0, video: 'none' })
       this.usedAt = Date.now()
       this.timer = setInterval(() => this.tick(), TICK_MS)
     } catch (err) {

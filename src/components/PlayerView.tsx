@@ -54,7 +54,7 @@ interface Props {
   /** aparência da legenda; sem onSubStyle o menu não oferece */
   subStyle?: SubStyle
   onSubStyle?: (style: SubStyle) => void
-  /** a sala do Discord; ausente: sem o botão */
+  /** a sala dos amigos; ausente: sem o botão */
   party?: PartyState
   onParty?: (action: PartyAction) => void
   onPartyAnswer?: (number: number, ok: boolean) => void
@@ -789,9 +789,9 @@ export default function PlayerView({
           {party && onParty && (
             <button
               className={`vp-btn${party.status === 'on' ? ' vp-on' : ''}`}
-              aria-label="Assistir no Discord"
+              aria-label="Assistir com amigos"
               aria-expanded={menu === 'party'}
-              title="Assistir no Discord"
+              title="Assistir com amigos"
               onClick={() => toggleMenu('party')}
             >
               <PartyIcon />

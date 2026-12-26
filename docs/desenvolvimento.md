@@ -42,7 +42,8 @@ conexões e pede primeiro o começo e o fim do arquivo (onde ficam o cabeçalho 
 O mpv guarda até 512 MB à frente e, quando trava por falta de dados, só volta com alguns segundos
 guardados.
 
-1. Instale o mpv (uma vez): `winget install shinchiro.mpv`
+1. Instale o mpv e o cloudflared (uma vez): `winget install shinchiro.mpv` e `winget install Cloudflare.cloudflared`.
+   O instalador leva cópias deles (`node scripts/programas.mjs`), só se forem as versões conferidas no script.
 2. Rode o app sem instalar: `npm run app`
 3. Ou gere o instalador: `npm run dist` → `release/ViStream-Setup-<versão>.exe`
 

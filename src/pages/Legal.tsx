@@ -33,7 +33,7 @@ function Privacy() {
           de cada anime e série, os add-ons e os feeds que você adicionou e as suas preferências (como preferir dublado).
         </li>
         <li>
-          <strong>Sala do Discord:</strong> só se você ligar Assistir no Discord. O código do seu aplicativo do Discord fica
+          <strong>Sala com amigos:</strong> só se você usar a sala pela atividade do Discord. O código do seu aplicativo do Discord fica
           nas suas preferências. Enquanto a sala está aberta, a conta guarda também o endereço dela e a hora. Ao encerrar,
           apagamos. Se o app fechar antes disso, o endereço deixa de valer em 10 minutos e é apagado quando você encerrar
           a próxima sala.
@@ -77,8 +77,9 @@ function Privacy() {
       </p>
 
       <p>
-        Assistir no Discord também é opcional. Com a sala aberta, o nome e o vídeo saem do seu computador e passam pela
-        Cloudflare e pelo Discord até quem você deixar entrar. Eles recebem o endereço IP de quem participa. O ViStream
+        Assistir com amigos também é opcional. Com a sala aberta, o nome e o vídeo saem do seu computador e passam pela
+        Cloudflare até quem tem o link da sala. Pela atividade do Discord, passam pela Cloudflare e pelo Discord até quem
+        você deixar entrar. Eles recebem o endereço IP de quem participa. O ViStream
         não guarda quem assistiu nem o que foi visto na sala.
       </p>
 
@@ -148,6 +149,17 @@ function Terms() {
       <p>
         Os catálogos, os add-ons e os feeds são de terceiros, com regras próprias. Não controlamos o que eles mostram e não
         respondemos por eles.
+      </p>
+
+      <h2>Programas incluídos</h2>
+      <p>
+        No Windows, o ViStream vem com dois programas livres, sem mudanças: o <a href="https://mpv.io" target="_blank" rel="noreferrer">mpv</a>,
+        que toca os vídeos (licença GNU GPL), e o{' '}
+        <a href="https://github.com/cloudflare/cloudflared" target="_blank" rel="noreferrer">
+          cloudflared
+        </a>
+        , que abre a sala com amigos (licença Apache 2.0). Os textos das licenças e os endereços do código-fonte ficam na
+        pasta <code>resources\licencas</code>, onde o ViStream foi instalado.
       </p>
 
       <h2>Sem garantia</h2>

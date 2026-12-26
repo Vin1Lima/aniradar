@@ -155,11 +155,13 @@ it('vídeo direto abre no mpv na hora; Parar fecha o mpv', async () => {
   expect(onStop).toHaveBeenCalled()
 })
 
-it('sem mpv ensina a instalar e deixa escolher o mpv.exe', async () => {
+it('sem o mpv que vem junto: diz o que fazer, ensina a instalar e deixa escolher o mpv.exe', async () => {
   bridge = makeBridge(false)
   window.aniradar = bridge
   render(<DesktopPlayer title="Ep 1" url="https://cdn.test/ep1.mkv" onStop={() => {}} />)
   expect(await screen.findByText('winget install shinchiro.mpv')).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('Instale o ViStream de novo')
+  expect(screen.getByRole('alert')).toHaveTextContent('antivírus')
   expect(bridge.mpv.play).not.toHaveBeenCalled()
   expect(bridge.mpv.prepare).not.toHaveBeenCalled()
   await userEvent.click(screen.getByRole('button', { name: 'Escolher o mpv.exe…' }))

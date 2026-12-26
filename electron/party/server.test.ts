@@ -86,3 +86,11 @@ it('quem não foi aceito não recebe nem o nome do filme nem o vídeo', async ()
   expect(await ask()).toEqual({ refused: true })
   expect(await fetch(`${base}/estado?v=&id=estranho1`).then((r) => r.json())).toEqual({ refused: true })
 })
+
+it('quem abre pelo link assiste sem pedir, e cada convidado conta como uma pessoa', async () => {
+  for (const id of ['convidado1', 'convidado2']) {
+    expect(await fetch(`${base}/estado?v=&id=${id}&g=${door.key}`).then((r) => r.json())).toMatchObject({ title: 'Sintel' })
+  }
+  expect(await (await fetch(`${base}/v/1/init.mp4?g=${door.key}`)).text()).toBe('inicio')
+  expect(party.viewers(Date.now())).toBe(2)
+})

@@ -18,7 +18,7 @@ it('só aparece no app do PC, desligada, e guarda sem apagar o resto', async () 
   localStorage.setItem(PREFS_KEY, JSON.stringify({ ptDub: true }))
   window.aniradar = { desktop: true, party: {} } as DesktopBridge
   render(<PartyToggle />)
-  const box = screen.getByRole('checkbox', { name: 'Assistir no Discord (em teste)' })
+  const box = screen.getByRole('checkbox', { name: 'Assistir com amigos (em teste)' })
   expect(box).not.toBeChecked()
   await userEvent.click(box)
   expect(box).toBeChecked()

@@ -1,10 +1,12 @@
-// "Assistir no Discord": o que a janela do player sabe da sala aberta pelo app do PC.
+// "Assistir com amigos": o que a janela do player sabe da sala aberta pelo app do PC.
 
 export interface PartyState {
   status: 'off' | 'starting' | 'on' | 'error'
-  /** só o nome, sem https:// (é assim que o portal do Discord pede) */
+  /** só o nome, sem https:// */
   address?: string
-  /** pessoas com a Atividade aberta agora */
+  /** o link inteiro dos convidados, com a chave da sala: quem tem, entra */
+  link?: string
+  /** pessoas com a página ou a atividade aberta agora */
   viewers: number
   /** o vídeo que vai para elas; "slow": a conversão não alcança o player */
   video: 'none' | 'preparing' | 'ready' | 'slow' | 'failed'

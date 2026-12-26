@@ -18,6 +18,12 @@ it('acha o cloudflared no PATH e na pasta do instalador', () => {
   expect(findCloudflared({}, () => false)).toBeNull()
 })
 
+it('usa primeiro o cloudflared que veio com o ViStream', () => {
+  const bundled = 'C:\\ViStream\\resources\\programas\\cloudflared.exe'
+  expect(findCloudflared({ PATH: 'C:\\a' }, () => true, bundled)).toBe(bundled)
+  expect(findCloudflared({ PATH: 'C:\\a' }, (f) => f !== bundled, bundled)).toBe('C:\\a\\cloudflared.exe')
+})
+
 it('só entrega o endereço depois de o túnel ligar', async () => {
   const f = fake()
   const got = vi.fn()

@@ -105,6 +105,11 @@ async function saveSettings(patch: { mpvPath?: string }) {
   await writeFile(settingsFile(), JSON.stringify(next, null, 2))
 }
 
+/** Os programas que vêm no instalador (scripts/programas.mjs). */
+const bundled = (file: string) => path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'programas', file)
+// o mpv precisa do vulkan-1.dll, que falta em PC sem driver da placa de vídeo: por último, vale o que vem com o Electron
+process.env.PATH = `${process.env.PATH ?? ''};${path.dirname(process.execPath)}`
+
 async function locateMpv(): Promise<string | null> {
   const { mpvPath } = await readSettings()
   return findMpv({
@@ -112,6 +117,7 @@ async function locateMpv(): Promise<string | null> {
     exists: existsSync,
     listDir: (dir) => readdirSync(dir),
     saved: mpvPath && existsSync(mpvPath) ? mpvPath : null,
+    bundled: bundled('mpv.exe'),
   })
 }
 
@@ -124,11 +130,12 @@ const mpv = new MpvController((ev: MpvEvent) => {
   }
 })
 
-// "Assistir no Discord": só abre quando a pessoa pede, no player
+// "Assistir com amigos": só abre quando a pessoa pede, no player
 const party = createParty({
   dir: path.join(app.getPath('temp'), 'vistream-sala'),
   host: () => ({ state: mpv.current, opts: mpv.source }),
   mpvPath: locateMpv,
+  cloudflared: bundled('cloudflared.exe'),
   onState: (s) => {
     player?.webContents.send('party:state', s)
     win?.webContents.send('party:state', s)
@@ -448,8 +455,8 @@ handle('party:answer', (e, number, ok) => {
 })
 handle('party:fixed', (_e, ok) => party.setFixed(ok === true))
 handle('party:copy', (e) => {
-  const { address } = party.current
-  if (fromPlayer(e) && address) clipboard.writeText(address)
+  const { link } = party.current
+  if (fromPlayer(e) && link) clipboard.writeText(link)
 })
 handle('player:window', (e, action: string) => {
   const p = player

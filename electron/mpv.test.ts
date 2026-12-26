@@ -124,6 +124,14 @@ describe('findMpv', () => {
     const exe = 'C:\\Program Files\\MPV Player\\mpv.exe'
     expect(findMpv({ ...base, env: { ProgramFiles: 'C:\\Program Files' }, exists: (f) => f === exe })).toBe(exe)
   })
+  it('usa o que veio com o ViStream antes dos instalados no PC, mas depois do escolhido pela pessoa', () => {
+    const bundled = 'C:\\ViStream\\resources\\programas\\mpv.exe'
+    const env = { PATH: 'C:\\tools', ProgramFiles: 'C:\\Program Files' }
+    expect(findMpv({ ...base, env, bundled, exists: () => true })).toBe(bundled)
+    expect(findMpv({ ...base, env, bundled, saved: 'D:\\mpv\\mpv.exe', exists: () => true })).toBe('D:\\mpv\\mpv.exe')
+    // o antivírus pode ter apagado: vale o do PC
+    expect(findMpv({ ...base, env, bundled, exists: (f) => f !== bundled })).toBe('C:\\tools\\mpv.exe')
+  })
   it('sem mpv devolve null', () => {
     expect(findMpv({ ...base, env: { PATH: 'C:\\x' }, exists: () => false })).toBeNull()
   })

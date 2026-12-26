@@ -51,3 +51,14 @@ it('identificador estranho ou gente demais pedindo: não entra na fila', () => {
   expect(d.ask('mais-um', 0)).toBe('full')
   expect(d.asking(0)).toHaveLength(MAX_ASKING)
 })
+
+it('a chave do link entra direto, só vale nesta sala e não é fácil de adivinhar', () => {
+  const d = new Door()
+  expect(d.key).toMatch(/^[\w-]{22,}$/)
+  expect(d.isIn(d.key)).toBe(true)
+  expect(d.ask(d.key, 0)).toBe('in')
+  expect(d.asking(0)).toEqual([])
+  const other = new Door()
+  expect(other.key).not.toBe(d.key)
+  expect(other.isIn(d.key)).toBe(false)
+})

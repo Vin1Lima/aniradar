@@ -1,11 +1,16 @@
-// O túnel temporário da Cloudflare, que dá um endereço https para a sala. Usa o cloudflared já instalado.
+// O túnel temporário da Cloudflare, que dá um endereço https para a sala. Usa o cloudflared que vem com o ViStream.
 import { spawn as nodeSpawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import path from 'node:path'
 
 const win = path.win32
 
-export function findCloudflared(env: Record<string, string | undefined>, exists: (file: string) => boolean): string | null {
+export function findCloudflared(
+  env: Record<string, string | undefined>,
+  exists: (file: string) => boolean,
+  bundled?: string,
+): string | null {
+  if (bundled && exists(bundled)) return bundled
   const dirs = (env.PATH ?? env.Path ?? '').split(';').filter(Boolean)
   for (const base of [env['ProgramFiles(x86)'], env.ProgramFiles]) if (base) dirs.push(win.join(base, 'cloudflared'))
   if (env.LOCALAPPDATA) dirs.push(win.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links'))

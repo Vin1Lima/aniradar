@@ -1,6 +1,7 @@
 // A porta da sala: o endereço pode ser achado por qualquer um, então só assiste quem a pessoa que começou deixar.
+// O link dos convidados leva a chave da sala: quem tem o link entra sem pedir.
 // Quem está na mesma atividade do Discord tem o mesmo identificador, e uma resposta vale para todos eles.
-import { randomInt } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 
 /** Pedidos ao mesmo tempo: mais que isso é alguém enchendo a fila. */
 export const MAX_ASKING = 5
@@ -15,16 +16,18 @@ interface Asking {
 }
 
 export class Door {
+  /** vai no link dos convidados; outra a cada sala */
+  readonly key = randomBytes(18).toString('base64url')
   private accepted = new Set<string>()
   private refused = new Set<string>()
   private waiting = new Map<string, Asking>()
 
   isIn(group: string): boolean {
-    return this.accepted.has(group)
+    return group === this.key || this.accepted.has(group)
   }
 
   ask(group: string, now: number): Answer {
-    if (this.accepted.has(group)) return 'in'
+    if (this.isIn(group)) return 'in'
     if (!/^[\w-]{6,200}$/.test(group) || this.refused.has(group)) return 'refused'
     this.forget(now)
     const mine = this.waiting.get(group)

@@ -199,3 +199,13 @@ it('mostra quem quer entrar, e a resposta vale até a sala fechar', async () => 
   await party.start()
   expect(await ask()).toEqual({ wait: expect.any(Number) })
 })
+
+it('dá um link com a chave da sala; fechou, some, e a próxima sala tem outra', async () => {
+  await party.start()
+  const first = last.link
+  expect(first).toMatch(/^https:\/\/a-b\.trycloudflare\.com\/#[\w-]{22,}$/)
+  party.stop()
+  expect(last.link).toBeUndefined()
+  await party.start()
+  expect(last.link).not.toBe(first)
+})

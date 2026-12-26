@@ -251,15 +251,16 @@ export default function DesktopPlayer({
       {mpv && !mpv.found ? (
         <div className="mpv-missing" role="alert">
           <p>
-            <strong>Para assistir, o ViStream usa o mpv</strong>, um player gratuito que toca qualquer formato e
-            deixa trocar áudio e legenda. Instale abrindo o PowerShell e rodando:
+            <strong>Não achei o mpv, o player que vem com o ViStream.</strong> Instale o ViStream de novo. Se esta
+            mensagem voltar, veja se o antivírus bloqueou o arquivo mpv.exe, ou instale o mpv à parte, abrindo o
+            PowerShell e rodando:
           </p>
           <pre>
             <code>{WINGET_COMMAND}</code>
           </pre>
           <div className="mpv-missing-actions">
             <button className="btn btn-small btn-primary" onClick={() => void bridge.mpv.status().then(setMpv)}>
-              Já instalei, tentar de novo
+              Tentar de novo
             </button>
             <button className="btn btn-small" onClick={() => void bridge.mpv.choose().then(setMpv)}>
               Escolher o mpv.exe…

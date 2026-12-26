@@ -47,10 +47,12 @@ interface Options {
   dir: string
   host: () => Host
   mpvPath: () => Promise<string | null>
+  /** o cloudflared que veio com o ViStream */
+  cloudflared: string
   onState: (s: PartyState) => void
 }
 
-export function createParty({ dir, host, mpvPath, onState }: Options): Party {
+export function createParty({ dir, host, mpvPath, cloudflared, onState }: Options): Party {
   const tunnelConfig = path.join(dir, 'vazio.yml')
   let encoders: Encoder[] | null = null
   return new Party({
@@ -58,7 +60,7 @@ export function createParty({ dir, host, mpvPath, onState }: Options): Party {
     mpvPath,
     onState,
     pages: PAGES,
-    cloudflared: () => findCloudflared(process.env, existsSync),
+    cloudflared: () => findCloudflared(process.env, existsSync, cloudflared),
     converter: async (mpv) => {
       // sobras de uma sala que não fechou direito
       await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }).catch(() => {})

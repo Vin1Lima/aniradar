@@ -10,10 +10,12 @@ const MAPPINGS = [
   ['/', 'vin1lima.github.io/aniradar/discord'],
 ]
 
-/** Mostra o botão "Assistir no Discord" no player. Só o app do PC tem a sala. */
+/** Mostra o botão "Assistir com amigos" no player. Só o app do PC tem a sala. */
 export default function PartyToggle() {
   const [prefs, save] = usePrefs()
   const [app, setApp] = useState(prefs.discordApp ?? '')
+  // só na abertura: apagar o código para trocar não pode fechar o campo
+  const [open] = useState(!!prefs.discordApp)
   if (!desktop()?.party) return null
 
   const change = (value: string) => {
@@ -28,14 +30,15 @@ export default function PartyToggle() {
     <>
       <label className="account-toggle">
         <input type="checkbox" checked={!!prefs.discord} onChange={(e) => save({ ...prefs, discord: e.target.checked })} />
-        Assistir no Discord (em teste)
+        Assistir com amigos (em teste)
       </label>
       <p className="hint">
-        Põe no player um botão para ver com amigos numa atividade do Discord. O vídeo sai deste PC, que precisa ter o
-        cloudflared instalado.
+        Põe no player um botão que abre uma sala e dá um link: seus amigos assistem pelo navegador, sem instalar nada. O
+        vídeo sai deste PC.
       </p>
       {prefs.discord && (
-        <div className="party-setup">
+        <details className="party-setup" open={open}>
+          <summary>Usar também pela atividade do Discord (opcional)</summary>
           <label className="login-field">
             Application ID do seu aplicativo no Discord
             <input inputMode="numeric" value={app} onChange={(e) => change(e.target.value)} placeholder="Só números" />
@@ -60,7 +63,7 @@ export default function PartyToggle() {
               ))}
             </tbody>
           </table>
-        </div>
+        </details>
       )}
     </>
   )

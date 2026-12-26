@@ -1,4 +1,4 @@
-// A página que os amigos veem no Discord: toca os pedaços do filme no relógio de quem começou.
+// A página que os amigos veem, no navegador (pelo link) ou no Discord: toca os pedaços do filme no relógio de quem começou.
 import { rooms } from './config.js'
 import { findRoom } from './room.js'
 import { correction, nextSegment, target } from './sync.js'
@@ -24,8 +24,10 @@ const canPlay = 'MediaSource' in window && MediaSource.isTypeSupported(TYPE)
 const AHEAD_SECS = 30
 
 const random = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')
-/** quem está na mesma atividade do Discord entra junto; fora dele, cada página é uma */
-const group = query.get('instance_id') || random()
+/** a chave da sala, que vem no link dos convidados */
+const key = /^#([\w-]{20,80})$/.exec(location.hash)?.[1]
+/** com a chave, entra direto; quem está na mesma atividade do Discord entra junto; o resto pede um por um */
+const group = key || query.get('instance_id') || random()
 
 let room = null
 let gate = null // o que falta para entrar: { wait: número } ou { refused: true }
@@ -228,14 +230,20 @@ const clock = (s) => {
   return `${t >= 3600 ? `${Math.floor(t / 3600)}:` : ''}${mm}:${String(t % 60).padStart(2, '0')}`
 }
 
+const NO_AV1 = inDiscord
+  ? 'Este aparelho não toca o formato do vídeo (AV1). Tente pelo Discord do computador.'
+  : 'Este aparelho ou navegador não toca este vídeo (formato AV1). Abra o link num computador, no Chrome, no Edge ou no Firefox.'
+
+/** O que impede de entrar, mostrado já na capa. */
 function doorText() {
-  if (gate?.wait) return `Esperando quem começou deixar entrar. O número desta atividade é ${gate.wait}.`
-  if (gate?.refused) return 'Quem começou não deixou esta atividade entrar.'
+  if (!canPlay) return NO_AV1
+  if (gate?.wait) return `Esperando quem começou deixar entrar. O número ${inDiscord ? 'desta atividade' : 'do seu pedido'} é ${gate.wait}.`
+  if (gate?.refused) return `Quem começou não deixou ${inDiscord ? 'esta atividade' : 'você'} entrar.`
   return ''
 }
 
 function message() {
-  if (!canPlay) return 'Este aparelho não toca o formato do vídeo (AV1). Tente pelo Discord do computador.'
+  if (!canPlay) return NO_AV1
   if (full) return 'A sala está cheia.'
   if (closed) return 'Nenhuma sala aberta. Quem começou precisa abrir a sala no ViStream.'
   if (gate) return doorText()
@@ -243,7 +251,7 @@ function message() {
   if (!room) return 'Conectando…'
   if (!room.title) return 'Esperando quem começou abrir um vídeo.'
   if (room.failed) return 'O ViStream de quem começou não conseguiu preparar este vídeo.'
-  if (broken) return 'O vídeo não abriu neste aparelho. Saia da atividade e entre de novo.'
+  if (broken) return `O vídeo não abriu neste aparelho. ${inDiscord ? 'Saia da atividade e entre de novo.' : 'Recarregue a página.'}`
   const pos = here()
   if (!ranges().some(([from, to]) => pos >= from - 0.3 && pos < to)) return 'Preparando o vídeo…'
   return ''
@@ -253,14 +261,37 @@ function show() {
   $('nome').textContent = $('titulo').textContent = room?.title ?? 'ViStream'
   $('tempo').textContent = room?.title ? `${clock(here())}${room.duration ? ` / ${clock(room.duration)}` : ''}${room.paused ? ' (pausado)' : ''}` : ''
   $('pedido').textContent = doorText()
-  $('pedido').hidden = !gate
-  $('entrar').hidden = !!gate
+  $('pedido').hidden = $('pedido').textContent === ''
+  $('entrar').hidden = !$('pedido').hidden
   const text = joined ? message() : ''
   $('aviso').textContent = text
   $('aviso').hidden = !text
 }
 
 $('volume').oninput = () => (video.volume = Number($('volume').value))
+// ---- tela cheia ----
+$('tela').hidden = !document.fullscreenEnabled
+function toggleFull() {
+  if (!joined || !document.fullscreenEnabled) return
+  if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {})
+  // a página inteira, e não só o vídeo: os avisos e o volume continuam à mão
+  void document.documentElement
+    .requestFullscreen()
+    // no celular, deita a tela; onde não dá, fica como está
+    .then(() => screen.orientation?.lock?.('landscape'))
+    .catch(() => {})
+}
+$('tela').onclick = toggleFull
+video.ondblclick = toggleFull
+addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) toggleFull()
+})
+document.addEventListener('fullscreenchange', () => {
+  const name = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'
+  $('tela').setAttribute('aria-label', name)
+  $('tela').title = `${name} (F)`
+})
+
 // o navegador só deixa tocar com som depois de um clique
 $('entrar').onclick = () => {
   joined = true

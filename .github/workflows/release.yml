@@ -39,6 +39,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:app
+      # o mpv e o cloudflared que vão dentro do instalador; para se não forem os arquivos conferidos
+      - run: node scripts/programas.mjs
       # gera sem publicar: quem publica é o job "publish", uma release só com todos os arquivos
       - run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

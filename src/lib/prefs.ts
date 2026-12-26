@@ -13,7 +13,7 @@ export interface Prefs {
   sub?: SubStyle
   /** pular aberturas e recapitulações sem perguntar */
   skipAuto?: boolean
-  /** mostrar "Assistir no Discord" no player do PC */
+  /** mostrar "Assistir com amigos" no player do PC */
   discord?: boolean
   /** Application ID do aplicativo da pessoa no Discord */
   discordApp?: string

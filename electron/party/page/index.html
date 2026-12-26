@@ -7,7 +7,7 @@
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; overflow: hidden; background: #000; color: #fff; font: 16px/1.45 system-ui, sans-serif; }
-  video { display: block; width: 100%; height: 100%; object-fit: contain; }
+  video { display: block; touch-action: manipulation; width: 100%; height: 100%; object-fit: contain; }
   [hidden] { display: none !important; }
   #capa { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; background: #0d1821; text-align: center; }
   h1 { max-width: 24ch; margin: 0; font-size: 1.5rem; line-height: 1.25; text-wrap: balance; }
@@ -18,10 +18,19 @@
   #barra { position: fixed; inset: auto 0 0; display: flex; align-items: center; gap: 14px; padding: 30px 20px 16px; background: linear-gradient(transparent, rgb(0 0 0 / .75)); transition: opacity .2s; }
   body.parado #barra { opacity: 0; }
   body.parado { cursor: none; }
+  #tela { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: none; color: #fff; }
+  #tela:hover { background: rgb(255 255 255 / .18); }
+  #tela svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  :root:fullscreen .abrir, :root:not(:fullscreen) .fechar { display: none; }
   #titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #tempo { font-variant-numeric: tabular-nums; }
   label { display: flex; align-items: center; gap: 8px; }
   input { width: min(120px, 24vw); accent-color: #ffc94d; }
+  @media (max-width: 560px) {
+    #barra { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; padding: 24px 14px 12px; }
+    #tela { grid-area: 1 / 2; }
+    label span { position: absolute; clip-path: inset(50%); }
+  }
   @media (prefers-reduced-motion: reduce) { #barra { transition: none; } }
 </style>
 </head>
@@ -31,7 +40,10 @@
 <div id="barra">
   <span id="titulo"></span>
   <span id="tempo"></span>
-  <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+  <label><span>Volume</span> <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+  <button id="tela" type="button" aria-label="Tela cheia" title="Tela cheia (F)" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="abrir" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="fechar" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+  </button>
 </div>
 <div id="capa">
   <h1 id="nome">ViStream</h1>

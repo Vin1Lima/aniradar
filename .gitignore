@@ -5,6 +5,8 @@ dev-dist
 .superpowers
 *.tsbuildinfo
 dist-electron
+# mpv e cloudflared do instalador (node scripts/programas.mjs)
+programas/
 release
 erai-addon/.env
 erai-addon/.cache
