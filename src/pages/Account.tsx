@@ -4,6 +4,7 @@ import { useAccount } from '../lib/account/AccountProvider'
 import { TERMS_VERSION } from '../lib/legal'
 import { UpdateStatus } from '../components/UpdateBanner'
 import DubToggle from '../components/DubToggle'
+import PartyToggle from '../components/PartyToggle'
 import SkipToggle from '../components/SkipToggle'
 import SubStyleSettings from '../components/SubStyleSettings'
 
@@ -133,6 +134,7 @@ export default function Account() {
           casos o botão aparece e você decide.
         </p>
         <SubStyleSettings />
+        <PartyToggle />
       </section>
 
       <section className="account-section" aria-labelledby="conta-baixar">

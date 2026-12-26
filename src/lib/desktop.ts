@@ -1,6 +1,7 @@
 // O que o app de desktop (Electron) expõe para a página. No site, `desktop()` é null.
 
 import type { ExtensionsAppState } from './extensions'
+import type { PartyState } from './party'
 import type { MpvTrack, PlayerCommand, PlayerState } from './playerState'
 import type { SkipPart } from './skip'
 import type { SubStyle } from './subStyle'
@@ -74,6 +75,16 @@ export interface PlayerBridge {
   onWindow(cb: (w: PlayerWindowState) => void): () => void
 }
 
+/** Só a janela do player usa. */
+export interface PartyBridge {
+  state(): Promise<PartyState>
+  start(): Promise<void>
+  stop(): Promise<void>
+  /** copia o endereço da sala */
+  copy(): Promise<void>
+  onState(cb: (s: PartyState) => void): () => void
+}
+
 export interface DesktopBridge {
   desktop: true
   /** onde o app roda: Windows (Electron), Android (Capacitor) ou TV Samsung; pontes antigas não dizem */
@@ -100,6 +111,8 @@ export interface DesktopBridge {
     onEvent(cb: (ev: MpvEvent) => void): () => void
   }
   player: PlayerBridge
+  /** só no PC: a sala "Assistir no Discord" */
+  party?: PartyBridge
   /** só no app instalado de versões com atualização automática */
   updates?: {
     state(): Promise<UpdateState>

@@ -6,7 +6,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { BrowserWindow, Menu, app, dialog, ipcMain, net, protocol, screen, session, shell } from 'electron'
+import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, net, protocol, screen, session, shell } from 'electron'
 import type { IpcMainInvokeEvent, Rectangle } from 'electron'
 import { createWebTorrentEngine } from '../helper/engine.ts'
 import { DEFAULT_ORIGINS } from '../helper/http.ts'
@@ -14,6 +14,7 @@ import { createHelperServer } from '../helper/server.ts'
 import type { Engine } from '../helper/types.ts'
 import { readEnvFile, startEraiAddon, type RunningAddon } from '../erai-addon/start.ts'
 import { MpvController, findMpv } from './mpv.ts'
+import { createParty } from './party/index.ts'
 import { allowPermission, cleanParts, dropDefaultMenu, headerText, isAppUrl, playableUrl } from './guard.ts'
 import { installAfterVideo, installOnQuit, setupUpdates } from './updates.ts'
 import type { MpvEvent, PlayOptions } from './mpv.ts'
@@ -121,6 +122,14 @@ const mpv = new MpvController((ev: MpvEvent) => {
     win?.webContents.send('mpv:event', ev)
     player?.webContents.send('player:event', ev)
   }
+})
+
+// "Assistir no Discord": só abre quando a pessoa pede, no player
+const party = createParty({
+  dir: path.join(app.getPath('temp'), 'vistream-sala'),
+  host: () => ({ state: mpv.current, opts: mpv.source }),
+  mpvPath: locateMpv,
+  onState: (s) => player?.webContents.send('party:state', s),
 })
 
 /** O que a tela do player precisa saber do vídeo aberto. */
@@ -426,6 +435,15 @@ handle('player:next', (e) => {
 handle('player:close', (e) => {
   if (fromPlayer(e)) player?.close()
 })
+handle('party:state', () => party.current)
+handle('party:start', (e) => (fromPlayer(e) ? party.start() : undefined))
+handle('party:stop', (e) => {
+  if (fromPlayer(e)) party.stop()
+})
+handle('party:copy', (e) => {
+  const { address } = party.current
+  if (fromPlayer(e) && address) clipboard.writeText(address)
+})
 handle('player:window', (e, action: string) => {
   const p = player
   if (!p || !fromPlayer(e)) return
@@ -481,6 +499,7 @@ app.on('will-quit', (e) => {
   e.preventDefault()
   cleaned = true
   mpv.stop()
+  party.stop()
   void erai?.stop()
   server?.close()
   server?.closeAllConnections()

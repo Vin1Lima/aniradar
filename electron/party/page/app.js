@@ -1,0 +1,220 @@
+// A página que os amigos veem no Discord: toca os pedaços do filme no relógio de quem começou.
+import { correction, nextSegment, target } from './sync.js'
+
+const $ = (id) => document.getElementById(id)
+const video = $('video')
+const query = new URLSearchParams(location.search)
+const inDiscord = location.hostname.endsWith('.discordsays.com')
+const base = inDiscord ? '/.proxy' : ''
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms))
+
+// avisa o Discord de que a atividade carregou
+if (inDiscord && query.get('frame_id')) {
+  const hello = { v: 1, encoding: 'json', client_id: location.hostname.split('.')[0], frame_id: query.get('frame_id') }
+  ;(window.parent.opener ?? window.parent).postMessage([0, hello], document.referrer || '*')
+}
+
+// o Discord do PC não decodifica H.264: AV1 + Opus
+const TYPE = 'video/mp4; codecs="av01.0.08M.08,opus"'
+const canPlay = 'MediaSource' in window && MediaSource.isTypeSupported(TYPE)
+const AHEAD_SECS = 30
+
+let room = null
+let offset = 0 // relógio do PC de quem começou menos o daqui
+let joined = false
+let lost = false
+let full = false
+let broken = false
+const now = () => Date.now() + offset
+const here = () => target(room, now())
+
+// ---- estado da sala ----
+async function syncClock() {
+  let best = Infinity
+  for (let i = 0; i < 5; i++) {
+    try {
+      const t = Date.now()
+      const { now: there } = await (await fetch(`${base}/hora`, { cache: 'no-store' })).json()
+      const trip = Date.now() - t
+      // a resposta mais rápida é a que menos erra
+      if (trip < best) {
+        best = trip
+        offset = there - (t + trip / 2)
+      }
+    } catch {
+      // a próxima tentativa resolve
+    }
+    await wait(200)
+  }
+}
+
+async function listen() {
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')
+  let version = ''
+  let misses = 0
+  for (;;) {
+    try {
+      const res = await fetch(`${base}/estado?v=${version}&id=${id}`, { cache: 'no-store', signal: AbortSignal.timeout(25_000) })
+      full = res.status === 503
+      if (!res.ok) throw new Error(String(res.status))
+      const next = await res.json()
+      if (lost) void syncClock()
+      room = next
+      version = next.v
+      misses = 0
+      lost = false
+      openRun()
+    } catch {
+      if (++misses >= 3) lost = true
+      await wait(Math.min(5000, 500 * misses))
+    }
+    show()
+  }
+}
+
+// ---- vídeo ----
+const ranges = () => Array.from({ length: video.buffered.length }, (_, i) => [video.buffered.start(i), video.buffered.end(i)])
+
+async function download(run, name) {
+  for (let i = 0; ; i++) {
+    try {
+      const res = await fetch(`${base}/v/${run}/${name}`, { signal: AbortSignal.timeout(15_000) })
+      if (!res.ok) throw new Error(String(res.status))
+      return await res.arrayBuffer()
+    } catch (err) {
+      if (i >= 3 || room?.run?.id !== run) throw err
+      await wait(400 * (i + 1))
+    }
+  }
+}
+
+let current = null
+/** Cada conversão começa em outro ponto do filme: outro vídeo, do zero. */
+function openRun() {
+  const id = room.run?.segments.length ? room.run.id : null
+  if (id === current || !canPlay) return
+  if (id === null && room.run) return // conversão nova, ainda sem nada: o que estava na tela fica
+  current = id
+  broken = false
+  if (id === null) {
+    video.removeAttribute('src')
+    video.load()
+  } else void playRun(id)
+}
+
+async function playRun(id) {
+  const mine = () => current === id
+  for (let tries = 0; mine() && tries < 3; tries++) {
+    try {
+      await feed(id, mine)
+    } catch (err) {
+      console.warn('vídeo', err)
+      await wait(1000)
+    }
+  }
+  if (mine()) broken = true
+}
+
+async function feed(id, mine) {
+  const source = new MediaSource()
+  video.src = URL.createObjectURL(source)
+  await new Promise((ok) => source.addEventListener('sourceopen', ok, { once: true }))
+  URL.revokeObjectURL(video.src)
+  const buffer = source.addSourceBuffer(TYPE)
+  const act = (work) =>
+    new Promise((ok, no) => {
+      const timer = setTimeout(() => no(new Error('o vídeo não respondeu')), 8000)
+      buffer.addEventListener('updateend', () => (clearTimeout(timer), video.error ? no(video.error) : ok()), { once: true })
+      work()
+    })
+  const init = await download(id, 'init.mp4')
+  if (!mine()) return
+  // os pedaços contam o tempo a partir do começo da conversão
+  buffer.timestampOffset = room.run.start
+  await act(() => buffer.appendBuffer(init))
+  if (room.duration) source.duration = room.duration
+  while (mine()) {
+    if (video.error) throw video.error
+    const pos = here()
+    const next = room.run?.id === id ? nextSegment(room.run.segments, ranges(), pos) : null
+    if (!next || next.from > pos + AHEAD_SECS) {
+      await wait(200)
+      continue
+    }
+    const data = await download(id, `lista${next.n}.m4s`)
+    if (!mine()) return
+    await act(() => buffer.appendBuffer(data))
+    const [first] = ranges()
+    if (first && first[0] < video.currentTime - 60) await act(() => buffer.remove(0, video.currentTime - 30))
+  }
+}
+
+/** Mantém o vídeo no ponto da sala. */
+function follow() {
+  if (!room || !joined || !video.duration) return
+  const pos = here()
+  const diff = video.currentTime - pos
+  const ready = ranges().some(([from, to]) => pos >= from - 0.1 && pos < to)
+  if (room.paused) {
+    if (!video.paused) video.pause()
+    if (ready && !video.seeking && Math.abs(diff) > 0.05) video.currentTime = pos
+    return
+  }
+  const { jump, rate } = correction(diff, room.speed)
+  if (jump && ready && !video.seeking) video.currentTime = pos + 0.05
+  video.playbackRate = rate
+  if (video.paused && ready) video.play().catch(() => {})
+}
+
+// ---- tela ----
+const clock = (s) => {
+  const t = Math.max(0, Math.floor(s))
+  const mm = String(Math.floor(t / 60) % 60).padStart(t >= 3600 ? 2 : 1, '0')
+  return `${t >= 3600 ? `${Math.floor(t / 3600)}:` : ''}${mm}:${String(t % 60).padStart(2, '0')}`
+}
+
+function message() {
+  if (!canPlay) return 'Este aparelho não toca o formato do vídeo (AV1). Tente pelo Discord do computador.'
+  if (full) return 'A sala está cheia.'
+  if (lost) return 'Sem contato com quem começou a sessão. Tentando de novo…'
+  if (!room) return 'Conectando…'
+  if (!room.title) return 'Esperando quem começou abrir um vídeo.'
+  if (room.failed) return 'O ViStream de quem começou não conseguiu preparar este vídeo.'
+  if (broken) return 'O vídeo não abriu neste aparelho. Saia da atividade e entre de novo.'
+  const pos = here()
+  if (!ranges().some(([from, to]) => pos >= from - 0.3 && pos < to)) return 'Preparando o vídeo…'
+  return ''
+}
+
+function show() {
+  $('nome').textContent = $('titulo').textContent = room?.title ?? 'ViStream'
+  $('tempo').textContent = room?.title ? `${clock(here())}${room.duration ? ` / ${clock(room.duration)}` : ''}${room.paused ? ' (pausado)' : ''}` : ''
+  const text = joined ? message() : ''
+  $('aviso').textContent = text
+  $('aviso').hidden = !text
+}
+
+$('volume').oninput = () => (video.volume = Number($('volume').value))
+// o navegador só deixa tocar com som depois de um clique
+$('entrar').onclick = () => {
+  joined = true
+  $('capa').hidden = true
+  video.play().catch(() => {})
+  follow()
+  show()
+}
+let idle
+const wake = () => {
+  document.body.classList.remove('parado')
+  clearTimeout(idle)
+  idle = setTimeout(() => joined && document.body.classList.add('parado'), 3000)
+}
+for (const ev of ['pointermove', 'pointerdown', 'keydown']) addEventListener(ev, wake)
+
+setInterval(() => {
+  follow()
+  show()
+}, 500)
+setInterval(syncClock, 60_000)
+void syncClock()
+void listen()

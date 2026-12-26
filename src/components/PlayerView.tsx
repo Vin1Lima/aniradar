@@ -8,7 +8,10 @@ import { formatTime, MAX_VOLUME, reachedEnd, SPEEDS } from '../lib/playerState'
 import type { PlayerCommand, PlayerState, TimeRange } from '../lib/playerState'
 import { partAt, reachesEnd, SKIP_LABEL, UP_NEXT_SECS } from '../lib/skip'
 import type { FittedPart, SkipKind } from '../lib/skip'
+import type { PartyState } from '../lib/party'
 import type { SubStyle } from '../lib/subStyle'
+import PartyMenu from './PartyMenu'
+import type { PartyAction } from './PartyMenu'
 import SubStyleOptions from './SubStyleOptions'
 
 /** Some com os controles depois deste tempo parado (vídeo tocando). */
@@ -50,6 +53,9 @@ interface Props {
   /** aparência da legenda; sem onSubStyle o menu não oferece */
   subStyle?: SubStyle
   onSubStyle?: (style: SubStyle) => void
+  /** a sala do Discord; ausente: sem o botão */
+  party?: PartyState
+  onParty?: (action: PartyAction) => void
   onCommand: (cmd: PlayerCommand) => void
   onWindow: (action: PlayerWindowAction) => void
   onClose: () => void
@@ -116,6 +122,12 @@ const TracksIcon = () => (
   <Icon>
     <rect x="3" y="5" width="18" height="14" rx="2.5" />
     <path d="M7 11.5h3M12.5 11.5H17M7 15h6M15.5 15H17" />
+  </Icon>
+)
+const PartyIcon = () => (
+  <Icon>
+    <circle cx="9" cy="8.5" r="3.5" />
+    <path d="M2.5 19.5a6.5 6.5 0 0 1 13 0M16 5.4a3.5 3.5 0 0 1 0 6.2M18.5 14.4a6.5 6.5 0 0 1 3 5.1" />
   </Icon>
 )
 const FullIcon = ({ on }: { on: boolean }) => (
@@ -357,12 +369,15 @@ export default function PlayerView({
   autoSkip,
   subStyle,
   onSubStyle,
+  party,
+  onParty,
   onCommand,
   onWindow,
   onClose,
 }: Props) {
   const [active, setActive] = useState(true)
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenu] = useState<'tracks' | 'party' | null>(null)
+  const toggleMenu = (name: 'tracks' | 'party') => setMenu((m) => (m === name ? null : name))
   const [toast, setToast] = useState(false)
   const [showNotice, setShowNotice] = useState(!!notice)
   // aviso do próximo: dispensado pelo usuário, e a contagem no fim
@@ -484,7 +499,7 @@ export default function PlayerView({
         f: () => onWindow('fullscreen'),
         // sem o menu do Electron o F11 chega aqui: vale o mesmo que o F, pelo caminho que o app acompanha
         F11: () => onWindow('fullscreen'),
-        Escape: () => (menu ? setMenu(false) : win.fullscreen && onWindow('exit-fullscreen')),
+        Escape: () => (menu ? setMenu(null) : win.fullscreen && onWindow('exit-fullscreen')),
         Backspace: () => onClose(),
       }
       if (key === 'n' && e.shiftKey && hasNext) actions.n = () => onNext?.()
@@ -503,7 +518,7 @@ export default function PlayerView({
   const loading = !error && !state.ended && (!state.started || state.buffering)
   // com erro o mpv já não desenha nada (fechou): sem o fundo escuro, a janela transparente mostraria a área de trabalho
   const videoShown = state.started && !error
-  const show = active || state.paused || loading || menu || state.ended || !!error
+  const show = active || state.paused || loading || !!menu || state.ended || !!error
   const level = volume === 0 ? 'mute' : volume < 50 ? 'low' : 'high'
   const lt = loadingText(state, torrent, searching)
   const remaining = state.duration != null ? state.duration - state.time : null
@@ -513,7 +528,7 @@ export default function PlayerView({
   // um clique pausa; dois cliques seguidos põem em tela cheia (sem pausar)
   const onSurfaceClick = () => {
     if (menu) {
-      setMenu(false)
+      setMenu(null)
       return
     }
     if (clickTimer.current) {
@@ -698,7 +713,8 @@ export default function PlayerView({
         </p>
       )}
 
-      {menu && <TracksMenu state={state} subStyle={subStyle} onSubStyle={onSubStyle} onCommand={onCommand} />}
+      {menu === 'tracks' && <TracksMenu state={state} subStyle={subStyle} onSubStyle={onSubStyle} onCommand={onCommand} />}
+      {menu === 'party' && party && onParty && <PartyMenu state={party} onAction={onParty} />}
 
       <footer className={`vp-bottom${show ? '' : ' vp-hidden'}`}>
         <SeekBar
@@ -766,12 +782,23 @@ export default function PlayerView({
               {torrent.numPeers} {torrent.numPeers === 1 ? 'peer' : 'peers'} · {formatBytes(torrent.downloadSpeed)}/s
             </span>
           )}
+          {party && onParty && (
+            <button
+              className={`vp-btn${party.status === 'on' ? ' vp-on' : ''}`}
+              aria-label="Assistir no Discord"
+              aria-expanded={menu === 'party'}
+              title="Assistir no Discord"
+              onClick={() => toggleMenu('party')}
+            >
+              <PartyIcon />
+            </button>
+          )}
           <button
             className="vp-btn"
             aria-label="Áudio e legendas"
-            aria-expanded={menu}
+            aria-expanded={menu === 'tracks'}
             title="Áudio, legendas e velocidade"
-            onClick={() => setMenu((m) => !m)}
+            onClick={() => toggleMenu('tracks')}
           >
             <TracksIcon />
           </button>

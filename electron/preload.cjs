@@ -41,4 +41,12 @@ contextBridge.exposeInMainWorld('aniradar', {
     onEvent: (cb) => listen('player:event', cb),
     onWindow: (cb) => listen('player:window', cb),
   },
+  // "Assistir no Discord", também só da janela do player
+  party: {
+    state: () => ipcRenderer.invoke('party:state'),
+    start: () => ipcRenderer.invoke('party:start'),
+    stop: () => ipcRenderer.invoke('party:stop'),
+    copy: () => ipcRenderer.invoke('party:copy'),
+    onState: (cb) => listen('party:state', cb),
+  },
 })

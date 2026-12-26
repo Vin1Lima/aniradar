@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { PartyAction } from '../components/PartyMenu'
 import PlayerView from '../components/PlayerView'
 import { desktop } from '../lib/desktop'
 import type { PlayerSession, PlayerWindowAction, PlayerWindowState, SkipInfo } from '../lib/desktop'
@@ -6,6 +7,8 @@ import { torrentInfo } from '../lib/helper'
 import type { TorrentInfo } from '../lib/helper'
 import { INITIAL_STATE, reachedEnd } from '../lib/playerState'
 import type { PlayerCommand, PlayerState } from '../lib/playerState'
+import { PARTY_OFF } from '../lib/party'
+import type { PartyState } from '../lib/party'
 import { usePrefs, withSubStyle } from '../lib/prefs'
 import { saveResume } from '../lib/resume'
 import { chapterParts, fitParts, nearlyOver } from '../lib/skip'
@@ -24,6 +27,8 @@ export default function Player() {
   const [torrent, setTorrent] = useState<TorrentInfo | null>(null)
   const [skip, setSkip] = useState<SkipInfo | null>(null)
   const [prefs, savePrefs] = usePrefs()
+  const partyBridge = desktop()?.party
+  const [party, setParty] = useState<PartyState>(PARTY_OFF)
   const stateRef = useRef(state)
   stateRef.current = state
   /** este vídeo já apareceu desde que foi aberto */
@@ -68,6 +73,23 @@ export default function Player() {
       offs.forEach((off) => off())
     }
   }, [bridge])
+
+  // a sala continua aberta entre um vídeo e outro: a janela nova pergunta como ela está
+  useEffect(() => {
+    if (!partyBridge) return
+    let alive = true
+    let news = false
+    const off = partyBridge.onState((s) => {
+      news = true
+      setParty(s)
+    })
+    void partyBridge.state().then((s) => alive && !news && setParty(s))
+    return () => {
+      alive = false
+      off()
+    }
+  }, [partyBridge])
+  const onParty = (action: PartyAction) => void partyBridge?.[action]()
 
   useEffect(() => {
     document.title = session ? `${session.title} — ViStream` : 'ViStream'
@@ -171,6 +193,8 @@ export default function Player() {
       autoSkip={prefs.skipAuto}
       subStyle={prefs.sub}
       onSubStyle={onSubStyle}
+      party={partyBridge && (prefs.discord || party.status !== 'off') ? party : undefined}
+      onParty={onParty}
       onCommand={onCommand}
       onWindow={onWindow}
       onClose={onClose}

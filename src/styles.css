@@ -2207,6 +2207,46 @@ html.player-page #root {
   font-weight: 650;
 }
 
+/* sala do Discord */
+.vp-btn.vp-on {
+  color: var(--accent);
+}
+
+.vp-party {
+  grid-template-columns: 1fr;
+  gap: 12px;
+  width: 380px;
+}
+
+.vp-party h3,
+.vp-party p {
+  margin: 0;
+}
+
+.vp-party a {
+  color: var(--accent);
+}
+
+.vp-party ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.3em;
+}
+
+.vp-party code {
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.vp-party-hint {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.9rem;
+}
+
 /* aparência da legenda: no menu do player e em Minha conta */
 .sub-options {
   display: grid;

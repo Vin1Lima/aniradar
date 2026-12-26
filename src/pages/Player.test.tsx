@@ -207,3 +207,27 @@ it('outra versão começa do zero na tela', async () => {
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Duna (outra versão)' })).toBeInTheDocument())
   expect(screen.getByRole('status')).toHaveTextContent('Abrindo o vídeo…')
 })
+
+it('"Assistir no Discord" só aparece ligado em Minha conta, e fala com a sala do app', async () => {
+  const party = {
+    state: vi.fn(async () => ({ status: 'off' as const, viewers: 0, video: 'none' as const })),
+    start: vi.fn(async () => {}),
+    stop: vi.fn(async () => {}),
+    copy: vi.fn(async () => {}),
+    onState: vi.fn(() => () => {}),
+  }
+  window.aniradar!.party = party
+  const { unmount } = render(<Player />)
+  await screen.findByRole('heading', { name: 'Duna' })
+  expect(screen.queryByRole('button', { name: 'Assistir no Discord' })).toBeNull()
+  unmount()
+
+  localStorage.setItem('aniradar:prefs:v1', JSON.stringify({ discord: true }))
+  render(<Player />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Assistir no Discord' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir a sala' }))
+  expect(party.start).toHaveBeenCalled()
+  // um menu por vez
+  await userEvent.click(screen.getByRole('button', { name: 'Áudio e legendas' }))
+  expect(screen.queryByRole('dialog', { name: 'Assistir no Discord' })).toBeNull()
+})

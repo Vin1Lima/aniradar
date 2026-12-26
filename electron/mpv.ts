@@ -453,6 +453,11 @@ export class MpvController {
     return this.state
   }
 
+  /** O vídeo aberto, como foi pedido; null sem vídeo. */
+  get source(): PlayOptions | null {
+    return this.opened?.opts ?? null
+  }
+
   stop() {
     this.run++
     this.unwatch()
