@@ -43,4 +43,7 @@ O que essa pessoa faz no player (tocar, pausar, avançar, trocar de vídeo, áud
 - O código do aplicativo é público e vale para a primeira conta que o usar.
 - Confirmado no Discord em 25/12/2026, com túneis no lugar do site e do Supabase: a linha com `{subdomain}`
   funciona, o cabeçalho `apikey` passa, e a atividade aberta acha a sala nova sem mexer no portal.
-- Falta aplicar a migração `20261225230000_salas_discord.sql` e citar o dado novo na Política de privacidade.
+- Migração `20261225230000_salas_discord.sql` aplicada no Supabase em 25/12/2026. A `20261222120000_limite_dados.sql`,
+  mais antiga, segue sem aplicar: um `db push` comum a levaria junto ou reclamaria da ordem.
+- O aviso do Supabase sobre `sala_aberta` ser aberta a visitantes é esperado: quem está na atividade não tem conta.
+- Falta citar o dado novo na Política de privacidade.
