@@ -35,9 +35,9 @@ const here = () => target(room, now())
 
 // ---- estado da sala ----
 async function syncClock() {
-  if (base === null) return
   let best = Infinity
   for (let i = 0; i < 5; i++) {
+    if (base === null) return
     try {
       const t = Date.now()
       const { now: there } = await (await fetch(`${base}/hora`, { cache: 'no-store' })).json()
@@ -58,11 +58,18 @@ async function listen() {
   const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')
   let version = ''
   let misses = 0
+  let search = !!rooms // perguntar de novo qual é a sala
   for (;;) {
     try {
-      if (base === null) {
-        base = await findRoom(rooms, app)
-        closed = base === null
+      if (search) {
+        const found = await findRoom(rooms, app)
+        closed = found === null
+        if (found !== base) {
+          leaveRoom()
+          version = ''
+          base = found
+          void syncClock()
+        }
         if (closed) {
           misses = 0
           lost = false
@@ -70,7 +77,7 @@ async function listen() {
           await wait(5000)
           continue
         }
-        void syncClock()
+        search = false
       }
       const res = await fetch(`${base}/estado?v=${version}&id=${id}`, { cache: 'no-store', signal: AbortSignal.timeout(25_000) })
       full = res.status === 503
@@ -86,7 +93,7 @@ async function listen() {
       if (++misses >= 3) {
         lost = true
         // quem começou pode ter aberto outra sala, em outro endereço
-        if (rooms && !full) base = null
+        search = !!rooms && !full
       }
       await wait(Math.min(5000, 500 * misses))
     }
@@ -104,13 +111,24 @@ async function download(run, name) {
       if (!res.ok) throw new Error(String(res.status))
       return await res.arrayBuffer()
     } catch (err) {
-      if (i >= 3 || room?.run?.id !== run) throw err
+      if (i >= 3) throw err
       await wait(400 * (i + 1))
+      // enquanto esperava, a sala pode ter fechado ou começado outro vídeo
+      if (room?.run?.id !== run) throw err
     }
   }
 }
 
 let current = null
+/** A sala fechou ou mudou de endereço: o vídeo dela não serve mais. */
+function leaveRoom() {
+  room = null
+  if (current === null) return
+  current = null
+  video.removeAttribute('src')
+  video.load()
+}
+
 /** Cada conversão começa em outro ponto do filme: outro vídeo, do zero. */
 function openRun() {
   const id = room.run?.segments.length ? room.run.id : null
