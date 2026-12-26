@@ -220,6 +220,10 @@ it('conta sem o aceite dos termos atuais precisa aceitar antes de abrir o app', 
 it('Minha conta: troca o nome, baixa os dados e exclui a conta', async () => {
   localStorage.setItem('aniradar:list:v1', JSON.stringify({}))
   const { client, auth } = fakeSupabase({ user: { id: 'u1', email: 'vini@exemplo.com', user_metadata: { name: 'Vini' } } })
+  const { from } = client
+  const sala = { app_id: '123456789012345678', sala: 'a-b', updated_at: '2026-12-25T00:00:00Z' }
+  const room = { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: sala, error: null }) }) }) }
+  client.from = ((table: string) => (table === 'salas_discord' ? room : from(table))) as unknown as typeof from
   window.location.hash = '#/conta'
   const created: Blob[] = []
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => (created.push(b), 'blob:x'), revokeObjectURL: () => {} }))
@@ -238,6 +242,7 @@ it('Minha conta: troca o nome, baixa os dados e exclui a conta', async () => {
   const json = JSON.parse(await created[0].text())
   expect(json.conta).toMatchObject({ id: 'u1', email: 'vini@exemplo.com', nome: 'Vinicius', termos_aceitos: TERMS_VERSION })
   expect(json).toHaveProperty('copia_neste_computador.list')
+  expect(json.sala_do_discord).toEqual(sala)
 
   await userEvent.click(screen.getByRole('button', { name: 'Excluir minha conta' }))
   expect(screen.getByText('Isso não tem volta.')).toBeInTheDocument()

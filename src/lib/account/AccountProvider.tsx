@@ -314,9 +314,12 @@ export function AccountProvider({ children, client = supabase }: { children: Rea
     const u = user
     const local = Object.fromEntries(SYNC_KINDS.map((k) => [k, readKind(localStorage, k) ?? null]))
     let account: unknown = null
+    let room: unknown = null
     if (client && u) {
       const rows = await supabaseRemote(client, u.id).fetchAll().catch(() => null)
       account = rows && Object.fromEntries(rows.map((r) => [r.kind, { data: r.data, updated_at: r.updated_at }]))
+      const found = await client.from('salas_discord').select('app_id, sala, updated_at').eq('user_id', u.id).maybeSingle()
+      room = found.data
     }
     return {
       gerado_em: new Date().toISOString(),
@@ -331,6 +334,7 @@ export function AccountProvider({ children, client = supabase }: { children: Rea
           }
         : null,
       dados_no_servidor: account,
+      sala_do_discord: room,
       copia_neste_computador: local,
     }
   }, [client, user])

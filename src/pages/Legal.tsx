@@ -33,6 +33,12 @@ function Privacy() {
           de cada anime e série, os add-ons e os feeds que você adicionou e as suas preferências (como preferir dublado).
         </li>
         <li>
+          <strong>Sala do Discord:</strong> só se você ligar Assistir no Discord. O código do seu aplicativo do Discord fica
+          nas suas preferências. Enquanto a sala está aberta, a conta guarda também o endereço dela e a hora. Ao encerrar,
+          apagamos. Se o app fechar antes disso, o endereço deixa de valer em 10 minutos e é apagado quando você encerrar
+          a próxima sala.
+        </li>
+        <li>
           <strong>Aceite:</strong> a data e a versão destes Termos e desta Política que você aceitou.
         </li>
         <li>
@@ -68,6 +74,12 @@ function Privacy() {
       <p>
         As fontes em português são opcionais. Quando você adiciona uma e abre um episódio, o app pede os nomes do anime ao
         Kitsu e procura por eles no site da fonte, que recebe esses nomes e o endereço IP do seu aparelho.
+      </p>
+
+      <p>
+        Assistir no Discord também é opcional. Com a sala aberta, o nome e o vídeo saem do seu computador e passam pela
+        Cloudflare e pelo Discord até quem você deixar entrar. Eles recebem o endereço IP de quem participa. O ViStream
+        não guarda quem assistiu nem o que foi visto na sala.
       </p>
 
       <h2>Neste computador</h2>

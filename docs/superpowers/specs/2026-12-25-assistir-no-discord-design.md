@@ -33,7 +33,7 @@ O que essa pessoa faz no player (tocar, pausar, avançar, trocar de vídeo, áud
 - Vídeo HDR: as cores saem lavadas (sem conversão de HDR para SDR).
 - Publicar: só com o OK do dono.
 
-## Endereço fixo (aprovado em 25/12/2026, ainda não publicado)
+## Endereço fixo (aprovado em 25/12/2026; porta de entrada abaixo; ainda não publicado)
 - No portal do Discord, uma vez só e nesta ordem: `/conta` → Supabase, `/sala/{subdomain}` →
   `{subdomain}.trycloudflare.com`, `/` → `vin1lima.github.io/aniradar/discord`.
 - `electron/party/site.ts` põe no site a mesma página que o PC serve; só o `config.js` muda.
@@ -46,7 +46,9 @@ O que essa pessoa faz no player (tocar, pausar, avançar, trocar de vídeo, áud
 - Migração `20261225230000_salas_discord.sql` aplicada no Supabase em 25/12/2026. A `20261222120000_limite_dados.sql`,
   mais antiga, segue sem aplicar: um `db push` comum a levaria junto ou reclamaria da ordem.
 - O aviso do Supabase sobre `sala_aberta` ser aberta a visitantes é esperado: quem está na atividade não tem conta.
-- Falta citar o dado novo na Política de privacidade.
+- A Política de privacidade cita a sala, e "Baixar meus dados" traz a linha dela. Como é opcional e nasce desligado,
+  `TERMS_VERSION` não mudou.
+- Falta publicar e, depois, trocar as linhas `/` e `/conta` do portal pelos endereços definitivos.
 
 ## Quem pode entrar (aprovado em 25/12/2026)
 - O código do aplicativo é público, então achar a sala não basta: `electron/party/door.ts` só libera nome e vídeo
