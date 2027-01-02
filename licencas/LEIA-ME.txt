@@ -1,0 +1,39 @@
+PROGRAMAS QUE VÊM COM O VISTREAM NO WINDOWS
+
+O ViStream abre estes dois programas como programas separados, sem nenhuma mudança neles. Eles ficam na pasta
+"programas" e são livres: você pode usar, copiar, estudar e modificar cada um, nas condições da licença dele.
+
+
+1. mpv 0.42.0 (mpv.exe)
+   O que faz: toca os vídeos e prepara o vídeo da sala do Discord. Traz dentro o FFmpeg e outras bibliotecas livres.
+   Site: https://mpv.io
+   Licença: GNU GPL, versão 2 ou posterior. Algumas bibliotecas dentro dele pedem a versão 3.
+   Textos: GPL-2.0.txt e GPL-3.0.txt, nesta pasta.
+   Quem montou este arquivo: shinchiro.
+   Código-fonte:
+     mpv:                  https://github.com/mpv-player/mpv/tree/902818753849d9ad8f0096fad6ca5aeaa37113b9
+     FFmpeg:               https://github.com/FFmpeg/FFmpeg/tree/9f690c6a4c124b9fc60588860ac66ae3fc808525
+     receita e bibliotecas: https://github.com/shinchiro/mpv-winbuild-cmake
+     instalador de origem: https://github.com/0GMou/mpv2winget/releases/tag/v0.42.0
+
+2. cloudflared 2026.12.2 (cloudflared.exe)
+   O que faz: abre o caminho entre este PC e o Discord. Só é usado enquanto uma sala está aberta.
+   Autor: Cloudflare, Inc.
+   Licença: Apache 2.0. Texto: Apache-2.0.txt, nesta pasta.
+   Código-fonte: https://github.com/cloudflare/cloudflared/tree/2026.12.2
+
+Os dois são oferecidos sem garantia, como dizem as licenças.
+Se algum endereço acima não abrir, peça o código-fonte pelo e-mail de contato que está nos Termos de uso do ViStream.
+
+
+O QUE VEM DENTRO DO APP DE ANDROID
+
+media3-ffmpeg-decoder 1.9.0+1
+   O que faz: toca o som Dolby e DTS nos aparelhos que não sabem tocar. Vai sem nenhuma mudança e traz dentro o FFmpeg.
+   Autores: projeto Jellyfin, Android Open Source Project e FFmpeg.
+   Licença: GNU GPL, versão 3. Texto: GPL-3.0.txt, nesta pasta.
+   Código-fonte: https://github.com/jellyfin/jellyfin-androidx-media (versão v1.9.0+1)
+
+Por causa dele, o app de Android do ViStream, inteiro, também é distribuído nas condições da GNU GPL, versão 3: você pode
+usar, copiar, estudar e modificar. Peça o código-fonte da sua versão, de graça, pelo e-mail de contato que está nos
+Termos de uso do ViStream, dizendo o número dela (por exemplo, 0.15.8). Também vai sem garantia.

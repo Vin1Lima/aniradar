@@ -1,0 +1,42 @@
+name: Copiar as versões
+
+# Usado uma vez, na mudança do código para um repositório privado: traz para cá as versões já publicadas, desde a 0.10.0
+# (um app instalado ainda pode pedir o arquivo da própria versão). Pula as que já vieram. Depois disso, este arquivo sai.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: copiar
+
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DE: Vin1Lima/aniradar
+      PARA: ${{ github.repository }}
+    steps:
+      - name: Da mais antiga para a mais nova
+        run: |
+          set -euo pipefail
+          if [ "$DE" = "$PARA" ]; then echo "Já estamos no endereço definitivo."; exit 0; fi
+          ultima="$(gh release view --repo "$DE" --json tagName --jq .tagName)"
+          gh release list --repo "$DE" --limit 200 --exclude-drafts --json tagName --jq '.[].tagName' | sort -uV | while read -r tag; do
+            [ "$(printf '%s\nv0.10.0\n' "$tag" | sort -V | head -1)" = v0.10.0 ] || continue
+            if gh release view "$tag" --repo "$PARA" > /dev/null 2>&1; then echo "$tag já está aqui"; continue; fi
+            rm -rf arquivos && mkdir arquivos
+            gh release download "$tag" --repo "$DE" --dir arquivos < /dev/null
+            gh release view "$tag" --repo "$DE" --json body --jq .body > notas.md < /dev/null
+            marca=false; if [ "$tag" = "$ultima" ]; then marca=true; fi
+            gh release create "$tag" arquivos/* --repo "$PARA" --title "ViStream ${tag#v}" --notes-file notas.md --latest=$marca < /dev/null
+            # os mesmos arquivos, byte a byte
+            a="$(gh release view "$tag" --repo "$DE" --json assets --jq '[.assets[]|.name+" "+.digest]|sort|.[]' < /dev/null)"
+            b="$(gh release view "$tag" --repo "$PARA" --json assets --jq '[.assets[]|.name+" "+.digest]|sort|.[]' < /dev/null)"
+            if [ "$a" != "$b" ]; then echo "$tag chegou diferente"; exit 1; fi
+            echo "$tag copiada"
+          done
