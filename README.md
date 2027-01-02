@@ -1,13 +1,13 @@
 # ViStream
 
 <p>
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.15.8/ViStream-Setup-0.15.8.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.15.9/ViStream-Setup-0.15.9.exe"><img src="docs/botoes/windows.svg" width="260" height="72" alt="Baixar para Windows"></a>
   &nbsp;
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.15.8/ViStream-0.15.8.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.15.9/ViStream-0.15.9.apk"><img src="docs/botoes/android.svg" width="260" height="72" alt="Baixar para Android"></a>
   &nbsp;
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.15.8/ViStream-0.15.8.apk"><img src="docs/botoes/googletv.svg" width="260" height="72" alt="Baixar para Google TV e Android TV"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.15.9/ViStream-0.15.9.apk"><img src="docs/botoes/googletv.svg" width="260" height="72" alt="Baixar para Google TV e Android TV"></a>
   &nbsp;
-  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.15.8/ViStream-TV-0.15.8.wgt"><img src="docs/botoes/tv.svg" width="260" height="72" alt="Baixar para Smart TV Samsung"></a>
+  <a href="https://github.com/Vin1Lima/aniradar/releases/download/v0.15.9/ViStream-TV-0.15.9.wgt"><img src="docs/botoes/tv.svg" width="260" height="72" alt="Baixar para Smart TV Samsung"></a>
 </p>
 
 Animes, filmes e séries num lugar só, sem anúncios, no computador, no celular e na TV
@@ -68,8 +68,8 @@ celular ou pelo PC, com os dois na mesma rede. Só é preciso fazer isso uma vez
    (`sdb devices` mostra o da TV):
 
    ```bash
-   tizen package -t wgt -s MeuCertificado -- ViStream-TV-0.15.8.wgt
-   tizen install -n ViStream-TV-0.15.8.wgt -t NOME-DA-TV
+   tizen package -t wgt -s MeuCertificado -- ViStream-TV-0.15.9.wgt
+   tizen install -n ViStream-TV-0.15.9.wgt -t NOME-DA-TV
    ```
 
 </details>
